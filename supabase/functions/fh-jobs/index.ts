@@ -1,10 +1,9 @@
-// Foothold jobs worker, five tasks:
+// Foothold jobs worker, six tasks:
 //   {"task":"vc","board":"accel"}  reads one VC job board's company list (Getro) into fh_companies
-//   {"task":"ats","limit":20}      takes the next companies, looks for each one's public job board on Ashby,
-//                                  Greenhouse, Lever, Gem, Rippling or BambooHR, and writes its open roles into
-//                                  fh_postings. "systems":["gem","rippling"] tries only those; Workable is tried
-//                                  only when named there, a few companies a call (it allows few requests a minute)
-//   {"task":"tag","limit":200}     tags postings not yet tagged with this version of the skill vocabulary
+//   {"task":"ats","limit":20}      takes the next companies (at most 25), looks for each one's public job board on
+//                                  Ashby, Greenhouse, Lever, Gem, Rippling and BambooHR, and writes its open roles
+//                                  into fh_postings
+//   {"task":"tag","limit":200}     tags postings (at most 300) not yet tagged with this version of the skill vocabulary
 //   {"task":"refresh","limit":25}  re-reads the boards of the companies checked longest ago (none within 20 hours),
 //                                  writes the roles found and marks closed the open roles the board no longer lists
 //   {"task":"people"}              reads the contact each HN poster wrote in their own post into fh_people
@@ -12,14 +11,18 @@
 //                                  (source 'hn') only for a domain that is the company's own name; then runs people.
 //                                  A repeat with nothing to link writes nothing, not even a run row
 // Only company lists come from the VC boards; the roles always come from the company's own board.
-// It writes with the project's secret key, which Supabase gives the function on its own servers.
+// It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
+// own, so anyone can call it: every limit is capped (lib/request.ts), a call that writes nothing leaves no fh_runs
+// row, and a failure tells the caller only that it failed (../_shared/reply.ts).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
-  type Ats, type AtsJob, boardUrl, DETAILS, parseGetroCompanies, PARSERS, pickSystems, slugCandidates, type VcCompany, withDetail,
+  type Ats, ATS_ORDER, type AtsJob, boardUrl, DETAILS, parseGetroCompanies, PARSERS, slugCandidates, type VcCompany, withDetail,
 } from "./lib/parse.ts";
 import { runHnCompanies, runPeople } from "./hn.ts";
 import { settleLimited } from "./lib/pool.ts";
+import { pickLimit, readTask } from "./lib/request.ts";
+import { reply } from "../_shared/reply.ts";
 import { labelled, listedCount, planRefresh, type StoredRole } from "./lib/refresh.ts";
 import { SKILLS_VERSION } from "../../../packages/core/src/skills.ts";
 import { tagsOf } from "../../../packages/core/src/tags.ts";
@@ -33,12 +36,6 @@ const WORKABLE_GAP_MS = 11_000;
 /** Rippling's and BambooHR's lists have no descriptions: the first jobs' texts are read one by one, a few at a time. */
 const DETAILS_MAX = 60;
 const DETAILS_AT_ONCE = 5;
-const DEFAULT_LIMIT = 20;
-const TAG_LIMIT_DEFAULT = 200;
-const TAG_LIMIT_MAX = 400;
-const REFRESH_LIMIT_DEFAULT = 25;
-/** fh_claim_refresh hands out at most 25 in any 2 minutes whatever is asked; this only bounds the request. */
-const REFRESH_LIMIT_MAX = 25;
 /** Boards re-read at once in one refresh call. */
 const REFRESH_AT_ONCE = 5;
 
@@ -126,10 +123,10 @@ async function withText(ats: Ats, slug: string, jobs: AtsJob[]): Promise<AtsJob[
 }
 
 /** The first board that answers with at least one job, trying each candidate name on each system asked for. */
-async function findBoard(c: Claimed, systems: Ats[]): Promise<{ found: Found | null; limited: Ats[] }> {
+async function findBoard(c: Claimed): Promise<{ found: Found | null; limited: Ats[] }> {
   const limited = new Set<Ats>();
   for (const slug of slugCandidates(c)) {
-    for (const ats of systems) {
+    for (const ats of ATS_ORDER) {
       if (limited.has(ats)) continue;
       const board = await getBoard(ats, slug);
       if (board.limited) limited.add(ats);
@@ -141,8 +138,8 @@ async function findBoard(c: Claimed, systems: Ats[]): Promise<{ found: Found | n
   return { found: null, limited: [...limited] };
 }
 
-async function checkCompany(db: SupabaseClient, c: Claimed, systems: Ats[]): Promise<number> {
-  const { found, limited } = await findBoard(c, systems);
+async function checkCompany(db: SupabaseClient, c: Claimed): Promise<number> {
+  const { found, limited } = await findBoard(c);
   if (!found && limited.length > 0) {
     // Not checked, not "no board": hand the company back so a later call takes it again, and fail the run so it is seen.
     const { error } = await db.from("fh_companies").update({ ats_checked_at: null }).eq("id", c.id);
@@ -227,14 +224,14 @@ async function runRefresh(db: SupabaseClient, limit: number) {
   return { claimed: due.length, written: sum("written"), reopened: sum("reopened"), closed: sum("closed"), skipped: done.filter((r) => r.skipped).length, errors };
 }
 
-async function runAts(db: SupabaseClient, limit: number, systems: Ats[]) {
+async function runAts(db: SupabaseClient, limit: number) {
   const { data, error } = await db.rpc("fh_claim_companies", { n: limit });
   if (error) throw new Error(`fh_claim_companies: ${error.message}`);
   const claimed = (data ?? []) as Claimed[];
-  const results = await Promise.allSettled(claimed.map((c) => checkCompany(db, c, systems)));
+  const results = await Promise.allSettled(claimed.map((c) => checkCompany(db, c)));
   const counts = results.map((r) => (r.status === "fulfilled" ? r.value : 0));
   const errors = results.filter((r): r is PromiseRejectedResult => r.status === "rejected").map((r) => String(r.reason).slice(0, 200));
-  return { claimed: claimed.length, systems, found: counts.filter((n) => n > 0).length, written: counts.reduce((a, b) => a + b, 0), errors };
+  return { claimed: claimed.length, found: counts.filter((n) => n > 0).length, written: counts.reduce((a, b) => a + b, 0), errors };
 }
 
 /** Tags the next postings whose tags are from an older vocabulary (or none). Returns how many are left. */
@@ -253,46 +250,40 @@ async function runTag(db: SupabaseClient, limit: number) {
 
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
-  let body: { task?: unknown; board?: unknown; limit?: unknown; systems?: unknown };
+  let body: unknown;
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
-  const task = ["vc", "ats", "tag", "refresh", "people", "hn-companies"].includes(String(body.task)) ? String(body.task) : null;
+  const task = readTask(body);
   if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people" or "hn-companies"' }, 400);
+  const args = body as { board?: unknown; limit?: unknown };
 
   const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   const started = new Date();
   let out: Record<string, unknown> = {};
-  let written = 0;
+  let written = 0; // rows this call wrote or changed; a call that wrote none leaves no run row
   let failure: string | null = null;
-  let idle = false; // a refresh that claimed nothing, or a people run with nothing new: no run row is written
   try {
     if (task === "vc") {
-      written = await importVcBoard(db, String(body.board ?? ""));
-      out = { board: body.board };
+      written = await importVcBoard(db, String(args.board ?? ""));
+      out = { board: args.board };
     } else if (task === "tag") {
-      const limit = Number.isInteger(body.limit) ? Math.min(Math.max(body.limit as number, 1), TAG_LIMIT_MAX) : TAG_LIMIT_DEFAULT;
-      const r = await runTag(db, limit);
+      const r = await runTag(db, pickLimit("tag", args.limit));
       written = r.tagged;
       out = r;
     } else if (task === "refresh") {
-      const limit = Number.isInteger(body.limit) ? Math.min(Math.max(body.limit as number, 1), REFRESH_LIMIT_MAX) : REFRESH_LIMIT_DEFAULT;
-      const r = await runRefresh(db, limit);
-      written = r.written;
+      const r = await runRefresh(db, pickLimit("refresh", args.limit));
+      written = r.written + r.reopened + r.closed;
       out = r;
-      idle = r.claimed === 0;
       if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
     } else if (task === "hn-companies") {
       const r = await runHnCompanies(db);
-      written = r.linked + r.people.people;
+      written = r.linked + r.created + r.people.people;
       out = r;
-      idle = r.linked === 0 && r.created === 0 && r.people.skipped;
     } else if (task === "people") {
       const r = await runPeople(db);
       written = r.people;
       out = r;
-      idle = r.skipped;
     } else {
-      const limit = Number.isInteger(body.limit) ? Math.min(Math.max(body.limit as number, 1), 50) : DEFAULT_LIMIT;
-      const r = await runAts(db, limit, pickSystems(body.systems));
+      const r = await runAts(db, pickLimit("ats", args.limit));
       written = r.written;
       out = r;
       if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
@@ -302,10 +293,12 @@ Deno.serve(async (req) => {
   }
   const finished = new Date();
   const ok = failure === null;
-  const { error: runError } = ok && idle ? { error: null } : await db.from("fh_runs").insert({
+  const r = reply({ task, ok, written, out, ms: finished.getTime() - started.getTime() });
+  const { error: runError } = r.record ? await db.from("fh_runs").insert({
     source: task, started_at: started.toISOString(), finished_at: finished.toISOString(), ok, rows_written: written, error: failure,
-  });
+  }) : { error: null };
+  // The full result, with the database's own wording, goes to the function log only.
   const log = { task, ok, written, ...out, ms: finished.getTime() - started.getTime(), error: failure, bookkeeping: runError?.message ?? null };
   (ok && !runError ? console.log : console.error)(JSON.stringify(log));
-  return json(log, ok ? 200 : 502);
+  return json(r.body, r.status);
 });

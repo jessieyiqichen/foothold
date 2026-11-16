@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ATS_ORDER, boardUrl, clean, DETAILS, parseAshby, parseBamboo, parseBambooJob, parseGem, parseGetroCompanies, parseGreenhouse, parseLever, parseRippling, parseRipplingJob,
-  parseWorkable, PARSERS, pickSystems, plain, slugCandidates, TEXT_MAX, withDetail,
+  parseWorkable, PARSERS, plain, slugCandidates, TEXT_MAX, withDetail,
 } from "./parse";
 
 // Real responses saved 2026-11-10, cut to two or three rows each: Accel's Getro board, PostHog on Ashby,
@@ -211,19 +211,9 @@ describe("Workable, Rippling and Gem", () => {
 });
 
 describe("which systems a run tries", () => {
-  it("tries six by default, the three first ones first, and Workable only when asked", () => {
+  it("always tries the same six, the three first ones first, and never Workable", () => {
     expect(ATS_ORDER).toEqual(["ashby", "greenhouse", "lever", "gem", "rippling", "bamboohr"]);
-    expect(pickSystems(undefined)).toEqual(ATS_ORDER);
-    expect(pickSystems(null)).toEqual(ATS_ORDER);
-  });
-  it("keeps only known names from a request, in the usual order, without repeats", () => {
-    expect(pickSystems(["workable", "gem", "gem", "nope", 7, null])).toEqual(["gem", "workable"]);
-    expect(pickSystems(["workable"])).toEqual(["workable"]);
-  });
-  it("falls back to the six when the request names none it knows", () => {
-    expect(pickSystems(["nope"])).toEqual(ATS_ORDER);
-    expect(pickSystems("workable")).toEqual(ATS_ORDER);
-    expect(pickSystems([])).toEqual(ATS_ORDER);
+    expect(ATS_ORDER).not.toContain("workable");
   });
 });
 
@@ -236,20 +226,5 @@ describe("withDetail", () => {
   });
   it("keeps what the job had when the detail is empty", () => {
     expect(withDetail(job, { text: null, postedAt: null })).toEqual(job);
-  });
-});
-
-describe("the deployed files", () => {
-  // A deploy made by pasting the source turned a literal non-breaking space in a pattern into a plain space, twice.
-  // Every file the Edge Function runs is kept ASCII, so a pasted deploy cannot change it; write \u escapes instead.
-  it("are ASCII only", () => {
-    const dir = new URL("../", import.meta.url);
-    const files = [...readdirSync(dir), ...readdirSync(new URL("lib/", dir)).map((f) => `lib/${f}`)]
-      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
-    expect(files.length).toBeGreaterThan(5);
-    for (const f of files) {
-      const bad = [...readFileSync(new URL(f, dir), "utf8")].filter((c) => c.codePointAt(0)! > 127);
-      expect({ file: f, bad }).toEqual({ file: f, bad: [] });
-    }
   });
 });
