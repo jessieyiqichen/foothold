@@ -1,12 +1,15 @@
 // Foothold Scout. Supabase Cron calls it with {"source":"yc"} weekly and {"source":"hn"} daily; it can also be called
 // by hand. It reads one source, keeps every valid row, writes them keyed on (source, source_id), links HN postings to
 // YC companies of the same name, and records the run. It writes with the project's secret key, which Supabase gives
-// the function on its own servers: it is never in code.
+// the function on its own servers: it is never in code. It has no key of its own, so anyone can call it: the request
+// chooses only the source, from two names, and carries no number to cap; a call that writes nothing leaves no fh_runs
+// row, and a failure tells the caller only that it failed (../_shared/reply.ts).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fetchHnThread, fetchYc, latestHiringThreadId } from "./lib/fetch.ts";
 import { parseHnThread, parseYcCompanies } from "./lib/parse.ts";
 import { linkPostings, upsertCompanies, upsertPostings } from "./store.ts";
+import { reply } from "../_shared/reply.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -54,10 +57,12 @@ Deno.serve(async (req) => {
   }
   const finished = new Date();
   const ok = failure === null;
-  const { error: runError } = await db.from("fh_runs").insert({
+  const r = reply({ task: source, ok, written, out: { source, linked }, ms: finished.getTime() - started.getTime() });
+  const { error: runError } = r.record ? await db.from("fh_runs").insert({
     source, started_at: started.toISOString(), finished_at: finished.toISOString(), ok, rows_written: written, error: failure,
-  });
+  }) : { error: null };
+  // The full result, with the database's own wording, goes to the function log only.
   const log = { source, ok, written, linked, ms: finished.getTime() - started.getTime(), error: failure, bookkeeping: runError?.message ?? null };
   (ok && !runError ? console.log : console.error)(JSON.stringify(log));
-  return json(log, ok ? 200 : 502);
+  return json(r.body, r.status);
 });
