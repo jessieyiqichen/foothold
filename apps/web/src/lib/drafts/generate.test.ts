@@ -92,6 +92,30 @@ describe("generateDraft: a draft that fails its checks moves to the next model (
   });
 });
 
+describe("generateDraft: a model under high demand is asked once more after a pause (live, 2026-11-29)", () => {
+  it("waits and asks the same model again when it answers 503 once", async () => {
+    const good = twoStep();
+    let first = true;
+    const f = vi.fn(async (u: string, init: RequestInit) => {
+      if (first) { first = false; return new Response('{"error":{"message":"high demand"}}', { status: 503 }); }
+      return good(u, init);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const waits: number[] = [];
+    const r = await generateDraft(input, { apiKey: "k", fetch: f as unknown as typeof fetch, models: ["m1", "m2"], sleep: async (ms) => { waits.push(ms); } });
+    expect(r.ok && r.draft.model).toBe("m1");
+    expect(waits).toEqual([2000]);
+  });
+
+  it("moves on when the model is still overloaded after the pause", async () => {
+    const good = twoStep();
+    const f = vi.fn(async (u: string, init: RequestInit) => (JSON.parse(String(init.body)).model === "m1" ? new Response("{}", { status: 503 }) : good(u, init)));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const r = await generateDraft(input, { apiKey: "k", fetch: f as unknown as typeof fetch, models: ["m1", "m2"], sleep: async () => {} });
+    expect(r.ok && r.draft.model).toBe("m2");
+  });
+});
+
 // The harness's inputs (user, 2026-11-21): the chosen role's posting, the person's one-line intro, their edits,
 // and "Try another angle"
 describe("generateDraft: what the harness sends", () => {
