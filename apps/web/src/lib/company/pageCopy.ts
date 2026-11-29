@@ -49,7 +49,7 @@ export const ROLE_PAGE_COPY = {
   batch: "YC batch",
   team: "Team size",
   investors: "Investors",
-  recent: "Roles posted, last 60 days",
+  recent: "Open roles, last 60 days",
   posted: "Last posted",
   website: "Website",
 

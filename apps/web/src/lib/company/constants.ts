@@ -5,8 +5,9 @@ export const PUBLIC_COMPANY_RPC = "fh_public_company";
 /** /companies/[id] opens a company; /roles/[id] opens the company of that role, with the role chosen. */
 export const COMPANIES_PATH = "/companies";
 export const ROLES_PATH = "/roles";
-/** The most roles a page lists; fh_company returns at most 30. */
-export const MAX_ROLES_ON_PAGE = 30;
+/** The most roles a page lists; fh_company returns at most 200, enough for every role a company has open (2026-11-28:
+ *  the most was 192), so the page lists all the roles the Companies list counts. */
+export const MAX_ROLES_ON_PAGE = 200;
 
 export const companyHref = (companyId: number, roleId?: string | null): string =>
   roleId ? `${COMPANIES_PATH}/${companyId}?role=${encodeURIComponent(roleId)}` : `${COMPANIES_PATH}/${companyId}`;

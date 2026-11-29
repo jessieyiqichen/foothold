@@ -15,7 +15,7 @@ describe("factRows: the company facts table", () => {
       { key: "batch", label: "YC batch", value: "W24" },
       { key: "team", label: "Team size", value: "38 people" },
       { key: "investors", label: "Investors", value: "Accel and Y Combinator" },
-      { key: "recent", label: "Roles posted, last 60 days", value: "6" },
+      { key: "recent", label: "Open roles, last 60 days", value: "6" },
       { key: "posted", label: "Last posted", value: "3 weeks ago" },
       { key: "website", label: "Website", value: "acme.ai", href: "https://www.acme.ai/about" },
     ]);

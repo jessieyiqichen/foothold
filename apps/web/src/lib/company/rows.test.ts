@@ -9,6 +9,11 @@ describe("readCompany: one company's page from fh_company", () => {
   it("keeps every role, not only the card's two", () => {
     expect(readCompany([page])?.card.roles).toHaveLength(12);
   });
+  it("keeps up to 200 roles, as many as the page counts (2026-11-28: the most a company had open was 192)", () => {
+    const lots = Array.from({ length: 205 }, (_, i) => ({ ...row.roles[0], id: 1000 + i, title: `Role ${i}` }));
+    expect(readCompany([{ ...page, roles: lots.slice(0, 192) }])?.card.roles).toHaveLength(192);
+    expect(readCompany([{ ...page, roles: lots }])?.card.roles).toHaveLength(200);
+  });
   it("reads the best role and the person's decision", () => {
     expect(readCompany([page])).toMatchObject({ bestRole: "105", decision: "saved", decidedAt: "2026-11-20T10:00:00Z" });
   });
