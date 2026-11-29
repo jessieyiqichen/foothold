@@ -30,16 +30,17 @@ describe("generateDraft: plan, then write", () => {
     expect(sentOf(f, 1).input).toContain("<plan>");
     expect(sentOf(f, 1).input).toContain("Resume line: Shipped RAG evals for a lecture assistant");
   });
-  it("asks the planner once more with the problems named, and gives up as unverified if it is no better", async () => {
+  it("asks the planner again with the problems named, and gives up as unverified if it is no better", async () => {
     const f = twoStep({ ...plan, resume_quote: "Led a team of 40" });
     expect(await generateDraft(input, { apiKey: "k", fetch: f, models: ["m1"] })).toEqual({ ok: false, reason: "unverified" });
-    expect(f).toHaveBeenCalledTimes(2);
+    // Three tries a step since 2026-11-29: a fast model's third try beats a slow model that times out
+    expect(f).toHaveBeenCalledTimes(3);
     expect(sentOf(f, 1).input).toContain("resume_quote is not word for word in the RESUME");
   });
   it("sends a written email back when it reads like AI, with the reasons", async () => {
     const f = twoStep(plan, { ...email, body: `${body} I want to delve into this.` });
     expect(await generateDraft(input, { apiKey: "k", fetch: f, models: ["m1"] })).toEqual({ ok: false, reason: "unverified" });
-    expect(f).toHaveBeenCalledTimes(3);
+    expect(f).toHaveBeenCalledTimes(4);
     expect(sentOf(f, 2).input).toContain('the AI-sounding word "delve"');
   });
   it("makes curly quotes straight", async () => {
@@ -69,6 +70,16 @@ describe("generateDraft: a draft that fails its checks moves to the next model (
     const f = vi.fn(async (u: string, init: RequestInit) => (JSON.parse(String(init.body)).model === "m1" ? bad(u, init) : good(u, init)));
     const r = await generateDraft(input, { apiKey: "k", fetch: f as unknown as typeof fetch, models: ["m1", "m2"] });
     expect(r.ok && r.draft.model).toBe("m2");
+  });
+
+  it("says unverified, not unreachable, when the next model times out after a failed check (live, 2026-11-29)", async () => {
+    const bad = twoStep(plan, { ...email, subject: "one two three four five six seven eight nine" });
+    const f = vi.fn(async (u: string, init: RequestInit) => {
+      if (JSON.parse(String(init.body)).model === "m2") throw new DOMException("timed out", "TimeoutError");
+      return bad(u, init);
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await generateDraft(input, { apiKey: "k", fetch: f as unknown as typeof fetch, models: ["m1", "m2"] })).toEqual({ ok: false, reason: "unverified" });
   });
 
   it("still says unverified when every model fails its checks, and stops trying after 30 seconds", async () => {

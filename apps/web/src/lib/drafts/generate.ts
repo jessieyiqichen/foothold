@@ -19,7 +19,7 @@ export const RESUME_MAX = 12_000;
 const COMPANY_MAX = 3_000;
 const POSTING_MAX = 4_000;
 /** Each step's tries with one model. */
-const ATTEMPTS = 2;
+const ATTEMPTS = 3;
 /** A retry starts only before this much of the request has gone: one more call (up to 25 s) still ends inside the
  *  route's 60 s (review, 2026-11-21: plan and write retries together could run past it). */
 const RETRY_BEFORE_MS = 30_000;
@@ -158,6 +158,9 @@ export async function generateDraft(input: DraftInput, deps: Deps & { models?: r
     const r = await withModel(input, { ...deps, startedAt }, model);
     if (r === "limited") limited = true;
     else if (r !== "next" && !r.ok && r.reason === "unverified") unverified = true;
+    // After a draft failed its checks, a slower model timing out is still that: say so, not "unreachable" (live,
+    // 2026-11-29: gemini-3.6-flash took over 25 s)
+    else if (r !== "next" && !r.ok && unverified) break;
     else if (r !== "next") return r;
   }
   if (unverified) return { ok: false, reason: "unverified" };
