@@ -214,6 +214,11 @@ describe("checkDraft: subject length and generic openers", () => {
   it("refuses a subject longer than eight words", () => {
     expect(checkDraft({ ...base, subject: "Applied Data Researcher: I built a thirty question eval set" }, { resume, company })).toContain("the subject has 10 words; keep it to 8");
   });
+  it("does not count a bracketed year or a lone dash as words (live, 2026-11-29: a long role title)", () => {
+    const subject = "Product Manager, New Grad (2027) - Amsterdam: AI evals";
+    expect(checkDraft({ ...base, subject }, { resume, company }).filter((p) => p.startsWith("the subject has"))).toEqual([]);
+    expect(checkDraft({ ...base, subject: `${subject} and data pipelines` }, { resume, company })).toContain("the subject has 10 words; keep it to 8");
+  });
   it("refuses an apology or a generic opener", () => {
     expect(checkDraft({ ...base, body: `${base.body}. Sorry to bother you.` }, { resume, company })).toContain('the body uses the stock phrase "sorry to bother"');
   });

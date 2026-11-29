@@ -29,18 +29,20 @@ describe("generateDraft: plan, then write", () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(sentOf(f, 1).input).toContain("<plan>");
     expect(sentOf(f, 1).input).toContain("Resume line: Shipped RAG evals for a lecture assistant");
+    // The writer is told the company phrase is theirs, not to be pasted (live, 2026-11-29)
+    expect(sentOf(f, 1).input).toContain("Company phrase (their own words, never copy them into the email): voice AI agents");
   });
   it("asks the planner again with the problems named, and gives up as unverified if it is no better", async () => {
     const f = twoStep({ ...plan, resume_quote: "Led a team of 40" });
     expect(await generateDraft(input, { apiKey: "k", fetch: f, models: ["m1"] })).toEqual({ ok: false, reason: "unverified" });
-    // Three tries a step since 2026-11-29: a fast model's third try beats a slow model that times out
-    expect(f).toHaveBeenCalledTimes(3);
+    // Five tries a step since 2026-11-29: a fast model's later try beats a slow model that times out
+    expect(f).toHaveBeenCalledTimes(5);
     expect(sentOf(f, 1).input).toContain("resume_quote is not word for word in the RESUME");
   });
   it("sends a written email back when it reads like AI, with the reasons", async () => {
     const f = twoStep(plan, { ...email, body: `${body} I want to delve into this.` });
     expect(await generateDraft(input, { apiKey: "k", fetch: f, models: ["m1"] })).toEqual({ ok: false, reason: "unverified" });
-    expect(f).toHaveBeenCalledTimes(4);
+    expect(f).toHaveBeenCalledTimes(6);
     expect(sentOf(f, 2).input).toContain('the AI-sounding word "delve"');
   });
   it("makes curly quotes straight", async () => {
@@ -89,6 +91,18 @@ describe("generateDraft: a draft that fails its checks moves to the next model (
     const slow = vi.fn(async (u: string, init: RequestInit) => { t += 16_000; return bad(u, init); }) as unknown as typeof fetch;
     expect(await generateDraft(input, { apiKey: "k", fetch: slow, models: ["m1", "m2"], now: () => t })).toEqual({ ok: false, reason: "unverified" });
     expect(vi.mocked(slow).mock.calls.every((c) => JSON.parse(String((c as unknown as Call)[1].body)).model === "m1")).toBe(true);
+  });
+});
+
+describe("generateDraft: why a draft was refused reaches the server log (live, 2026-11-29)", () => {
+  it("logs which checks refused each answer, with quoted words left out", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const f = twoStep(plan, { ...email, body: `${body} We love voice AI agents for Indian businesses here.` });
+    await generateDraft(input, { apiKey: "k", fetch: f, models: ["m1"] });
+    const lines = warn.mock.calls.map((c) => String(c[0]));
+    expect(lines[0]).toContain("m1 answer 1 refused: the body reuses the company's own words");
+    expect(lines.join("\n")).not.toContain("indian businesses");
+    warn.mockRestore();
   });
 });
 

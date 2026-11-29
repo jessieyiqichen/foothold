@@ -18,8 +18,9 @@ export const DRAFT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemin
 export const RESUME_MAX = 12_000;
 const COMPANY_MAX = 3_000;
 const POSTING_MAX = 4_000;
-/** Each step's tries with one model. */
-const ATTEMPTS = 3;
+/** Each step's tries with one model: five since 2026-11-29 (live: flash-lite pasted the company's words three times
+ *  running; each try is a few seconds, and the time limits below still stop it inside the route's 60 s). */
+const ATTEMPTS = 5;
 /** A retry starts only before this much of the request has gone: one more call (up to 25 s) still ends inside the
  *  route's 60 s (review, 2026-11-21: plan and write retries together could run past it). */
 const RETRY_BEFORE_MS = 30_000;
@@ -86,7 +87,7 @@ function writePrompt(input: DraftInput, s: PlanSources, plan: Plan, problems: st
   const name = nameFrom(input.resumeText);
   const own = (text: string, max: number) => clean(withoutContacts(text, name)).slice(0, max);
   const pitch = input.pitch?.trim() ? own(input.pitch, 300) : "None given: say who they are only as the RESUME shows it.";
-  const planText = [`Role: ${plan.roleTitle ?? "none listed"}`, `Resume line: ${plan.resumeQuote}`, `Posting phrase: ${plan.postingQuote ?? "none"}`, `Company phrase: ${plan.companyQuote}`, `Angle: ${plan.angle}`].join("\n");
+  const planText = [`Role: ${plan.roleTitle ?? "none listed"}`, `Resume line: ${plan.resumeQuote}`, `Posting phrase: ${plan.postingQuote ?? "none"}`, `Company phrase (their own words, never copy them into the email): ${plan.companyQuote}`, `Angle: ${plan.angle}`].join("\n");
   const edits = (input.edits ?? []).slice(0, 5).map((e, i) =>
     `Edit ${i + 1}\nTheir draft: ${own(e.before.subject, CHARS.subject)} / ${own(e.before.body, CHARS.body)}\nAs they changed it: ${own(e.after.subject, CHARS.subject)} / ${own(e.after.body, CHARS.body)}`).join("\n\n");
   return [companyBlock(input, s), fence("pitch", pitch), fence("plan", clean(planText)), edits ? fence("edits", edits) : "", fence("resume", s.resume)].filter(Boolean).join("\n") + fixLine(problems);
@@ -127,6 +128,9 @@ async function step<T>(deps: Deps & { startedAt: number }, model: string, system
     const { value, problems: found } = read(r.json);
     if (value !== null && found.length === 0) return { ok: true, value };
     problems = found;
+    // Which checks refused it, with quoted words left out so no draft or resume text reaches the logs (live,
+    // 2026-11-29: a 422 left no trace of why)
+    console.warn(`Foothold drafts: ${model} answer ${i + 1} refused: ${found.map((p) => p.replace(/"[^"]*"/g, '"…"')).join("; ")}`);
   }
   return { ok: false, reason: "unverified" };
 }

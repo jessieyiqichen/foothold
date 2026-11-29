@@ -32,6 +32,9 @@ export function quotedIn(quote: string, source: string): boolean {
 }
 
 export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
+/** A subject's words: a bracketed part ("(2027)") and a lone dash are not words a reader counts (live, 2026-11-29: the
+ *  title "Product Manager, New Grad (2027) - Amsterdam" left two words for the rest, and five drafts in a row ran over). */
+export const subjectWords = (s: string): number => wordCount(s.replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/(?:^|\s)[-–—:|/]+(?=\s|$)/g, " "));
 
 /** An address, a URL, or a bare domain or short link ("acme-careers.co/verify", "bit.ly/x9"): a name followed by a dot
  *  and a known ending. Ordinary words with dots ("Node.js", "e.g.") end in letters that are not domain endings. */
@@ -125,7 +128,7 @@ export function checkDraft(d: DraftText, sources: { resume: string; company: str
   if (d.subject.trim().length === 0) problems.push("the subject is empty");
   if (d.subject.length > CHARS.subject) problems.push(`the subject is longer than ${CHARS.subject} characters`);
   if (ADDRESS_OR_LINK.test(d.subject)) problems.push("the subject must not contain an email address or a link");
-  if (wordCount(d.subject) > SUBJECT_WORDS) problems.push(`the subject has ${wordCount(d.subject)} words; keep it to ${SUBJECT_WORDS}`);
+  if (subjectWords(d.subject) > SUBJECT_WORDS) problems.push(`the subject has ${subjectWords(d.subject)} words; keep it to ${SUBJECT_WORDS}`);
   if (d.body.length > CHARS.body) problems.push(`the body is longer than ${CHARS.body} characters`);
   const words = wordCount(d.body);
   if (words < BODY_WORDS.min || words > BODY_WORDS.max) {
