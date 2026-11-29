@@ -21,8 +21,8 @@ export function JobsBanner() {
   return (
     <div className="flex flex-col gap-3 border-2 border-ink bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-col gap-1">
-        <p className="text-base font-black tracking-[-0.01em] text-ink">{PUBLIC_COPY.bannerTitle}</p>
-        <p className="font-mono text-xs leading-5 text-muted">{PUBLIC_COPY.bannerLine}</p>
+        <p className="text-body font-black tracking-[-0.01em] text-ink">{PUBLIC_COPY.bannerTitle}</p>
+        <p className="font-mono text-note leading-5 text-muted">{PUBLIC_COPY.bannerLine}</p>
       </div>
       <SignInKey label={PUBLIC_COPY.bannerButton} />
     </div>

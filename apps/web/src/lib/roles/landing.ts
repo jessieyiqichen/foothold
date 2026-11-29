@@ -51,7 +51,7 @@ export const LANDING_PAGES: readonly LandingPage[] = [
 /** What the quick links on Jobs and the way back from a landing page say. No full stops. */
 export const LANDING_COPY = {
   browse: "Browse",
-  back: "← All jobs",
+  back: "All jobs",
 } as const;
 
 export type LandingId = LandingPage["id"];

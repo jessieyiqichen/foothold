@@ -8,8 +8,9 @@ import { COMPANY_COPY } from "@/lib/company/copy";
 import { moreRoleRows, shownRows, type MoreRoleRow } from "@/lib/company/moreRoles";
 import { moreRolesTitle, ROLE_PAGE_COPY, seeAllLine } from "@/lib/company/pageCopy";
 import { SimilarLink } from "./RoleColumn";
+import { LINK_SMALL } from "@/components/ui/styles";
 
-const TOGGLE = "self-start font-mono text-xs text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const TOGGLE = LINK_SMALL;
 const ROW_LINK = "flex min-w-0 items-baseline justify-between gap-3 py-2.5 text-ink hover:text-link focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** "More roles at {company} (N)" (user, 2026-11-23): one page is one role, so each other role is a plain link to its
@@ -21,7 +22,7 @@ export function MoreRoles({ id, companyName, roles, current, mode }: { id: strin
   const rows = moreRoleRows(roles, current?.id ?? null, mode);
   const { shown, hidden } = shownRows(rows, open);
   if (!current) {
-    return <Part id={id} title={ROLE_PAGE_COPY.openRoles} level="h2"><p className="font-mono text-xs text-muted">{COMPANY_COPY.noRoles}</p></Part>;
+    return <Part id={id} title={ROLE_PAGE_COPY.openRoles} level="h2"><p className="font-mono text-note text-muted">{COMPANY_COPY.noRoles}</p></Part>;
   }
   if (rows.length === 0) return <SimilarLink role={current} />;
   // "See all" goes once every role shows: focus moves to the first role that was hidden, not to the page
@@ -45,8 +46,8 @@ function RoleRow({ row, linkId }: { row: MoreRoleRow; linkId: string }) {
   return (
     <li className="border-b border-hairline last:border-b-0">
       <Link id={linkId} href={row.href} className={ROW_LINK}>
-        <span className="min-w-0 truncate text-base font-bold">{row.title}</span>
-        {words && <span className="shrink-0 font-mono text-xs text-muted">{words}</span>}
+        <span className="min-w-0 truncate text-body font-bold">{row.title}</span>
+        {words && <span className="shrink-0 font-mono text-note text-muted">{words}</span>}
       </Link>
     </li>
   );

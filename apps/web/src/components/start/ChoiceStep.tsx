@@ -58,9 +58,9 @@ export function ChoiceStep<T extends string>({ head, options, initial, suggestio
       </div>
       {/* Always the same height, so a line coming or going never moves the button */}
       <div className="flex min-h-12 flex-col gap-1">
-        <p role="status" className="font-mono text-xs leading-5 text-ink">{suggestion && !touched ? suggestion : ""}</p>
-        {note && <p className="font-mono text-xs leading-5 text-muted">{note}</p>}
-        {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
+        <p role="status" className="font-mono text-note leading-5 text-ink">{suggestion && !touched ? suggestion : ""}</p>
+        {note && <p className="font-mono text-note leading-5 text-muted">{note}</p>}
+        {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
       </div>
       <Button size="lg" className="self-start" onClick={next} disabled={saving}>{saving ? START_COPY.saving : START_COPY.next}</Button>
     </div>

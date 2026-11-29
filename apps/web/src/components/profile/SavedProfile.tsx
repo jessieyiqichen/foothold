@@ -46,7 +46,7 @@ export function SavedProfile({ profile, onEdit, onFamilies, onReplace, onDelete,
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="font-mono text-xs tabular-nums text-muted">{savedLine(profile.updatedAt, profile.resumeName)}</p>
+      <p className="font-mono text-note tabular-nums text-muted">{savedLine(profile.updatedAt, profile.resumeName)}</p>
       {children}
       <div className="border-t-2 border-ink pt-5">
         <DirectionPicker profile={profile} onSave={onFamilies} />

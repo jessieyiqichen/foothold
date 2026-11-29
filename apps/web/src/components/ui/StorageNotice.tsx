@@ -9,7 +9,7 @@ export function StorageNotice({ state }: { state: StoreState }) {
   if (state.kind === "load-failed") {
     return (
       <section role="alert" className="mt-6 flex flex-col gap-4 rounded-lg border-2 border-danger p-4">
-        <h1 className="text-xl font-bold text-ink">{LOAD_FAILED.title}</h1>
+        <h1 className="text-section font-bold text-ink">{LOAD_FAILED.title}</h1>
         <p className="text-ink">{LOAD_FAILED.next}</p>
         <div>
           <Button variant="secondary" onClick={reloadData}>Try again</Button>
@@ -18,7 +18,7 @@ export function StorageNotice({ state }: { state: StoreState }) {
     );
   }
   return (
-    <p role="alert" className="mt-2 rounded-2xl bg-surface px-4 py-3 text-sm font-bold text-ink shadow-[0_2px_12px_rgba(61,59,51,.10)]">
+    <p role="alert" className="mt-2 rounded-2xl bg-surface px-4 py-3 text-secondary font-bold text-ink shadow-[0_2px_12px_rgba(61,59,51,.10)]">
       {SAVE_FAILED}
     </p>
   );

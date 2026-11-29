@@ -45,15 +45,15 @@ export function PitchEditor({ profile, userId, onSave }: { profile: Profile; use
   return (
     <section aria-labelledby="pitch-title" className="flex flex-col gap-3">
       <SectionHeading id="pitch-title">{PROFILE_COPY.pitchTitle}</SectionHeading>
-      <p className="font-mono text-xs leading-5 text-muted">{PROFILE_COPY.pitchIntro}</p>
+      <p className="font-mono text-note leading-5 text-muted">{PROFILE_COPY.pitchIntro}</p>
       <label htmlFor="pitch" className="sr-only">{PROFILE_COPY.pitchLabel}</label>
       <TextArea id="pitch" rows={3} maxLength={PITCH_MAX} value={text} placeholder={PROFILE_COPY.pitchPlaceholder} onChange={(e) => setText(e.target.value)} />
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={save} disabled={busy !== null || !changed}>{PROFILE_COPY.pitchSave}</Button>
         <Button variant="secondary" onClick={start} disabled={busy !== null}>{busy === "suggest" ? PROFILE_COPY.pitchSuggesting : PROFILE_COPY.pitchSuggest}</Button>
-        <span className="ml-auto font-mono text-[11px] text-muted tabular-nums">{text.length}/{PITCH_MAX}</span>
+        <span className="ml-auto font-mono text-note text-muted tabular-nums">{text.length}/{PITCH_MAX}</span>
       </div>
-      <p role={line && !line.ok ? "alert" : "status"} className={line ? `text-sm font-bold ${line.ok ? "text-ink" : "text-danger"}` : "sr-only"}>{line?.text ?? ""}</p>
+      <p role={line && !line.ok ? "alert" : "status"} className={line ? `text-secondary font-bold ${line.ok ? "text-ink" : "text-danger"}` : "sr-only"}>{line?.text ?? ""}</p>
       <PaperDialog open={asking} title={DRAFT_COPY.consentTitle} closeLabel={DRAFT_COPY.notNow} onClose={() => setAsking(false)}>
         <div className="flex flex-col items-start gap-4">
           <ul className="flex flex-col gap-2">{CONSENT_LINES.map((l) => <li key={l}>{l}</li>)}</ul>

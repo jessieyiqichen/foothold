@@ -15,8 +15,9 @@ import type { CompanyFilters, CompanyRow } from "@/lib/companies/types";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
 import { useCompanies } from "./useCompanies";
+import { PRESSABLE, PRESSABLE_LINK } from "@/components/ui/styles";
 
-const FIELD = "min-h-10 border-2 border-ink bg-surface px-2 text-sm text-ink focus-visible:outline-3 focus-visible:outline-focus";
+const FIELD = "min-h-10 border-2 border-ink bg-surface px-2 text-secondary text-ink focus-visible:outline-3 focus-visible:outline-focus";
 const SORT_LABEL: Record<CompanySort, string> = { recent: COMPANIES_COPY.recent, roles: COMPANIES_COPY.roles, fit: COMPANIES_COPY.fit };
 
 /** Companies (`/companies`, user 2026-11-21): every company, open to signed-out visitors. Search, stage, who backs them,
@@ -51,21 +52,21 @@ export function CompaniesScreen() {
           <option value="">{`${COMPANIES_COPY.backer}: ${COMPANIES_COPY.anyBacker}`}</option>
           {BACKERS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
         </select>
-        <label className="inline-flex min-h-10 items-center gap-2 border-2 border-ink bg-surface px-2 text-sm font-bold text-ink">
+        <label className="inline-flex min-h-10 items-center gap-2 border-2 border-ink bg-surface px-2 text-secondary font-bold text-ink">
           <input type="checkbox" checked={filters.hiring} onChange={(e) => setFilters({ ...filters, hiring: e.target.checked })} className="size-4 accent-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus" />
           {COMPANIES_COPY.hiring}
         </label>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-2">
-        <p aria-live="polite" className="min-h-6 text-base font-extrabold text-ink">{state.kind === "ready" ? companiesCount(state.page.total) : ""}</p>
-        <label className="flex items-center gap-2 font-mono text-xs text-ink">
+        <p aria-live="polite" className="min-h-6 text-body font-extrabold text-ink">{state.kind === "ready" ? companiesCount(state.page.total) : ""}</p>
+        <label className="flex items-center gap-2 font-mono text-note text-ink">
           {COMPANIES_COPY.sort}
-          <select value={sort} onChange={(e) => setChosen(e.target.value as CompanySort)} className="min-h-9 border border-ink bg-surface px-2 font-sans text-sm text-ink focus-visible:outline-3 focus-visible:outline-focus">
+          <select value={sort} onChange={(e) => setChosen(e.target.value as CompanySort)} className="min-h-9 border border-ink bg-surface px-2 font-sans text-secondary text-ink focus-visible:outline-3 focus-visible:outline-focus">
             {sorts.map((s) => <option key={s} value={s}>{SORT_LABEL[s]}</option>)}
           </select>
         </label>
       </div>
-      {state.kind === "loading" && <p className="font-mono text-xs text-muted">{COMPANIES_COPY.loading}</p>}
+      {state.kind === "loading" && <p className="font-mono text-note text-muted">{COMPANIES_COPY.loading}</p>}
       {state.kind === "failed" && (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="font-bold text-danger">{state.message}</p>
@@ -89,30 +90,30 @@ export function CompaniesScreen() {
 }
 
 /** One company, in three weights (user, 2026-11-24): its name, the heaviest, and one quiet sentence on the left; how
- *  many roles it has open as the lead number on the right, a link to its page, then when the newest was posted, its
- *  stage and batch as small tiles and its backers, all quiet. */
+ *  many roles it has open as the lead number on the right, then when the newest was posted, its stage and batch as
+ *  grey fact tags and its backers, all quiet. The whole row opens the company's page (docs/design-system.md,
+ *  2026-11-29): the name is ink and turns cobalt under the pointer, and the count is a number, not a link. */
 function Row({ row }: { row: CompanyRow }) {
   const tiles = [stageWords(row.stage), row.batch ? `YC ${row.batch}` : null].filter((tile): tile is string => Boolean(tile));
   const newest = row.openRoles > 0 ? newestLine(row.lastPostedAt) : null;
   return (
-    <li className="flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10">
+    <li className={`${PRESSABLE} flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10`}>
       <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-xl leading-tight font-black tracking-[-0.02em]">
-          <Link href={companyHref(row.companyId)} className="-my-1.5 inline-block py-1.5 break-words text-ink underline-offset-4 hover:text-link hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">{row.name}</Link>
+        <h2 className="text-item font-black tracking-[-0.01em] break-words">
+          <Link href={companyHref(row.companyId)} data-whole className={PRESSABLE_LINK}>{row.name}</Link>
         </h2>
-        {row.oneLiner && <p className="text-sm leading-snug text-muted">{leadSentence(row.oneLiner).lead}</p>}
+        {row.oneLiner && <p className="text-secondary text-muted">{leadSentence(row.oneLiner).lead}</p>}
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="leading-tight">
+          {/* A figure, not a link: only the number is heavy (user, 2026-11-29: the big bold line still looked pressable) */}
           {row.openRoles > 0 ? (
-            // The count opens the company's page, where every open role is listed (user, 2026-11-24): a link, so it
-            // looks like one and not like the name
-            <Link href={companyHref(row.companyId)} className="text-lg font-black text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">{openRolesCount(row.openRoles)} →</Link>
-          ) : <span className="text-sm text-muted">{openRolesCount(row.openRoles)}</span>}
-          {newest && <span className="block font-mono text-xs text-muted">{newest}</span>}
+            <span className="text-body text-ink"><span className="font-black tabular-nums">{row.openRoles.toLocaleString("en-US")}</span>{openRolesCount(row.openRoles).replace(/^[\d,]+/, "")}</span>
+          ) : <span className="text-secondary text-muted">{openRolesCount(row.openRoles)}</span>}
+          {newest && <span className="block font-mono text-note text-muted">{newest}</span>}
         </p>
         {tiles.length > 0 && <p className="flex flex-wrap gap-1.5">{tiles.map((tile) => <span key={tile} className={LEVEL_TILE_CLASS}>{tile}</span>)}</p>}
-        {row.investors.length > 0 && <p className="font-mono text-[11px] leading-4 text-muted">{investorsLine(row.investors)}</p>}
+        {row.investors.length > 0 && <p className="font-mono text-note text-muted">{investorsLine(row.investors)}</p>}
       </div>
     </li>
   );

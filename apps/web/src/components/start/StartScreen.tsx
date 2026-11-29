@@ -61,13 +61,13 @@ export function StartScreen() {
       </div>
     );
   }
-  if (state.kind !== "ready" || step === null || step === "done") return <p className="font-mono text-xs text-muted">{START_COPY.loading}</p>;
+  if (state.kind !== "ready" || step === null || step === "done") return <p className="font-mono text-note text-muted">{START_COPY.loading}</p>;
 
   const profile = state.profile;
   return (
     <div className="flex w-full max-w-2xl flex-col gap-6">
       <div className="flex min-h-10 items-center justify-between gap-4">
-        <p className="font-mono text-xs text-ink tabular-nums">{stepLine(step)}</p>
+        <p className="font-mono text-note text-ink tabular-nums">{stepLine(step)}</p>
         {step > 1 && <Button variant="ghost" onClick={() => go((step - 1) as Step)}>{START_COPY.back}</Button>}
       </div>
       <div key={step}>

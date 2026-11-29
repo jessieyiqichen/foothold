@@ -43,12 +43,12 @@ export function DraftPanel({ companyId, userId, withDb, roleId = null, note, tit
   };
   return (
     <Part id={id} title={title}>
-      {note && <p className="font-mono text-xs text-muted">{note}</p>}
+      {note && <p className="font-mono text-note text-muted">{note}</p>}
       {draft && shown && <DraftEditor shown={shown} onChange={edit} onCopied={remember} id={id} />}
-      {loadFailed && <p role="alert" className="text-sm font-bold text-danger">{DRAFT_COPY.loadFailed}</p>}
-      <p role="status" className="font-mono text-xs text-ink">{writing ? DRAFT_COPY.writing : ""}</p>
-      {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
-      {unsaved && draft && <p role="alert" className="text-sm font-bold text-danger">{DRAFT_COPY.notKept}</p>}
+      {loadFailed && <p role="alert" className="text-secondary font-bold text-danger">{DRAFT_COPY.loadFailed}</p>}
+      <p role="status" className="font-mono text-note text-ink">{writing ? DRAFT_COPY.writing : ""}</p>
+      {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
+      {unsaved && draft && <p role="alert" className="text-secondary font-bold text-danger">{DRAFT_COPY.notKept}</p>}
       {loaded && (
         <div className="flex flex-wrap items-center gap-2">
           {draft && <Button variant="secondary" onClick={() => ask(true)} disabled={!canWrite(view)}>{DRAFT_COPY.angle}</Button>}
@@ -57,8 +57,8 @@ export function DraftPanel({ companyId, userId, withDb, roleId = null, note, tit
           </Button>
         </div>
       )}
-      <p className="font-mono text-[11px] leading-4 text-muted">{DRAFT_COPY.sendsLine}</p>
-      <p className="font-mono text-[11px] leading-4 text-muted">{DRAFT_COPY.neverSends}</p>
+      <p className="font-mono text-note leading-4 text-muted">{DRAFT_COPY.sendsLine}</p>
+      <p className="font-mono text-note leading-4 text-muted">{DRAFT_COPY.neverSends}</p>
       <PaperDialog open={asking === "replace"} title={DRAFT_COPY.replaceTitle} closeLabel={DRAFT_COPY.keepEdits} onClose={() => setAsking(null)}>
         <div className="flex flex-col items-start gap-4">
           <p>{DRAFT_COPY.replaceBody}</p>
@@ -109,7 +109,7 @@ function DraftEditor({ shown, onChange, onCopied, id }: DraftEditorProps) {
       </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={copy}>{DRAFT_COPY.copy}</Button>
-        <p role="status" className="font-mono text-xs text-ink">{copied ?? ""}</p>
+        <p role="status" className="font-mono text-note text-ink">{copied ?? ""}</p>
       </div>
     </div>
   );

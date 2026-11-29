@@ -27,7 +27,7 @@ export function SignalLine({ signals }: { signals?: Signals | null }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(null); } }}>
       <ul aria-label={SIGNALS_COPY.lineLabel}
-        className={`flex flex-wrap items-center gap-x-1.5 font-mono text-xs leading-5 ${signalTone(signals) === "warn" ? "text-danger" : "text-muted"}`}>
+        className={`flex flex-wrap items-center gap-x-1.5 font-mono text-note leading-5 ${signalTone(signals) === "warn" ? "text-danger" : "text-muted"}`}>
         {items.map((item, index) => (
           <li key={item.key} className="inline-flex items-center gap-x-1.5">
             {index > 0 && <span aria-hidden="true">·</span>}
@@ -40,7 +40,7 @@ export function SignalLine({ signals }: { signals?: Signals | null }) {
           </li>
         ))}
       </ul>
-      <p id={quoteId} aria-live="polite" className={shown ? "border-l-2 border-hairline pl-2 text-[13px] leading-snug break-words text-ink" : "sr-only"}>
+      <p id={quoteId} aria-live="polite" className={shown ? "border-l-2 border-hairline pl-2 text-secondary leading-snug break-words text-ink" : "sr-only"}>
         {shown ? quoteLine(shown.quote) : ""}
       </p>
     </div>

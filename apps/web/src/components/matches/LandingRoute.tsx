@@ -9,7 +9,7 @@ import type { LandingId } from "@/lib/roles/landing";
 export function LandingRoute({ id }: { id: LandingId }) {
   return (
     <AppShell>
-      <Suspense fallback={<p className="font-mono text-xs text-muted">{MATCHES_COPY.loading}</p>}>
+      <Suspense fallback={<p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}>
         <MatchesScreen landing={id} />
       </Suspense>
     </AppShell>

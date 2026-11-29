@@ -36,7 +36,7 @@ function CompanyBody({ by, askedRole }: { by: CompanyBy; askedRole: string | nul
   const mode = userId ? "mine" : "public";
   const { state, busy, error, retry, setDecision } = useCompany(by, withDb, isLoaded, mode);
 
-  if (state.kind === "loading") return <p className="font-mono text-xs text-muted">{COMPANY_COPY.loading}</p>;
+  if (state.kind === "loading") return <p className="font-mono text-note text-muted">{COMPANY_COPY.loading}</p>;
   if (state.kind === "failed") return <Failed message={state.message} onRetry={retry} />;
   if (state.kind === "missing") return <Missing byRole={"role" in by} postingUrl={state.postingUrl} />;
   if (mode === "public") return <PublicCompanyView page={state.page} askedRole={askedRole} withDb={withDb} />;

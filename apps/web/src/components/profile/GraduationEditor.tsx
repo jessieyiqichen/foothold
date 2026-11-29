@@ -8,6 +8,7 @@ import { GRADUATION_COPY } from "@/lib/graduation/copy";
 import { monthLabel, ym } from "@/lib/graduation/dates";
 import { personGraduation, toStored } from "@/lib/graduation/person";
 import type { Profile, Result } from "@/lib/profile/types";
+import { LINK_SMALL } from "@/components/ui/styles";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const YEARS_AHEAD = 6;
@@ -34,17 +35,17 @@ export function GraduationEditor({ profile, onSave }: { profile: Profile; onSave
     <section aria-labelledby="graduation-title" className="flex flex-col gap-3">
       <SectionHeading id="graduation-title">{GRADUATION_COPY.profileTitle}</SectionHeading>
       {!editing && known && (
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base text-ink">
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-body text-ink">
           <span className="font-bold">{monthLabel(known.month)}</span>
-          <span className="font-mono text-xs text-muted">
+          <span className="font-mono text-note text-muted">
             {known.source === "resume" ? `${GRADUATION_COPY.fromResume}: "${known.quote}"` : GRADUATION_COPY.setByYou}
           </span>
-          <button type="button" onClick={() => setEditing(true)} className="font-mono text-xs text-link underline underline-offset-4">{GRADUATION_COPY.change}</button>
+          <button type="button" onClick={() => setEditing(true)} className={LINK_SMALL}>{GRADUATION_COPY.change}</button>
         </p>
       )}
       {!editing && !known && (
         <div className="flex flex-col items-start gap-2">
-          <p className="font-mono text-xs leading-5 text-muted">{GRADUATION_COPY.none}</p>
+          <p className="font-mono text-note leading-5 text-muted">{GRADUATION_COPY.none}</p>
           <Button variant="secondary" onClick={() => setEditing(true)}>{GRADUATION_COPY.add}</Button>
         </div>
       )}
@@ -54,7 +55,7 @@ export function GraduationEditor({ profile, onSave }: { profile: Profile; onSave
           onSave={(month) => void save(toStored(month))} onUseResume={() => void save(null)} onCancel={() => setEditing(false)}
         />
       )}
-      <p role={error ? "alert" : "status"} className={error ? "text-sm font-bold text-danger" : "sr-only"}>{error ?? ""}</p>
+      <p role={error ? "alert" : "status"} className={error ? "text-secondary font-bold text-danger" : "sr-only"}>{error ?? ""}</p>
     </section>
   );
 }
@@ -86,7 +87,7 @@ function MonthForm({ initial, busy, canUseResume, onSave, onUseResume, onCancel 
       </Select>
       <Button onClick={() => onSave(ym(year, month))} disabled={busy}>{GRADUATION_COPY.save}</Button>
       <Button variant="secondary" onClick={onCancel} disabled={busy}>{GRADUATION_COPY.cancel}</Button>
-      {canUseResume && <button type="button" onClick={onUseResume} disabled={busy} className="font-mono text-xs text-link underline underline-offset-4">{GRADUATION_COPY.useResume}</button>}
+      {canUseResume && <button type="button" onClick={onUseResume} disabled={busy} className={LINK_SMALL}>{GRADUATION_COPY.useResume}</button>}
     </div>
   );
 }

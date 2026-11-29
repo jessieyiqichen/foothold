@@ -13,7 +13,7 @@ import { skillChips } from "@/lib/start/steps";
 import type { Draft } from "./ResumeStep";
 import { StepHead } from "./StepHead";
 
-const LINK_SUMMARY = "flex min-h-10 cursor-pointer items-center font-mono text-xs text-link underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const LINK_SUMMARY = "flex min-h-10 cursor-pointer items-center font-mono text-note text-link underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 interface SkillsStepProps {
   draft: Draft;
@@ -60,10 +60,10 @@ export function SkillsStep({ draft, initialEdits, onSave }: SkillsStepProps) {
       <MissingSkills onProfile={onProfile} onAdd={(tag) => toggle(tag, false)} />
       <details>
         <summary className={LINK_SUMMARY}>{START_COPY.textLink}</summary>
-        <pre className="max-h-72 overflow-auto border-2 border-ink bg-surface p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-ink">{draft.text}</pre>
+        <pre className="max-h-72 overflow-auto border-2 border-ink bg-surface p-3 font-mono text-note leading-5 whitespace-pre-wrap text-ink">{draft.text}</pre>
       </details>
       <div className="flex flex-col items-start gap-2">
-        {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
+        {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
         <Button size="lg" onClick={confirm} disabled={saving}>{saving ? START_COPY.saving : START_COPY.looksRight}</Button>
       </div>
     </div>
@@ -75,10 +75,10 @@ function MissingSkills({ onProfile, onAdd }: { onProfile: string[]; onAdd: (tag:
   return (
     <details className="border-t-2 border-ink pt-3">
       <summary className={LINK_SUMMARY}>{START_COPY.missingLink}</summary>
-      <p className="mb-2 font-mono text-xs leading-5 text-muted">{START_COPY.missingLine}</p>
+      <p className="mb-2 font-mono text-note leading-5 text-muted">{START_COPY.missingLine}</p>
       {offProfileGroups(onProfile).map(({ group, label, tags }) => (
         <details key={group} className="border-t border-hairline py-1">
-          <summary className="flex min-h-10 cursor-pointer items-center font-mono text-xs text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">{offeredCount(label, tags.length)}</summary>
+          <summary className="flex min-h-10 cursor-pointer items-center font-mono text-note text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus">{offeredCount(label, tags.length)}</summary>
           <div className="flex flex-wrap gap-x-1.5 gap-y-2.5 pt-1 pb-3">
             {tags.map((tag) => <ToggleChip key={tag} on={false} aria-label={addLabel(tag)} onClick={() => onAdd(tag)}>{tag}</ToggleChip>)}
           </div>

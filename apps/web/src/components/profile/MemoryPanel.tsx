@@ -39,23 +39,23 @@ export function MemoryPanel({ userId, withDb }: { userId: string | null; withDb:
   return (
     <section aria-labelledby="memory-title" className="flex flex-col gap-3">
       <SectionHeading id="memory-title">{PROFILE_COPY.memoryTitle}</SectionHeading>
-      <p className="font-mono text-xs leading-5 text-muted">{PROFILE_COPY.memoryIntro}</p>
-      {state.kind === "failed" && <p role="alert" className="text-sm font-bold text-danger">{state.message}</p>}
-      {state.kind === "ready" && state.edits.length === 0 && <p className="font-mono text-xs text-ink">{cleared ? PROFILE_COPY.memoryCleared : PROFILE_COPY.memoryEmpty}</p>}
+      <p className="font-mono text-note leading-5 text-muted">{PROFILE_COPY.memoryIntro}</p>
+      {state.kind === "failed" && <p role="alert" className="text-secondary font-bold text-danger">{state.message}</p>}
+      {state.kind === "ready" && state.edits.length === 0 && <p className="font-mono text-note text-ink">{cleared ? PROFILE_COPY.memoryCleared : PROFILE_COPY.memoryEmpty}</p>}
       {state.kind === "ready" && state.edits.length > 0 && (
         <>
           <ol className="flex flex-col gap-3">
             {state.edits.map((e) => (
-              <li key={e.id} className="grid gap-2 border-2 border-hairline p-3 text-sm sm:grid-cols-2">
-                <div><p className="font-mono text-[11px] text-muted">{PROFILE_COPY.memoryBefore}</p><p className="whitespace-pre-line text-ink">{e.before.body}</p></div>
-                <div><p className="font-mono text-[11px] text-muted">{PROFILE_COPY.memoryAfter}</p><p className="whitespace-pre-line text-ink">{e.after.body}</p></div>
+              <li key={e.id} className="grid gap-2 border-2 border-hairline p-3 text-secondary sm:grid-cols-2">
+                <div><p className="font-mono text-note text-muted">{PROFILE_COPY.memoryBefore}</p><p className="whitespace-pre-line text-ink">{e.before.body}</p></div>
+                <div><p className="font-mono text-note text-muted">{PROFILE_COPY.memoryAfter}</p><p className="whitespace-pre-line text-ink">{e.after.body}</p></div>
               </li>
             ))}
           </ol>
           <Button variant="ghost" className="self-start" onClick={clear}>{PROFILE_COPY.memoryClear}</Button>
         </>
       )}
-      {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
+      {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
     </section>
   );
 }

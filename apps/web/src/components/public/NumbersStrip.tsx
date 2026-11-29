@@ -19,7 +19,7 @@ export function NumbersStrip({ withDb }: { withDb: WithDb }) {
     };
   }, [withDb]);
 
-  if (stats === "failed") return <p className="font-mono text-xs text-muted">{PUBLIC_COPY.statsFailed}</p>;
+  if (stats === "failed") return <p className="font-mono text-note text-muted">{PUBLIC_COPY.statsFailed}</p>;
   const cells: [number | null, string, string][] = [
     [stats?.openRoles ?? null, PUBLIC_COPY.openRoles, "bg-surface"],
     [stats?.addedWeek ?? null, PUBLIC_COPY.addedWeek, "bg-tile-mustard"],
@@ -29,8 +29,8 @@ export function NumbersStrip({ withDb }: { withDb: WithDb }) {
     <div role="group" aria-label="Live numbers" className="grid grid-cols-3 border-2 border-ink">
       {cells.map(([n, label, tone], i) => (
         <div key={label} className={`flex flex-col gap-1 px-3 py-3 sm:px-5 ${tone} ${i > 0 ? "border-l-2 border-ink" : ""}`}>
-          <p className="text-2xl leading-none font-black tracking-[-0.03em] text-ink tabular-nums sm:text-4xl">{n === null ? "–" : n.toLocaleString("en-US")}</p>
-          <p className="font-mono text-[11px] leading-4 text-ink">{label}</p>
+          <p className="text-title leading-none font-black tracking-[-0.03em] text-ink tabular-nums">{n === null ? "–" : n.toLocaleString("en-US")}</p>
+          <p className="font-mono text-note leading-4 text-ink">{label}</p>
         </div>
       ))}
     </div>

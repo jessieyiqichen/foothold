@@ -99,10 +99,10 @@ function DropZone({ file, dragging, error, onChoose, onDrop, onDragging }: DropZ
         className={`flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 border-2 border-dashed border-ink px-4 py-8 text-center has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${dragging ? "bg-wash" : "bg-surface hover:bg-wash"}`}
       >
         <input type="file" accept={`${PDF_MIME},${PDF_EXTENSION}`} aria-invalid={error ? true : undefined} aria-describedby="start-drop-note" onChange={(event) => onChoose(event.target.files?.[0])} className="sr-only" />
-        <span className="text-lg font-bold break-all text-ink">{file ? file.name : START_COPY.dropLabel}</span>
-        <span id="start-drop-note" className="font-mono text-xs text-muted">{file ? START_COPY.chosen : START_COPY.dropHint}</span>
+        <span className="text-item font-bold break-all text-ink">{file ? file.name : START_COPY.dropLabel}</span>
+        <span id="start-drop-note" className="font-mono text-note text-muted">{file ? START_COPY.chosen : START_COPY.dropHint}</span>
       </label>
-      {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
+      {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
     </div>
   );
 }

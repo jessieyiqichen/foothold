@@ -11,7 +11,7 @@ export function CompanyActions({ decision, busy, error, onDecide, quiet = false 
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         {kept && (
-          <span className="bg-tile-mustard px-2 py-1 font-mono text-xs text-ink">
+          <span className="bg-tile-mustard px-2 py-1 font-mono text-note text-ink">
             {decision === "saved" ? COMPANY_COPY.saved : COMPANY_COPY.markedReached}
           </span>
         )}
@@ -19,7 +19,7 @@ export function CompanyActions({ decision, busy, error, onDecide, quiet = false 
         {decision !== "reached_out" && <Button variant="secondary" onClick={() => onDecide("reached_out")} disabled={busy}>{COMPANY_COPY.reachedOut}</Button>}
         {kept && <Button variant="ghost" onClick={() => onDecide(null)} disabled={busy}>{COMPANY_COPY.remove}</Button>}
       </div>
-      {error && <p role="alert" className="text-sm font-bold text-danger">{error}</p>}
+      {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
     </div>
   );
 }

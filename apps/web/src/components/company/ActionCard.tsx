@@ -18,12 +18,13 @@ import { similarRolesHref } from "@/lib/company/roleHeader";
 import type { CompanyPage } from "@/lib/company/types";
 import { CompanyActions } from "./CompanyActions";
 import { FitSummary } from "./FitSummary";
+import { WhoToWrite } from "./WhoToWrite";
 import { LineIcon } from "./Icons";
+import { LINK, LINK_SMALL } from "@/components/ui/styles";
 
-/** The one heavy-edged block on the page (Tape & Tile's sheet with its ink shadow): sticky beside the content from
- *  `lg`, scrolling inside itself when taller than the window. */
-const CARD = "flex flex-col gap-4 border-2 border-ink bg-surface p-5 shadow-[6px_6px_0_var(--color-ink)] lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto";
-const LINK = "text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+/** The action card: a sheet with an ink frame, no shadow (docs/design-system.md: at rest only keys carry one), sticky
+ *  beside the content from `lg`, scrolling inside itself when taller than the window. */
+const CARD = "flex flex-col gap-4 border-2 border-ink bg-surface p-5 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto";
 const RULE = "flex flex-col gap-2 border-t border-hairline pt-3";
 
 interface ActionCardProps {
@@ -50,8 +51,12 @@ export function ActionCard({ page, role, warnings, fitsNote = null, busy, error,
   const [saved, setSaved] = useState(false);
   const openKey = useRef<HTMLButtonElement>(null);
   const backKey = useRef<HTMLButtonElement>(null);
+  // The alumni search starts the first time the person opens their first message (option C), not on page load
+  const [alumniAsk, setAlumniAsk] = useState(0);
+  const [peopleFound, setPeopleFound] = useState(false);
   const swap = (to: boolean) => {
     setDrafting(to);
+    if (to) setAlumniAsk((n) => (n === 0 ? 1 : n));
     requestAnimationFrame(() => (to ? backKey : openKey).current?.focus());
   };
   return (
@@ -64,12 +69,13 @@ export function ActionCard({ page, role, warnings, fitsNote = null, busy, error,
         {role && <NotRight role={role} />}
       </div>
       <div hidden={!drafting} className="flex flex-col gap-3">
-        <button ref={backKey} type="button" onClick={() => swap(false)} className={`${LINK} self-start font-mono text-xs`}>← {ROLE_PAGE_COPY.back}</button>
+        <button ref={backKey} type="button" onClick={() => swap(false)} className={LINK_SMALL}>{ROLE_PAGE_COPY.back}</button>
         <DraftPanel
           companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved}
           note={role ? aboutLine(roleTitle(role)) : COMPANY_COPY.noRoleChosen}
         />
-        <ContactRow card={card} />
+        <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} />
+        <ContactRow card={card} peopleFound={peopleFound} />
         <CompanyActions decision={page.decision} busy={busy} error={error} onDecide={onDecide} quiet />
       </div>
     </aside>
@@ -83,7 +89,7 @@ export function LockedActionCard({ card, role }: { card: CompanyCard; role: Card
   return (
     <aside aria-labelledby={`${id}-title`} className={CARD}>
       <SectionHeading id={`${id}-title`}>{reachOutLine(card.name)}</SectionHeading>
-      <p className="text-base leading-snug text-ink">{ROLE_PAGE_COPY.signInWhy}</p>
+      <p className="text-body leading-snug text-ink">{ROLE_PAGE_COPY.signInWhy}</p>
       <SignInKey label={ROLE_PAGE_COPY.signInWrite} />
       <HowItWorks />
       {role && <NotRight role={role} />}
@@ -91,23 +97,24 @@ export function LockedActionCard({ card, role }: { card: CompanyCard; role: Card
   );
 }
 
-/** Who to contact in a line, with where they were found; the company's website or founders' page beside. */
-function ContactRow({ card }: { card: CompanyCard }) {
+/** Who to contact in a line, with where they were found; the company's website or founders' page beside. When the
+ *  alumni search above found people, an empty line here would contradict it, so only the links stay (2026-11-29). */
+function ContactRow({ card, peopleFound }: { card: CompanyCard; peopleFound: boolean }) {
   const { person } = card;
   const ways = contactWays(card);
   return (
     <div className={RULE}>
-      <p className="text-sm leading-snug break-words text-ink">
-        <span className="font-mono text-xs text-muted">{ROLE_PAGE_COPY.whoToContact}</span>{" "}
+      {(person || !peopleFound) && <p className="text-secondary leading-snug break-words text-ink">
+        <span className="font-mono text-note text-muted">{ROLE_PAGE_COPY.whoToContact}</span>{" "}
         {person ? (
           <>
             <span className="font-bold">{personName(person)}</span>{person.role && <span className="text-muted"> · {person.role}</span>}
             {" · "}<OutLink href={person.href}>{person.contact}</OutLink>
           </>
         ) : ROLE_PAGE_COPY.noneFound}
-      </p>
-      {person && <p className="font-mono text-[11px] leading-4 text-muted">{sourceLine(person.source, person.seenAt)}</p>}
-      <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs">
+      </p>}
+      {person && <p className="font-mono text-note leading-4 text-muted">{sourceLine(person.source, person.seenAt)}</p>}
+      <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-note">
         {ways.founders && <OutLink href={ways.founders}>{ROLE_PAGE_COPY.foundersYc} ↗</OutLink>}
         {card.website && <OutLink href={card.website}>{ROLE_PAGE_COPY.website} ↗</OutLink>}
       </p>
@@ -119,12 +126,12 @@ function HowItWorks() {
   const icons = ["fit", "write", "contact"] as const;
   return (
     <div className={RULE}>
-      <p className="font-mono text-xs text-muted">{ROLE_PAGE_COPY.howItWorks}</p>
-      <ol className="flex flex-col gap-2 text-sm text-ink">
+      <p className="font-mono text-note text-muted">{ROLE_PAGE_COPY.howItWorks}</p>
+      <ol className="flex flex-col gap-2 text-secondary text-ink">
         {ROLE_PAGE_COPY.howSteps.map((step, index) => (
           <li key={step.title} className="flex items-start gap-2">
             <LineIcon name={icons[index]} />
-            <span className="flex flex-col"><span className="font-bold">{step.title}</span><span className="text-xs text-muted">{step.line}</span></span>
+            <span className="flex flex-col"><span className="font-bold">{step.title}</span><span className="text-note text-muted">{step.line}</span></span>
           </li>
         ))}
       </ol>
@@ -134,7 +141,7 @@ function HowItWorks() {
 
 function NotRight({ role }: { role: CardRole }) {
   return (
-    <p className="border-t border-hairline pt-3 font-mono text-xs text-muted">
+    <p className="border-t border-hairline pt-3 text-secondary text-muted">
       {ROLE_PAGE_COPY.notRight} <Link href={similarRolesHref(role)} className={LINK}>{ROLE_PAGE_COPY.similar}</Link>
     </p>
   );

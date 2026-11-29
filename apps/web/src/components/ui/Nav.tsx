@@ -21,7 +21,7 @@ export function NavLinks({ pathname, links = NAV_LINKS }: { pathname: string | n
                 href={link.href}
                 aria-current={current ? "page" : undefined}
                 className={
-                  "keycap inline-flex min-h-10 w-full items-center justify-center border-2 border-line px-2 text-sm font-bold sm:w-auto sm:px-3 text-ink focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus " +
+                  "keycap inline-flex min-h-10 w-full items-center justify-center border-2 border-line px-2 text-secondary font-bold sm:w-auto sm:px-3 text-ink focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus " +
                   (current ? "bg-primary" : "bg-surface hover:bg-wash")
                 }
               >

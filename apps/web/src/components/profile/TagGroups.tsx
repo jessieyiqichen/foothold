@@ -10,7 +10,7 @@ export function TagGroups({ tags, heading }: { tags: string[]; heading: string }
     <section aria-labelledby="profile-tags" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <SectionHeading id="profile-tags">{heading}</SectionHeading>
-        <p className="font-mono text-xs tabular-nums text-muted" aria-live="polite">{tagCountLine(tags.length)}</p>
+        <p className="font-mono text-note tabular-nums text-muted" aria-live="polite">{tagCountLine(tags.length)}</p>
       </div>
       {groups.length === 0 ? (
         <p className="text-muted">{PROFILE_COPY.noTags}</p>
@@ -18,7 +18,7 @@ export function TagGroups({ tags, heading }: { tags: string[]; heading: string }
         <dl className="flex flex-col gap-3">
           {groups.map(({ group, label, tags: inGroup }) => (
             <div key={group} className="flex flex-col gap-0.5 border-t border-hairline pt-3 sm:flex-row sm:gap-4">
-              <dt className="shrink-0 font-mono text-xs text-muted sm:w-48">{label}</dt>
+              <dt className="shrink-0 font-mono text-note text-muted sm:w-48">{label}</dt>
               <dd className="text-ink">{inGroup.join(" · ")}</dd>
             </div>
           ))}

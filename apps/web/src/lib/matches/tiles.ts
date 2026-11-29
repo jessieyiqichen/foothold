@@ -27,11 +27,12 @@ export const FAMILY_TILE: Record<Family, FamilyTile> = {
 /** The text colour that passes on each tile: the sheet's colour on cobalt (6.6:1) and green (10.4:1), ink on mustard
  *  (8.6:1) and on the sheet (15.1:1). */
 export const TILE_TEXT: Record<FamilyTile, string> = { cobalt: "text-tile-off", green: "text-tile-off", mustard: "text-ink", off: "text-ink" };
-const TILE_BG: Record<FamilyTile, string> = { cobalt: "bg-tile-cobalt", green: "bg-tile-green", mustard: "bg-tile-mustard", off: "bg-surface border border-ink" };
+const TILE_BG: Record<FamilyTile, string> = { cobalt: "bg-tile-cobalt", green: "bg-tile-green", mustard: "bg-tile-mustard", off: "bg-wash" };
 
 /** A small flat tile: square, no shadow, a mono label. */
-const TILE = "inline-flex items-center px-1.5 py-0.5 font-mono text-[11px] leading-4";
+const TILE = "inline-flex items-center px-1.5 py-0.5 font-mono text-note leading-4";
 
 export const familyTileClass = (family: Family): string => `${TILE} ${TILE_BG[FAMILY_TILE[family]]} ${TILE_TEXT[FAMILY_TILE[family]]}`;
-/** The level: the plain sheet with an ink edge, the same for every level. */
-export const LEVEL_TILE_CLASS = `${TILE} border border-ink bg-surface text-ink`;
+/** The level, a stage or a batch: a fact, so grey with no frame (docs/design-system.md: a frame means "you can press
+ *  it"). */
+export const LEVEL_TILE_CLASS = `${TILE} bg-wash text-ink`;

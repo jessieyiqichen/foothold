@@ -29,11 +29,11 @@ export function FoundStep({ withDb, onWiden }: { withDb: WithDb; onWiden: () => 
     };
   }, [withDb, attempt]);
 
-  if (count.kind === "loading") return <ScreenHeading id="start-step" className="text-3xl font-black tracking-[-0.03em] text-ink">{START_COPY.counting}</ScreenHeading>;
+  if (count.kind === "loading") return <ScreenHeading id="start-step" className="text-title font-black tracking-[-0.03em] text-ink">{START_COPY.counting}</ScreenHeading>;
   if (count.kind === "failed") {
     return (
       <div className="flex flex-col items-start gap-4">
-        <ScreenHeading id="start-step" className="text-3xl font-black tracking-[-0.03em] text-ink">{START_COPY.counting}</ScreenHeading>
+        <ScreenHeading id="start-step" className="text-title font-black tracking-[-0.03em] text-ink">{START_COPY.counting}</ScreenHeading>
         <p role="alert" className="font-bold text-danger">{START_COPY.countFailed}</p>
         <Button variant="secondary" onClick={() => { setCount({ kind: "loading" }); setAttempt((n) => n + 1); }}>{START_COPY.tryAgain}</Button>
       </div>
@@ -43,8 +43,8 @@ export function FoundStep({ withDb, onWiden }: { withDb: WithDb; onWiden: () => 
   return (
     <div className="flex flex-col items-start gap-6">
       {result.kind === "found" && <BigNumber total={result.total} />}
-      <ScreenHeading id="start-step" className="text-3xl leading-tight font-black tracking-[-0.03em] text-ink">{result.heading}</ScreenHeading>
-      <p className="font-mono text-xs leading-5 text-muted">{result.kind === "found" ? START_COPY.foundLine : START_COPY.zeroLine}</p>
+      <ScreenHeading id="start-step" className="text-title font-black tracking-[-0.03em] text-ink">{result.heading}</ScreenHeading>
+      <p className="font-mono text-note leading-5 text-muted">{result.kind === "found" ? START_COPY.foundLine : START_COPY.zeroLine}</p>
       {result.kind === "found"
         ? <ButtonLink size="lg" href={HOME_PATH}>{START_COPY.seeFive}</ButtonLink>
         : <Button size="lg" onClick={onWiden}>{START_COPY.widen}</Button>}

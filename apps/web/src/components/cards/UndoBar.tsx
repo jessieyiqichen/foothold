@@ -37,7 +37,7 @@ export function UndoBar({ message, onUndo, onClose }: UndoBarProps) {
           onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) resume(); }}
           className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 border-2 border-ink bg-surface px-4 py-2 shadow-[4px_4px_0_var(--color-ink)]"
         >
-          <span className="min-w-0 font-mono text-xs break-words text-ink">{message}</span>
+          <span className="min-w-0 font-mono text-note break-words text-ink">{message}</span>
           <Button variant="secondary" onClick={onUndo}>{CARDS_COPY.undo}</Button>
         </div>
       )}

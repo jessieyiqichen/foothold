@@ -13,7 +13,7 @@ interface FilterMenuProps {
 }
 
 export const TRIGGER =
-  "keycap inline-flex min-h-10 items-center gap-1.5 border-2 border-line px-3 text-sm font-bold text-ink " +
+  "keycap inline-flex min-h-10 items-center gap-1.5 border-2 border-line px-3 text-secondary font-bold text-ink " +
   "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus";
 
 /** One filter's dropdown: a key that shows how many are picked and opens a panel under it. The key says whether it is
@@ -49,7 +49,7 @@ export function FilterMenu({ label, pressed, align = "left", children }: FilterM
       <button ref={trigger} type="button" aria-expanded={open} aria-controls={panelId} aria-pressed={pressed}
         onClick={() => setOpen(!open)} className={`${TRIGGER} ${pressed ? "border-ink bg-wash" : "bg-surface hover:bg-wash"}`}>
         {label}
-        <span aria-hidden className="text-xs">▾</span>
+        <span aria-hidden className="text-note">▾</span>
       </button>
       {open && (
         <div id={panelId} className={`absolute top-full z-30 mt-2 w-72 border-2 border-ink bg-surface p-3 shadow-[4px_4px_0_var(--color-ink)] ${align === "right" ? "right-0" : "left-0"}`}>

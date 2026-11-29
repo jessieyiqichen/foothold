@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { OutLink } from "@/components/cards/CardParts";
 import { Blurb } from "@/components/cards/Expandable";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { roleTitle } from "@/lib/cards/copy";
 import type { CardRole, CompanyCard } from "@/lib/cards/types";
@@ -16,11 +16,10 @@ import { highlight } from "@/lib/company/posting";
 import { roleChips, salaryHeadline, similarRolesHref } from "@/lib/company/roleHeader";
 import { LineIcon } from "./Icons";
 import type { PostingState } from "./usePosting";
+import { LINK_SMALL, TAG_FACT } from "@/components/ui/styles";
 
-const TOGGLE = "self-start font-mono text-xs text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const LINK = "text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
 /** The quiet tag on the Jobs rows: a wash tile, no edge. */
-const CHIP = "bg-wash px-1.5 py-0.5 font-mono text-[11px] leading-4 text-ink";
+const CHIP = TAG_FACT;
 const SECTION = "flex flex-col gap-3 border-t border-hairline pt-4";
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
@@ -31,12 +30,12 @@ export function RoleHeader({ card, role, location, titleId }: { card: CompanyCar
   const chips = role ? roleChips(location, role.level) : [];
   return (
     <header className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-muted">
-        {role && <span className="text-sm font-bold text-ink">{card.name}</span>}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-note text-muted">
+        {role && <span className="text-secondary font-bold text-ink">{card.name}</span>}
         {card.website && <OutLink href={card.website}>{hostOf(card.website)} ↗</OutLink>}
       </p>
-      <h1 id={titleId} className="text-3xl leading-tight font-black tracking-[-0.03em] break-words text-ink sm:text-4xl">{role ? roleTitle(role) : card.name}</h1>
-      {pay && <p className="text-lg font-bold text-ink">{pay}</p>}
+      <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
+      {pay && <p className="text-item font-bold text-ink">{pay}</p>}
       {chips.length > 0 && <ul className="flex flex-wrap gap-1.5">{chips.map((chip) => <li key={chip} className={CHIP}>{chip}</li>)}</ul>}
     </header>
   );
@@ -48,7 +47,7 @@ export function GlanceSection({ id, cells }: { id: string; cells: readonly Glanc
     <section aria-labelledby={id} className={SECTION}>
       <SectionHeading id={id}>{ROLE_PAGE_COPY.atGlance}</SectionHeading>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
-        {cells.map((cell) => <li key={cell.key} className="flex items-center gap-2 text-sm text-ink"><LineIcon name={cell.key} />{cell.label}</li>)}
+        {cells.map((cell) => <li key={cell.key} className="flex items-center gap-2 text-secondary text-ink"><LineIcon name={cell.key} />{cell.label}</li>)}
       </ul>
     </section>
   );
@@ -63,26 +62,27 @@ export function AsksSection({ id, role, state, quote, onRetry }: { id: string; r
   return (
     <section aria-labelledby={asks.length > 0 ? id : undefined} aria-label={asks.length > 0 ? undefined : ROLE_PAGE_COPY.readFull} className={SECTION}>
       {asks.length > 0 && <SectionHeading id={id}>{ROLE_PAGE_COPY.asksTitle}</SectionHeading>}
-      {state.kind === "loading" && <p role="status" className="font-mono text-xs text-muted">{ROLE_PAGE_COPY.postingLoading}</p>}
+      {state.kind === "loading" && <p role="status" className="font-mono text-note text-muted">{ROLE_PAGE_COPY.postingLoading}</p>}
       {state.kind === "failed" && (
         <div className="flex flex-col items-start gap-2">
-          <p role="alert" className="text-sm font-bold text-danger">{state.message}</p>
+          <p role="alert" className="text-secondary font-bold text-danger">{state.message}</p>
           <Button variant="secondary" onClick={onRetry}>{ROLE_PAGE_COPY.tryAgain}</Button>
         </div>
       )}
-      {asks.length > 0 && <ul className="flex list-disc flex-col gap-1 pl-5 text-[15px] leading-6 text-ink marker:text-muted">{asks.map((ask) => <li key={ask}>{ask}</li>)}</ul>}
+      {asks.length > 0 && <ul className="flex list-disc flex-col gap-1 pl-5 text-body leading-6 text-ink marker:text-muted">{asks.map((ask) => <li key={ask}>{ask}</li>)}</ul>}
       {open && <FullText id={`${id}-full`} text={text} quote={quote} />}
-      <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs">
-        {text && <button type="button" aria-expanded={open} aria-controls={`${id}-full`} onClick={() => setOpen(!open)} className={TOGGLE}>{open ? ROLE_PAGE_COPY.showLess : ROLE_PAGE_COPY.readFull}</button>}
-        <OutLink href={role.url}>{ROLE_PAGE_COPY.original} ↗</OutLink>
-      </p>
+      {/* Two secondary keys, like the LinkedIn key beside a draft (user, 2026-11-29: the blue underlined links read badly) */}
+      <div className="flex flex-wrap gap-3">
+        {text && <Button variant="secondary" aria-expanded={open} aria-controls={`${id}-full`} onClick={() => setOpen(!open)}>{open ? ROLE_PAGE_COPY.showLess : ROLE_PAGE_COPY.readFull}</Button>}
+        <ButtonLink href={role.url} external variant="secondary">{ROLE_PAGE_COPY.original}</ButtonLink>
+      </div>
     </section>
   );
 }
 
 function FullText({ id, text, quote }: { id: string; text: string; quote: string | null }) {
   return (
-    <p id={id} className="border-l-2 border-hairline pl-3 text-[15px] leading-6 break-words whitespace-pre-line text-ink">
+    <p id={id} className="border-l-2 border-hairline pl-3 text-body leading-6 break-words whitespace-pre-line text-ink">
       {highlight(text, quote).map((piece, index) => (piece.marked
         ? <mark key={index} className="bg-danger-wash px-0.5 text-ink">{piece.text}</mark>
         : <span key={index}>{piece.text}</span>))}
@@ -96,13 +96,13 @@ export function FactsSection({ id, card }: { id: string; card: CompanyCard }) {
   return (
     <section aria-labelledby={id} className={SECTION}>
       <SectionHeading id={id}>{aboutCompanyLine(card.name)}</SectionHeading>
-      {card.oneLiner && <Blurb text={card.oneLiner} className="text-[15px] leading-6 text-ink" />}
-      {rows.length === 0 ? <p className="font-mono text-xs text-muted">{ROLE_PAGE_COPY.littleKnown}</p> : (
+      {card.oneLiner && <Blurb text={card.oneLiner} className="text-body leading-6 text-ink" />}
+      {rows.length === 0 ? <p className="font-mono text-note text-muted">{ROLE_PAGE_COPY.littleKnown}</p> : (
         <dl aria-label={ROLE_PAGE_COPY.facts} className="flex flex-col">
           {rows.map((row) => (
             <div key={row.key} className="flex items-baseline justify-between gap-4 border-b border-hairline py-1.5 last:border-b-0">
-              <dt className="shrink-0 font-mono text-xs text-muted">{row.label}</dt>
-              <dd className="min-w-0 text-right text-sm font-bold break-words text-ink">
+              <dt className="shrink-0 font-mono text-note text-muted">{row.label}</dt>
+              <dd className="min-w-0 text-right text-secondary font-bold break-words text-ink">
                 {row.href ? <OutLink href={row.href}>{row.value}</OutLink> : row.value}
               </dd>
             </div>
@@ -115,5 +115,5 @@ export function FactsSection({ id, card }: { id: string; card: CompanyCard }) {
 
 /** Under the other roles: Jobs with this role's kind of work and level picked. */
 export function SimilarLink({ role }: { role: CardRole }) {
-  return <Link href={similarRolesHref(role)} className={`${LINK} self-start font-mono text-xs`}>{ROLE_PAGE_COPY.similar} →</Link>;
+  return <Link href={similarRolesHref(role)} className={LINK_SMALL}>{ROLE_PAGE_COPY.similar}</Link>;
 }

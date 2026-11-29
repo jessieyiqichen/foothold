@@ -7,9 +7,9 @@ import type { CardPerson, CardRole, CompanyCard } from "@/lib/cards/types";
 import { levelLabel } from "@/lib/matches/copy";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { SkillList } from "./Expandable";
+import { LINK } from "@/components/ui/styles";
 
-const LINK = "text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const SKILL = "bg-wash px-1.5 py-0.5 font-mono text-[11px] leading-4 text-ink";
+const SKILL = "bg-wash px-1.5 py-0.5 font-mono text-note leading-4 text-ink";
 
 /** A link that leaves Foothold: opens in a new tab and says so to a screen reader. */
 export function OutLink({ href, children, className = "" }: { href: string; children: ReactNode; className?: string }) {
@@ -36,7 +36,7 @@ export function Part({ id, title, level = "h3", children }: { id: string; title:
 export function WhyPart({ card, id }: { card: CompanyCard; id: string }) {
   return (
     <Part id={id} title={CARDS_COPY.why}>
-      {card.shared.length === 0 ? <p className="font-mono text-xs text-ink">{CARDS_COPY.noShared}</p> : (
+      {card.shared.length === 0 ? <p className="font-mono text-note text-ink">{CARDS_COPY.noShared}</p> : (
         <SkillList skills={card.shared} label={CARDS_COPY.why} itemClass={SKILL} />
       )}
     </Part>
@@ -46,7 +46,7 @@ export function WhyPart({ card, id }: { card: CompanyCard; id: string }) {
 export function DoingPart({ card, id }: { card: CompanyCard; id: string }) {
   return (
     <Part id={id} title={CARDS_COPY.doing}>
-      <ul className="flex flex-col gap-1 font-mono text-xs leading-5 text-ink">
+      <ul className="flex flex-col gap-1 font-mono text-note leading-5 text-ink">
         {doingLines(card).map((line) => <li key={line}>{line}</li>)}
       </ul>
     </Part>
@@ -57,8 +57,8 @@ function RoleLine({ role }: { role: CardRole }) {
   const age = ageLine(role.postedAt);
   return (
     <li className="flex flex-col gap-1">
-      <OutLink href={role.url} className="text-base font-bold">{roleTitle(role)}</OutLink>
-      <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+      <OutLink href={role.url} className="text-body font-bold">{roleTitle(role)}</OutLink>
+      <p className="flex flex-wrap items-center gap-2 font-mono text-note text-muted">
         <span className={LEVEL_TILE_CLASS}>{levelLabel(role.level)}</span>
         {age && <span>Posted {age}</span>}
       </p>
@@ -69,7 +69,7 @@ function RoleLine({ role }: { role: CardRole }) {
 export function RolesPart({ card, id }: { card: CompanyCard; id: string }) {
   return (
     <Part id={id} title={CARDS_COPY.roles}>
-      {card.roles.length === 0 ? <p className="font-mono text-xs text-muted">{CARDS_COPY.noRoles}</p> : (
+      {card.roles.length === 0 ? <p className="font-mono text-note text-muted">{CARDS_COPY.noRoles}</p> : (
         <ul className="flex flex-col gap-3">{card.roles.map((role) => <RoleLine key={role.id} role={role} />)}</ul>
       )}
     </Part>
@@ -80,9 +80,9 @@ function PersonLines({ person }: { person: CardPerson }) {
   const source = sourceLine(person.source, person.seenAt);
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-base font-bold text-ink">{personName(person)}{person.role && <span className="font-normal text-muted"> · {person.role}</span>}</p>
-      <OutLink href={person.href} className="self-start text-sm">{person.contact}</OutLink>
-      <p className="font-mono text-xs text-muted">{person.sourceUrl ? <OutLink href={person.sourceUrl}>{source}</OutLink> : source}</p>
+      <p className="text-body font-bold text-ink">{personName(person)}{person.role && <span className="font-normal text-muted"> · {person.role}</span>}</p>
+      <OutLink href={person.href} className="self-start text-secondary">{person.contact}</OutLink>
+      <p className="font-mono text-note text-muted">{person.sourceUrl ? <OutLink href={person.sourceUrl}>{source}</OutLink> : source}</p>
     </div>
   );
 }
@@ -91,8 +91,8 @@ function PersonLines({ person }: { person: CardPerson }) {
 function FoundersLink({ href }: { href: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <OutLink href={href} className="self-start text-sm">{CARDS_COPY.founders}</OutLink>
-      <p className="font-mono text-[11px] leading-4 text-muted">{CARDS_COPY.foundersNote}</p>
+      <OutLink href={href} className="self-start text-secondary">{CARDS_COPY.founders}</OutLink>
+      <p className="font-mono text-note leading-4 text-muted">{CARDS_COPY.foundersNote}</p>
     </div>
   );
 }
@@ -103,9 +103,9 @@ export function ContactPart({ card, id }: { card: CompanyCard; id: string }) {
   const ways = contactWays(card);
   return (
     <Part id={id} title={CARDS_COPY.contact}>
-      {card.person ? <PersonLines person={card.person} /> : <p className="font-mono text-xs text-ink">{CARDS_COPY.noContact}</p>}
+      {card.person ? <PersonLines person={card.person} /> : <p className="font-mono text-note text-ink">{CARDS_COPY.noContact}</p>}
       {ways.founders && <FoundersLink href={ways.founders} />}
-      {ways.website && <OutLink href={ways.website} className="self-start text-sm">{CARDS_COPY.website}</OutLink>}
+      {ways.website && <OutLink href={ways.website} className="self-start text-secondary">{CARDS_COPY.website}</OutLink>}
     </Part>
   );
 }

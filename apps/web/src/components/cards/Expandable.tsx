@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { CARDS_COPY, moreSkillsLine } from "@/lib/cards/copy";
 import { leadSentence, someSkills } from "@/lib/cards/trim";
+import { LINK_SMALL } from "@/components/ui/styles";
 
-const TOGGLE = "font-mono text-xs text-link underline underline-offset-4 hover:text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const TOGGLE = LINK_SMALL;
 
 /** The company in one sentence; More shows the whole description in place. */
 export function Blurb({ text, className }: { text: string; className: string }) {

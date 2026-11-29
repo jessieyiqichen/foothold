@@ -30,13 +30,13 @@ export function PaperDialog({ open, title, closeLabel, onClose, children }: Pape
       ref={ref}
       onClose={onClose}
       aria-labelledby={titleId}
-      className="m-auto w-[min(92vw,32rem)] overflow-visible border-2 border-ink bg-surface p-0 text-[15px] leading-6 text-ink shadow-[-14px_22px_30px_-12px_rgb(10_10_40/0.6)] backdrop:bg-ink/60 open:-rotate-[0.4deg]"
+      className="m-auto w-[min(92vw,32rem)] overflow-visible border-2 border-ink bg-surface p-0 text-body leading-6 text-ink shadow-[-14px_22px_30px_-12px_rgb(10_10_40/0.6)] backdrop:bg-ink/60 open:-rotate-[0.4deg]"
     >
       <Tape className="-top-3 -left-5 -rotate-[38deg]" />
       <Tape className="-top-3 -right-5 rotate-[38deg]" />
       <div className="flex flex-col gap-4 p-6">
         <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-2xl font-extrabold tracking-[-0.02em]">{title}</h2>
+          <h2 id={titleId} className="text-section font-extrabold tracking-[-0.02em]">{title}</h2>
           <Button variant="secondary" onClick={onClose}>{closeLabel}</Button>
         </div>
         {open && children}

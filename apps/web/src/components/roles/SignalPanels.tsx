@@ -26,8 +26,8 @@ function RadioPanel<T extends string | number | null>({ legend, name, options, l
   const pick = (next: T) => (live ? onApply(next) : setDraft(next));
   return (
     <fieldset>
-      <legend className="mb-1 font-mono text-xs text-ink">{legend}</legend>
-      {hint && <p className="mb-1 font-mono text-[11px] leading-4 text-muted">{hint}</p>}
+      <legend className="mb-1 font-mono text-note text-ink">{legend}</legend>
+      {hint && <p className="mb-1 font-mono text-note leading-4 text-muted">{hint}</p>}
       {options.map((option) => (
         <label key={String(option)} className={ROW}>
           <input type="radio" name={name} className={BOX} checked={shown === option} onChange={() => pick(option)} />
@@ -78,7 +78,7 @@ export function ToggleKeys({ hideYears, yearsByDefault, equity, k401, onYears, o
   return (
     <>
       <ToggleKey label={ROLES_COPY.hideYears} on={hideYears} onToggle={() => onYears(!hideYears)} describedBy={yearsByDefault ? "roles-years-default" : undefined} />
-      {yearsByDefault && <span id="roles-years-default" className="font-mono text-[11px] text-muted">{ROLES_COPY.yearsDefault}</span>}
+      {yearsByDefault && <span id="roles-years-default" className="font-mono text-note text-muted">{ROLES_COPY.yearsDefault}</span>}
       <ToggleKey label={ROLES_COPY.equity} on={equity} onToggle={() => onEquity(!equity)} />
       <ToggleKey label={ROLES_COPY.k401} on={k401} onToggle={() => onK401(!k401)} />
     </>
@@ -92,14 +92,14 @@ export function ToggleChecks({ hideYears, yearsByDefault, equity, k401, onYears,
       <input type="checkbox" className={BOX} checked={on} onChange={() => set(!on)} />
       <span className="flex flex-1 flex-col">
         {label}
-        {hint && <span className="font-mono text-[11px] leading-4 text-muted">{hint}</span>}
+        {hint && <span className="font-mono text-note leading-4 text-muted">{hint}</span>}
       </span>
     </label>
   );
   return (
     <fieldset>
-      <legend className="mb-1 font-mono text-xs text-ink">{ROLES_COPY.postingSays}</legend>
-      <p className="mb-1 font-mono text-[11px] leading-4 text-muted">{ROLES_COPY.postingCaption}</p>
+      <legend className="mb-1 font-mono text-note text-ink">{ROLES_COPY.postingSays}</legend>
+      <p className="mb-1 font-mono text-note leading-4 text-muted">{ROLES_COPY.postingCaption}</p>
       {box(ROLES_COPY.hideYears, hideYears, onYears, yearsByDefault ? ROLES_COPY.yearsDefault : undefined)}
       {box(ROLES_COPY.equity, equity, onEquity)}
       {box(ROLES_COPY.k401, k401, onK401)}

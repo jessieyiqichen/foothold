@@ -21,9 +21,9 @@ export function FitSummary({ role, companyShared, warnings, fitsNote = null }: F
   const tone = top?.kind === "graduation_close" ? "text-caution" : "text-danger";
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-base leading-snug text-ink">{reasonSentence(shared)}</p>
-      {top && <p className={`text-sm leading-snug font-bold ${tone}`}>{top.label}</p>}
-      {!top && fitsNote && <p className="flex items-center gap-1.5 text-sm leading-snug font-bold text-tile-green"><LineIcon name="fit" />{fitsNote}</p>}
+      <p className="text-body leading-snug text-ink">{reasonSentence(shared)}</p>
+      {top && <p className={`text-secondary leading-snug font-bold ${tone}`}>{top.label}</p>}
+      {!top && fitsNote && <p className="flex items-center gap-1.5 text-secondary leading-snug font-bold text-tile-green"><LineIcon name="fit" />{fitsNote}</p>}
     </div>
   );
 }

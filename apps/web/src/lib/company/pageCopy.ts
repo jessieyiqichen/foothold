@@ -37,7 +37,7 @@ export const ROLE_PAGE_COPY = {
   asksTitle: "What they ask for",
   readFull: "Read the full posting",
   showLess: "Show less",
-  original: "Open the original posting",
+  original: "Original posting",
   postingLoading: "Loading the posting…",
   postingFailed: "The posting text didn't load, try again or open the original posting",
   tryAgain: "Try again",

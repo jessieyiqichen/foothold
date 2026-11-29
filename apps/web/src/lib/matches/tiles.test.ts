@@ -27,9 +27,10 @@ describe("FAMILY_TILE: one fixed colour for each kind of work", () => {
 });
 
 describe("LEVEL_TILE_CLASS", () => {
-  it("is one plain tile for every level, so only the family carries colour", () => {
+  it("is one grey fact tag for every level, with no frame: a frame means you can press it (2026-11-29)", () => {
     expect(LEVELS.length).toBeGreaterThan(0);
-    expect(LEVEL_TILE_CLASS).toContain("bg-surface");
+    expect(LEVEL_TILE_CLASS).toContain("bg-wash");
+    expect(LEVEL_TILE_CLASS).not.toContain("border");
     expect(LEVEL_TILE_CLASS).toContain("text-ink");
   });
 });

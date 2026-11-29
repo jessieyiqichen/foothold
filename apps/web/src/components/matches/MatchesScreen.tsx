@@ -39,13 +39,13 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
 function ResultLine({ total, sort, onSort }: { total: number | null; sort: Sort | null; onSort: (sort: Sort) => void }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-2">
-      <p id="roles-count" aria-live="polite" className="min-h-6 text-base font-extrabold tracking-[-0.01em] text-ink">
+      <p id="roles-count" aria-live="polite" className="min-h-6 text-body font-extrabold tracking-[-0.01em] text-ink">
         {total === null ? "" : <FlashNumber value={total} className="px-1">{rolesCount(total)}</FlashNumber>}
       </p>
-      {sort && <label className="flex items-center gap-2 font-mono text-xs text-ink">
+      {sort && <label className="flex items-center gap-2 font-mono text-note text-ink">
         {ROLES_COPY.sort}
         <select value={sort} onChange={(event) => onSort(event.target.value as Sort)}
-          className="min-h-9 border border-ink bg-surface px-2 font-sans text-sm text-ink focus-visible:outline-3 focus-visible:outline-focus">
+          className="min-h-9 border border-ink bg-surface px-2 font-sans text-secondary text-ink focus-visible:outline-3 focus-visible:outline-focus">
           {SORTS.map((value) => <option key={value} value={value}>{value === "fit" ? ROLES_COPY.fit : ROLES_COPY.newest}</option>)}
         </select>
       </label>}
@@ -67,7 +67,7 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
       <RolesToolbar {...controls} total={ready ? ready.page.total : null} />
       <FilterChips {...controls} />
       <ResultLine total={ready ? ready.page.total : null} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />
-      {state.kind === "loading" && <p className="font-mono text-xs text-muted">{mode === "public" ? PUBLIC_COPY.loading : MATCHES_COPY.loading}</p>}
+      {state.kind === "loading" && <p className="font-mono text-note text-muted">{mode === "public" ? PUBLIC_COPY.loading : MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {ready && (
         <section aria-labelledby="roles-count" aria-busy={refreshing} className={`flex flex-col gap-2 ${refreshing ? "opacity-60" : ""}`}>
@@ -131,7 +131,7 @@ function MyJobs({ landing }: { landing?: LandingPage }) {
   return (
     <div className="flex w-full flex-col gap-4">
       <Header landing={landing} />
-      {(state.kind === "loading" || firstVisit) && <p className="font-mono text-xs text-muted">{MATCHES_COPY.loading}</p>}
+      {(state.kind === "loading" || firstVisit) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {/* Not reached while the first visit sends anyone without a resume to /start; kept should that ever fail */}
       {state.kind === "ready" && !firstVisit && state.profile === null && (

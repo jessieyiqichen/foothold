@@ -23,18 +23,18 @@ export function Field({ id, label, hint, error, children }: FieldProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="font-mono text-xs text-ink">
+      <label htmlFor={id} className="font-mono text-note text-ink">
         {label}
       </label>
       {hint && (
-        <p id={hintId} className="text-sm text-muted">
+        <p id={hintId} className="text-secondary text-muted">
           {hint}
         </p>
       )}
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {error && (
-        <p id={errorId} className="flex items-start gap-1.5 text-sm font-medium text-danger">
-          <span aria-hidden="true" className="mt-px inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-danger text-[11px] text-on-primary">
+        <p id={errorId} className="flex items-start gap-1.5 text-secondary font-medium text-danger">
+          <span aria-hidden="true" className="mt-px inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-danger text-note text-on-primary">
             !
           </span>
           {error}
@@ -47,7 +47,7 @@ export function Field({ id, label, hint, error, children }: FieldProps) {
 /** A field (Tape & Tile): the sheet's colour inside a 2px ink edge, square, straight and flat: never a key's shadow,
  *  never tilted. */
 export const inputClass =
-  "min-h-11 w-full border-2 border-field bg-surface px-3 text-[15px] text-ink " +
+  "min-h-11 w-full border-2 border-field bg-surface px-3 text-body text-ink " +
   "placeholder:text-muted focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus " +
   "aria-invalid:border-danger";
 

@@ -41,14 +41,14 @@ export function AppShell({ children, width = "narrow" }: { children: ReactNode; 
           <Show when="signed-out">
             {/* A signed-out visitor (Jobs and Companies are open): sign in in a dialog and stay on this page */}
             <SignInButton mode="modal" forceRedirectUrl={HOME_PATH} signUpForceRedirectUrl={HOME_PATH}>
-              <button type="button" className="keycap inline-flex min-h-10 items-center border-2 border-line bg-ink px-3 text-sm font-bold text-surface focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus">
+              <button type="button" className="keycap inline-flex min-h-10 items-center border-2 border-line bg-ink px-3 text-secondary font-bold text-surface focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus">
                 {SIGN_IN_LABEL}
               </button>
             </SignInButton>
           </Show>
         </div>
       </header>
-      <main id="main" className="flex flex-1 flex-col pt-7 text-[15px] leading-6">
+      <main id="main" className="flex flex-1 flex-col pt-7 text-body leading-6">
         {children}
       </main>
     </div>

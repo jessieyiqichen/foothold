@@ -18,15 +18,15 @@ const variants: Record<Variant, string> = {
   primary: `${KEY} bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-pressed`,
   secondary: `${KEY} bg-surface text-ink hover:bg-wash active:bg-wash-strong`,
   chosen: `${KEY} bg-primary text-on-primary hover:bg-primary-hover`,
-  ghost: "font-medium text-link underline decoration-1 underline-offset-4 hover:text-ink",
+  ghost: "font-medium text-link underline-offset-4 hover:underline",
   danger: `${KEY} bg-surface text-danger hover:bg-danger-wash active:bg-danger-wash`,
   /** One of several options to pick from (first visit): the label left, an arrow right. */
   choice: `${KEY} bg-surface text-ink hover:bg-wash active:bg-wash-strong`,
 };
 
 const sizes: Record<Size, string> = {
-  md: "min-h-10 px-3 text-sm",
-  lg: "min-h-12 px-5 text-base",
+  md: "min-h-10 px-3 text-secondary",
+  lg: "min-h-12 px-5 text-body",
 };
 
 interface StyleProps {

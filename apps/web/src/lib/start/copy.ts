@@ -6,7 +6,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 /** What the first visit says. Nudge's voice (docs/archive/AGENTS-a3-a5.md): short, warm, cheering progress; no full
  *  stops; errors without "!" and each with what to do next (copy.test.ts). One sentence a screen. */
 export const START_COPY = {
-  back: "← Back",
+  back: "Back",
   loading: "Getting your place ready…",
   loadFailed: "Your profile didn't load, check your connection and try again",
   tryAgain: "Try again",

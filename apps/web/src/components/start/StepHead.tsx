@@ -17,8 +17,8 @@ export function StepHead({ title, line, shape, color, tile }: StepHeadProps) {
     <div className="flex items-start gap-4">
       <Shape shape={shape} color={color} tile={tile} size={48} className="mt-1 shrink-0 -rotate-[3deg]" />
       <div className="flex min-w-0 flex-col gap-2">
-        <ScreenHeading id="start-step" className="text-3xl leading-tight font-black tracking-[-0.03em] text-ink">{title}</ScreenHeading>
-        {line && <p className="font-mono text-xs leading-5 text-muted">{line}</p>}
+        <ScreenHeading id="start-step" className="text-title font-black tracking-[-0.03em] text-ink">{title}</ScreenHeading>
+        {line && <p className="font-mono text-note leading-5 text-muted">{line}</p>}
       </div>
     </div>
   );

@@ -24,8 +24,8 @@ interface ResumeEditorProps {
 }
 
 const FILE_INPUT =
-  "block w-full cursor-pointer border-2 border-field bg-surface p-1.5 text-sm text-ink " +
-  "file:mr-3 file:min-h-8 file:cursor-pointer file:border-2 file:border-ink file:bg-surface file:px-3 file:text-sm file:font-bold file:text-ink " +
+  "block w-full cursor-pointer border-2 border-field bg-surface p-1.5 text-secondary text-ink " +
+  "file:mr-3 file:min-h-8 file:cursor-pointer file:border-2 file:border-ink file:bg-surface file:px-3 file:text-secondary file:font-bold file:text-ink " +
   "hover:file:bg-wash-strong focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus aria-invalid:border-danger";
 
 /** The draft being edited: its text, the file it came from, what is in progress, and one error per place it shows. */
@@ -85,17 +85,17 @@ export function ResumeEditor({ initial, onSave, onCancel }: ResumeEditorProps) {
           <input {...control} type="file" accept={`${PDF_MIME},${PDF_EXTENSION}`} onChange={chooseFile} disabled={busy !== null} className={FILE_INPUT} />
         )}
       </Field>
-      <p role="status" className="-mt-4 min-h-6 font-mono text-xs text-muted">{busy === "reading" ? PROFILE_COPY.reading : ""}</p>
+      <p role="status" className="-mt-4 min-h-6 font-mono text-note text-muted">{busy === "reading" ? PROFILE_COPY.reading : ""}</p>
 
       <Field id="resume-text" label={PROFILE_COPY.textLabel} hint={PROFILE_COPY.textHint} error={errors.text}>
         {(control) => (
           <TextArea {...control} value={text} onChange={editText} rows={14} spellCheck={false} disabled={busy === "reading"} className="min-h-72 resize-y" />
         )}
       </Field>
-      <p className="-mt-4 font-mono text-xs tabular-nums text-muted">{charCountLine(cleaned.length)}</p>
+      <p className="-mt-4 font-mono text-note tabular-nums text-muted">{charCountLine(cleaned.length)}</p>
 
       <TagGroups tags={tags} heading={PROFILE_COPY.tagsHeading} />
-      <p className="-mt-3 font-mono text-xs leading-5 text-muted">{PROFILE_COPY.tagsNote}</p>
+      <p className="-mt-3 font-mono text-note leading-5 text-muted">{PROFILE_COPY.tagsNote}</p>
 
       <div className="flex flex-col gap-3 border-t border-hairline pt-5">
         {errors.save && <p role="alert" className="font-bold text-danger">{errors.save}</p>}
@@ -103,7 +103,7 @@ export function ResumeEditor({ initial, onSave, onCancel }: ResumeEditorProps) {
           <Button type="submit" size="lg" disabled={busy !== null}>{busy === "saving" ? PROFILE_COPY.saving : PROFILE_COPY.save}</Button>
           {onCancel && <Button variant="ghost" onClick={onCancel} disabled={busy === "saving"}>{PROFILE_COPY.cancel}</Button>}
         </div>
-        <p className="font-mono text-xs leading-5 text-muted">{PROFILE_COPY.storedNote}</p>
+        <p className="font-mono text-note leading-5 text-muted">{PROFILE_COPY.storedNote}</p>
       </div>
     </form>
   );
