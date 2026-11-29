@@ -61,6 +61,26 @@ describe("generateDraft: plan, then write", () => {
   });
 });
 
+describe("generateDraft: a draft that fails its checks moves to the next model (live failure, 2026-11-29)", () => {
+  it("tries the next model when one gives up as unverified, while time remains", async () => {
+    // m1 keeps writing a 9-word subject; m2 writes a good one
+    const bad = twoStep(plan, { ...email, subject: "one two three four five six seven eight nine" });
+    const good = twoStep();
+    const f = vi.fn(async (u: string, init: RequestInit) => (JSON.parse(String(init.body)).model === "m1" ? bad(u, init) : good(u, init)));
+    const r = await generateDraft(input, { apiKey: "k", fetch: f as unknown as typeof fetch, models: ["m1", "m2"] });
+    expect(r.ok && r.draft.model).toBe("m2");
+  });
+
+  it("still says unverified when every model fails its checks, and stops trying after 30 seconds", async () => {
+    const bad = twoStep(plan, { ...email, subject: "one two three four five six seven eight nine" });
+    expect(await generateDraft(input, { apiKey: "k", fetch: bad, models: ["m1", "m2"] })).toEqual({ ok: false, reason: "unverified" });
+    let t = 0;
+    const slow = vi.fn(async (u: string, init: RequestInit) => { t += 16_000; return bad(u, init); }) as unknown as typeof fetch;
+    expect(await generateDraft(input, { apiKey: "k", fetch: slow, models: ["m1", "m2"], now: () => t })).toEqual({ ok: false, reason: "unverified" });
+    expect(vi.mocked(slow).mock.calls.every((c) => JSON.parse(String((c as unknown as Call)[1].body)).model === "m1")).toBe(true);
+  });
+});
+
 // The harness's inputs (user, 2026-11-21): the chosen role's posting, the person's one-line intro, their edits,
 // and "Try another angle"
 describe("generateDraft: what the harness sends", () => {

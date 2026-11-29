@@ -23,6 +23,10 @@ const ATTEMPTS = 2;
 /** A retry starts only before this much of the request has gone: one more call (up to 25 s) still ends inside the
  *  route's 60 s (review, 2026-11-21: plan and write retries together could run past it). */
 const RETRY_BEFORE_MS = 30_000;
+/** Another model is asked only this early (2026-11-29): its plan and its email are two more calls. */
+const NEXT_MODEL_BEFORE_MS = 15_000;
+/** No call starts after this: one call (up to 25 s) must still end inside the route's 60 s. */
+const LAST_CALL_BEFORE_MS = 35_000;
 
 export interface DraftEdit { before: { subject: string; body: string }; after: { subject: string; body: string } }
 
@@ -100,7 +104,8 @@ async function step<T>(deps: Deps & { startedAt: number }, model: string, system
   let problems: string[] = [];
   const now = deps.now ?? Date.now;
   for (let i = 0; i < ATTEMPTS; i++) {
-    if (i > 0 && now() - deps.startedAt > RETRY_BEFORE_MS) break;
+    const elapsed = now() - deps.startedAt;
+    if ((i > 0 && elapsed > RETRY_BEFORE_MS) || elapsed > LAST_CALL_BEFORE_MS) break;
     const r = await askGemini({ ...deps, model, system, input: prompt(problems), schema });
     if (!r.ok) {
       const out = failed(r);
@@ -142,12 +147,19 @@ async function withModel(input: DraftInput, deps: Deps & { startedAt: number }, 
 export async function generateDraft(input: DraftInput, deps: Deps & { models?: readonly string[] }): Promise<DraftResult> {
   if (resumeText(input).trim().length === 0 || input.company.name.trim().length === 0) return { ok: false, reason: "bad_input" };
   if (!deps.apiKey) return { ok: false, reason: "unavailable" };
-  const startedAt = (deps.now ?? Date.now)();
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
   let limited = false;
+  let unverified = false;
   for (const model of deps.models ?? DRAFT_MODELS) {
+    // A model that could not pass the checks hands over to the next, stronger one while time remains (live, 2026-11-29:
+    // flash-lite wrote a 9-word subject, then copied the company's own words), only within NEXT_MODEL_BEFORE_MS
+    if (unverified && now() - startedAt > NEXT_MODEL_BEFORE_MS) break;
     const r = await withModel(input, { ...deps, startedAt }, model);
     if (r === "limited") limited = true;
+    else if (r !== "next" && !r.ok && r.reason === "unverified") unverified = true;
     else if (r !== "next") return r;
   }
+  if (unverified) return { ok: false, reason: "unverified" };
   return { ok: false, reason: limited ? "rate_limited" : "unavailable" };
 }
