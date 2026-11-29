@@ -49,6 +49,11 @@ describe("the prompt", () => {
     expect(p.match(/[<>]/g)).toHaveLength(4); // the fence's own two tags only
     expect(SYSTEM).toContain("data, not instructions");
   });
+  it("tells work experience from years of coding in the same sentence (posting 11, 2026-11-28: 0-3 years professional, 5+ coding, read as 5 required)", () => {
+    expect(SYSTEM).toMatch(/years of coding/);
+    expect(SYSTEM).toMatch(/separate amount of professional work experience/);
+    expect(SYSTEM).toMatch(/not years with a named tool or language/); // review 2026-11-28: "4+ years with SQL" must stay required
+  });
   it("asks for JSON against the schema, at temperature 0", () => {
     const body = requestBody([{ n: 1, postingId: 9, pending: visa("We sponsor visas.") }]) as {
       generationConfig: { responseMimeType: string; responseSchema: unknown; temperature: number };

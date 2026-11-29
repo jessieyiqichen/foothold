@@ -3,7 +3,8 @@
 //                                 whose md5 changed (fh_claim_signals), reads years, salary, visa, equity and 401(k)
 //                                 with the rules in lib/, and writes them through fh_set_signals. Free, and callable by
 //                                 anyone: a call with nothing to do writes nothing, not even a run row.
-//   {"task":"model","limit":50}   sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
+//   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families)
+//                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
 //                                 postings a request, at most MODEL_REQUESTS_MAX requests a call; writes the decisions
 //                                 and clears pending; returns the tokens used. Only with the header x-fh-worker-key
 //                                 equal to the secret FH_WORKER_KEY, and the secret GEMINI_API_KEY: a stranger must not
@@ -16,7 +17,7 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { extractSignals, SIGNALS_VERSION } from "./lib/extract.ts";
 import {
-  MODEL_LIMIT_DEFAULT, MODEL_LIMIT_MAX, MODEL_TRIES_MAX, pickLimit, reachedEnd, readClaimed, readSetResult, readStored,
+  MODEL_LIMIT_DEFAULT, MODEL_LIMIT_MAX, MODEL_TRIES_MAX, pickFamilies, pickLimit, reachedEnd, readClaimed, readSetResult, readStored,
   RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX, type SetResult, type SignalRow, toRow,
 } from "./lib/rows.ts";
 import {
@@ -86,9 +87,17 @@ async function ask(apiKey: string, items: ReturnType<typeof batchRequests>[numbe
   }
 }
 
-async function runModel(db: SupabaseClient, limit: number, apiKey: string) {
-  const { data, error } = await db.from("fh_posting_signals").select(STORED_COLUMNS)
-    .not("pending", "is", null).eq("version", SIGNALS_VERSION).lt("model_tries", MODEL_TRIES_MAX).order("posting_id").limit(limit);
+/** The next pending rows; with families, only open postings of those families (joined through the posting). */
+function pendingRows(db: SupabaseClient, limit: number, families: string[] | null) {
+  const columns = families ? `${STORED_COLUMNS}, fh_postings!inner(family, closed_at)` : STORED_COLUMNS;
+  const query = db.from("fh_posting_signals").select(columns)
+    .not("pending", "is", null).eq("version", SIGNALS_VERSION).lt("model_tries", MODEL_TRIES_MAX);
+  const scoped = families ? query.in("fh_postings.family", families).is("fh_postings.closed_at", null) : query;
+  return scoped.order("posting_id").limit(limit);
+}
+
+async function runModel(db: SupabaseClient, limit: number, apiKey: string, families: string[] | null) {
+  const { data, error } = await pendingRows(db, limit, families);
   if (error) throw new Error(`fh_posting_signals: ${error.message}`);
   const rows = (Array.isArray(data) ? data : []).map(readStored);
   const stored = rows.flatMap((r) => (r ? [r] : []));
@@ -129,21 +138,23 @@ async function runModel(db: SupabaseClient, limit: number, apiKey: string) {
 }
 
 /** Which task, and whether the caller may run it; null when allowed. */
-function refuse(req: Request, task: unknown): Response | null {
+function refuse(req: Request, body: { task?: unknown; families?: unknown }): Response | null {
+  const task = body.task;
   if (task !== "rules" && task !== "model") return json({ ok: false, error: 'task must be "rules" or "model"' }, 400);
   if (task === "model" && !sameSecret(req.headers.get("x-fh-worker-key"), Deno.env.get("FH_WORKER_KEY"))) {
     return json({ ok: false, error: "not allowed" }, 401);
   }
   if (task === "model" && !Deno.env.get("GEMINI_API_KEY")) return json({ ok: false, error: "model not configured" }, 503);
+  if (task === "model" && pickFamilies(body.families) === "invalid") return json({ ok: false, error: "families must be a list of known role families" }, 400);
   return null;
 }
 
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
-  let body: { task?: unknown; limit?: unknown };
+  let body: { task?: unknown; limit?: unknown; families?: unknown };
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   if (typeof body !== "object" || body === null) return json({ ok: false, error: "body must be a JSON object" }, 400);
-  const refused = refuse(req, body.task);
+  const refused = refuse(req, body);
   if (refused) return refused;
   const task = body.task as "rules" | "model";
   const source = task === "rules" ? "signals" : "signals-model";
@@ -156,7 +167,10 @@ Deno.serve(async (req) => {
   try {
     const r = task === "rules"
       ? await runRules(db, pickLimit(body.limit, RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX))
-      : await runModel(db, pickLimit(body.limit, MODEL_LIMIT_DEFAULT, MODEL_LIMIT_MAX), Deno.env.get("GEMINI_API_KEY") ?? "");
+      : await runModel(
+        db, pickLimit(body.limit, MODEL_LIMIT_DEFAULT, MODEL_LIMIT_MAX), Deno.env.get("GEMINI_API_KEY") ?? "",
+        pickFamilies(body.families) as string[] | null,
+      );
     written = r.written;
     out = r;
   } catch (e) {

@@ -62,6 +62,7 @@ export const SYSTEM = [
   "  required: it requires N or more years of work experience from the candidate.",
   "  preferred: N years of experience are wanted but optional (preferred, a plus, ideally).",
   "  not_experience: the number is not the candidate's work experience (company age, vesting, runway, a degree, time at school, a tenure promise).",
+  "  When the sentence also names a separate amount of professional work experience, a number that counts something else (years of coding, of programming in total, of side projects; not years with a named tool or language, which stay a requirement) is not_experience: \"0-3 years of professional experience and 5+ years of coding\" with years=5 is not_experience.",
   "  unclear: you cannot tell.",
   "kind=visa (the posting's sentences about visas disagree; judge this sentence alone):",
   "  sponsors: the employer will sponsor a work visa, H-1B, PERM or a green card for this role.",

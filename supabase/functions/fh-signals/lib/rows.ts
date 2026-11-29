@@ -19,6 +19,22 @@ export const MODEL_TRIES_MAX = 3;
 /** The table refuses more; a posting with more candidate sentences keeps the first ones. */
 export const PENDING_MAX = 20;
 
+/** The role families fh-roles labels postings with; the same list as packages/core/src/roles.ts (a test checks it),
+ *  copied because the worker imports nothing from packages/core. */
+export const FAMILY_IDS = [
+  "product", "engineering", "data", "research", "design", "marketing", "sales", "customer", "operations", "finance",
+  "people", "legal", "other",
+] as const;
+
+/** The model task's families option: null when not given (every pending row); the known families asked for, once
+ *  each; "invalid" for anything else, so the call is refused rather than run on a guess. */
+export function pickFamilies(value: unknown): string[] | null | "invalid" {
+  if (value === undefined) return null;
+  if (!Array.isArray(value) || value.length === 0 || value.length > FAMILY_IDS.length) return "invalid";
+  if (!value.every((v) => typeof v === "string" && (FAMILY_IDS as readonly string[]).includes(v))) return "invalid";
+  return [...new Set(value as string[])];
+}
+
 /** The batch size asked for, inside 1..max; the default when it is not a whole number. */
 export function pickLimit(value: unknown, fallback: number, max: number): number {
   return typeof value === "number" && Number.isInteger(value) ? Math.min(Math.max(value, 1), max) : fallback;

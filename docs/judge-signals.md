@@ -59,7 +59,7 @@ functions, with emails taken out of quotes.
 | Call | Does |
 |---|---|
 | `{"task":"rules","limit":500}` | Reads the next open postings with no row, an older `version`, or a different `text_md5`; extracts with the rules; writes rows through a definer function (service role only). Free; anyone may call it, so a call with nothing to do writes nothing |
-| `{"task":"model","limit":50}` | Sends the `pending` sentences of the next rows to the model, several postings a request, JSON output checked against a schema; writes the decisions and clears `pending`. Needs the header `x-fh-worker-key` equal to the secret `FH_WORKER_KEY` (a stranger must not spend the paid key) and the secret `GEMINI_API_KEY`. Stops at a per-call cap of requests and returns the tokens used |
+| `{"task":"model","limit":50}`, optionally `"families":["product","data"]` (open postings of those families only, added 2026-11-29) | Sends the `pending` sentences of the next rows to the model, several postings a request, JSON output checked against a schema; writes the decisions and clears `pending`. Needs the header `x-fh-worker-key` equal to the secret `FH_WORKER_KEY` (a stranger must not spend the paid key) and the secret `GEMINI_API_KEY`. Stops at a per-call cap of requests and returns the tokens used |
 
 ## What reads it
 

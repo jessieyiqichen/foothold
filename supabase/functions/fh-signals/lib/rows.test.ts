@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { extractSignals } from "./extract";
-import { MODEL_TRIES_MAX, pickLimit, readClaimed, readSetResult, readStored, reachedEnd, RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX, toRow } from "./rows";
+import { FAMILIES as CORE_FAMILIES } from "../../../../packages/core/src/roles";
+import { FAMILY_IDS, MODEL_TRIES_MAX, pickFamilies, pickLimit, readClaimed, readSetResult, readStored, reachedEnd, RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX, toRow } from "./rows";
 
 const MD5 = "0123456789abcdef0123456789abcdef";
 
@@ -16,6 +17,23 @@ describe("pickLimit", () => {
   it("reachedEnd", () => {
     expect(reachedEnd(3, 5)).toBe(true);
     expect(reachedEnd(5, 5)).toBe(false);
+  });
+});
+
+describe("pickFamilies (the model task's families option, user 2026-11-28: product and data first)", () => {
+  it("is null when not given: every pending row, as before", () => {
+    expect(pickFamilies(undefined)).toBeNull();
+  });
+  it("keeps known families, once each", () => {
+    expect(pickFamilies(["product", "data", "product"])).toEqual(["product", "data"]);
+  });
+  it("refuses anything else rather than guessing", () => {
+    for (const v of [null, "product", [], ["product", "nope"], [1], ["Product"], Array(20).fill("data")]) {
+      expect(pickFamilies(v), JSON.stringify(v)).toBe("invalid");
+    }
+  });
+  it("knows the same families as packages/core", () => {
+    expect([...FAMILY_IDS]).toEqual(CORE_FAMILIES.map((f) => f.id));
   });
 });
 
