@@ -42,7 +42,7 @@ function monthIn(text: string): YearMonth | null {
 const isOtherHeading = (line: string) => line.trim().length <= HEADING_MAX && OTHER_HEADING.test(line) && !EDUCATION_HEADING.test(line);
 
 /** The lines of the education section, its heading line included (its content may follow a colon); none without one. */
-function educationLines(text: string): string[] {
+export function educationLines(text: string): string[] {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((line) => EDUCATION_HEADING.test(line));
   if (start === -1) return [];

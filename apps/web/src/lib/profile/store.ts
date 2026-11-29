@@ -1,6 +1,7 @@
 // A person's profile row, read and written as that person. Row-level security lets them reach only the row whose
 // user_id is their own; the filters below name that row, they are not what protects it.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cleanSchools } from "../alumni/schools";
 import { parseStored } from "../graduation/person";
 import { PITCH_MAX, PROFILE_COLUMNS, PROFILE_TABLE } from "./constants";
 import { PROFILE_COPY } from "./copy";
@@ -33,6 +34,8 @@ export function rowToProfile(row: unknown): Profile | null {
     pitch: typeof row.pitch === "string" && row.pitch.trim() ? row.pitch : null,
     // Absent on a row from before the graduation month (2026-11-29), or not a month: read it from the resume
     graduation: parseStored(row.graduation) === null ? null : (row.graduation as string),
+    // Absent on a row from before the alumni search (2026-11-29): read them from the resume
+    schools: cleanSchools(row.schools),
     tagsVersion: version, updatedAt,
   };
 }
@@ -130,6 +133,12 @@ export function saveGraduation(db: Db, userId: string, loaded: Profile, month: s
   // Anything but a month or null is refused, never quietly turned into "use the resume"
   if (month !== null && parseStored(month) === null) return Promise.resolve(fail(PROFILE_COPY.graduationFailed));
   return updateLoaded(db, userId, loaded, { graduation: month }, "change the graduation month of", PROFILE_COPY.graduationFailed);
+}
+
+/** Saves the schools the alumni search looks for: only that column, cleaned (lib/alumni/schools); null or an empty
+ *  list goes back to the resume's. */
+export function saveSchools(db: Db, userId: string, loaded: Profile, schools: readonly string[] | null): Promise<Result<Profile>> {
+  return updateLoaded(db, userId, loaded, { schools: cleanSchools(schools) }, "change the schools of", PROFILE_COPY.schoolsFailed);
 }
 
 /** Removes the person's row: the resume text, its name and its tags, all of it. */

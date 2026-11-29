@@ -85,6 +85,7 @@ export const PROFILE_COPY = {
   pitchCheck: "Read it before you save: every word should be true and sound like you",
   pitchFailed: "Your line didn't save, check your connection and try again",
   graduationFailed: "Your graduation month didn't save, check your connection and try again",
+  schoolsFailed: "Your schools didn't save, check your connection and try again",
   memoryTitle: "How you edit messages",
   memoryIntro: "When you change a message and copy it, Foothold keeps the change so the next one sounds more like you; only you can see these, and only the five newest are kept",
   memoryEmpty: "Nothing kept yet, change a message and copy it",
@@ -103,7 +104,7 @@ export const PROFILE_ERRORS = [
   PROFILE_COPY.locked, PROFILE_COPY.unreadable, PROFILE_COPY.emptyText, PROFILE_COPY.tooShort, PROFILE_COPY.tooLong,
   PROFILE_COPY.loadFailed, PROFILE_COPY.saveFailed, PROFILE_COPY.deleteFailed, PROFILE_COPY.signedOut,
   PROFILE_COPY.editFailed, PROFILE_COPY.changedElsewhere, PROFILE_COPY.tagsFull,
-  PROFILE_COPY.tooManyFamilies, PROFILE_COPY.familiesFailed, PROFILE_COPY.levelsFailed, PROFILE_COPY.pitchFailed, PROFILE_COPY.graduationFailed, PROFILE_COPY.memoryFailed, PROFILE_COPY.memoryClearFailed,
+  PROFILE_COPY.tooManyFamilies, PROFILE_COPY.familiesFailed, PROFILE_COPY.levelsFailed, PROFILE_COPY.pitchFailed, PROFILE_COPY.graduationFailed, PROFILE_COPY.schoolsFailed, PROFILE_COPY.memoryFailed, PROFILE_COPY.memoryClearFailed,
 ];
 
 export const removeLabel = (tag: string, mine: boolean) => (mine ? `Remove ${tag}, ${PROFILE_COPY.yours}` : `Remove ${tag}`);

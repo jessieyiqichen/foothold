@@ -25,6 +25,8 @@ export interface Profile {
   pitch: string | null;
   /** The month they graduate as they set it, "2027-07"; null: read it from the resume (lib/graduation, 2026-11-29). */
   graduation: string | null;
+  /** The schools for the alumni search as the person set them; null: read them from the resume (lib/alumni, 2026-11-29). */
+  schools: string[] | null;
   /** The vocabulary version the tags came from (`SKILLS_VERSION` when saved). */
   tagsVersion: number;
   updatedAt: string;

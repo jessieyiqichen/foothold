@@ -19,7 +19,8 @@ Per-person tables, each readable and writable only by its person (row-level secu
 
 | Table | One row is | Notes |
 |---|---|---|
-| `fh_profiles` | A person's resume, tags, directions, levels and `pitch` | `pitch` (added 2026-11-21): their one line about themself, which every draft opens from |
+| `fh_profiles` | A person's resume, tags, directions, levels and `pitch` | `pitch` (added 2026-11-21): their one line about themself, which every draft opens from; `graduation` (2026-11-29): the month they graduate when they set it, 'YYYY-MM', else read from the resume; `schools` (2026-11-29): the schools the alumni search looks for when they change them, else read from the resume |
+| `fh_alumni_runs` | One row per alumni search a person takes (added 2026-11-29) | Taken only through `fh_take_alumni_run(p_company)`: 10 a person and 15 for everyone per UTC day; a person reads their own rows, nobody writes them directly; kept 2 days |
 | `fh_decisions` | Saved, reached out or skipped, per company | |
 | `fh_drafts` | A person's draft message for one company | Deleted with the resume |
 | `fh_draft_runs` | One draft or intro-suggestion try | Written only through `fh_take_draft_run`, which caps tries per person and for everyone each UTC day |
