@@ -30,6 +30,8 @@ interface ActionCardProps {
   page: CompanyPage;
   role: CardRole | null;
   warnings: readonly FitWarning[];
+  /** A line in green when nothing is wrong and the role's graduation window fits the person (2026-11-29) */
+  fitsNote?: string | null;
   busy: boolean;
   error: string | null;
   onDecide: Parameters<typeof CompanyActions>[0]["onDecide"];
@@ -41,7 +43,7 @@ interface ActionCardProps {
  *  in three steps and similar roles. The key swaps the card to the first message, who to contact and the decision
  *  keys (and Back); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
  *  key can say "Open your draft" when one is saved (drafts are kept one per company). */
-export function ActionCard({ page, role, warnings, busy, error, onDecide, userId, withDb }: ActionCardProps) {
+export function ActionCard({ page, role, warnings, fitsNote = null, busy, error, onDecide, userId, withDb }: ActionCardProps) {
   const { card } = page;
   const id = `company-${card.companyId}-card`;
   const [drafting, setDrafting] = useState(false);
@@ -56,7 +58,7 @@ export function ActionCard({ page, role, warnings, busy, error, onDecide, userId
     <aside aria-labelledby={`${id}-title`} className={CARD}>
       <SectionHeading id={`${id}-title`}>{reachOutLine(card.name)}</SectionHeading>
       <div hidden={drafting} className="flex flex-col gap-4">
-        <FitSummary role={role} companyShared={card.shared} warnings={warnings} />
+        <FitSummary role={role} companyShared={card.shared} warnings={warnings} fitsNote={fitsNote} />
         <Button ref={openKey} size="lg" className="w-full" onClick={() => swap(true)}>{saved ? ROLE_PAGE_COPY.openDraft : ROLE_PAGE_COPY.writeFirst}</Button>
         <HowItWorks />
         {role && <NotRight role={role} />}

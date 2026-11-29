@@ -9,13 +9,14 @@ import type { TagEdits } from "@/lib/profile/tagEdits";
 import type { Profile, Result } from "@/lib/profile/types";
 import { ResumeEditor } from "./ResumeEditor";
 import { MemoryPanel } from "./MemoryPanel";
+import { GraduationEditor } from "./GraduationEditor";
 import { PitchEditor } from "./PitchEditor";
 import { SavedProfile } from "./SavedProfile";
 import { useProfile } from "./useProfile";
 
 /** What the screen does with a profile, and the one line saying what just happened. */
 function useProfileActions() {
-  const { state, retry, save, saveEdits, pickFamilies, keepPitch, remove, userId, withDb } = useProfile();
+  const { state, retry, save, saveEdits, pickFamilies, keepPitch, keepGraduation, remove, userId, withDb } = useProfile();
   const [replacing, setReplacing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -43,19 +44,20 @@ function useProfileActions() {
   const editTags = (edits: TagEdits) => said(saveEdits(edits));
   const chooseFamilies = (families: Family[]) => said(pickFamilies(families));
   const savePitch = (pitch: string) => said(keepPitch(pitch));
+  const saveGraduation = (month: string | null) => said(keepGraduation(month));
 
   function setReplacingTo(on: boolean) {
     if (on) setNotice(null);
     setReplacing(on);
   }
 
-  return { state, retry, replacing, notice, saveDraft, deleteResume, editTags, chooseFamilies, savePitch, setReplacingTo, userId, withDb };
+  return { state, retry, replacing, notice, saveDraft, deleteResume, editTags, chooseFamilies, savePitch, saveGraduation, setReplacingTo, userId, withDb };
 }
 
 /** The profile page: loading, couldn't load, no resume yet (the editor), a saved profile, or replacing it (the editor
  *  again, starting from what is saved). */
 export function ProfileScreen() {
-  const { state, retry, replacing, notice, saveDraft, deleteResume, editTags, chooseFamilies, savePitch, setReplacingTo, userId, withDb } = useProfileActions();
+  const { state, retry, replacing, notice, saveDraft, deleteResume, editTags, chooseFamilies, savePitch, saveGraduation, setReplacingTo, userId, withDb } = useProfileActions();
 
   return (
     <div className="flex w-full flex-col gap-6 lg:max-w-3xl">
@@ -75,6 +77,9 @@ export function ProfileScreen() {
         <SavedProfile profile={state.profile} onEdit={editTags} onFamilies={chooseFamilies} onReplace={() => setReplacingTo(true)} onDelete={deleteResume}>
           <div className="border-t-2 border-ink pt-5">
             <PitchEditor profile={state.profile} userId={userId} onSave={savePitch} />
+          </div>
+          <div className="border-t-2 border-ink pt-5">
+            <GraduationEditor profile={state.profile} onSave={saveGraduation} />
           </div>
           <div className="border-t-2 border-ink pt-5">
             <MemoryPanel userId={userId} withDb={withDb} />

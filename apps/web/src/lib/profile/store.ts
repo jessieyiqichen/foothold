@@ -1,6 +1,7 @@
 // A person's profile row, read and written as that person. Row-level security lets them reach only the row whose
 // user_id is their own; the filters below name that row, they are not what protects it.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseStored } from "../graduation/person";
 import { PITCH_MAX, PROFILE_COLUMNS, PROFILE_TABLE } from "./constants";
 import { PROFILE_COPY } from "./copy";
 import { cleanFamilies, cleanLevels } from "./directions";
@@ -30,6 +31,8 @@ export function rowToProfile(row: unknown): Profile | null {
     families: cleanFamilies(row.families), levels: cleanLevels(row.levels),
     // Absent on a row from before the one-line intro (2026-11-21): none saved
     pitch: typeof row.pitch === "string" && row.pitch.trim() ? row.pitch : null,
+    // Absent on a row from before the graduation month (2026-11-29), or not a month: read it from the resume
+    graduation: parseStored(row.graduation) === null ? null : (row.graduation as string),
     tagsVersion: version, updatedAt,
   };
 }
@@ -120,6 +123,13 @@ export function saveLevels(db: Db, userId: string, loaded: Profile, levels: read
 export function savePitch(db: Db, userId: string, loaded: Profile, pitch: string): Promise<Result<Profile>> {
   const line = pitch.replace(/\s+/g, " ").trim().slice(0, PITCH_MAX);
   return updateLoaded(db, userId, loaded, { pitch: line || null }, "change the one-line intro of", PROFILE_COPY.pitchFailed);
+}
+
+/** Saves the month the person graduates, "2027-07": only that column; null goes back to the resume's date. */
+export function saveGraduation(db: Db, userId: string, loaded: Profile, month: string | null): Promise<Result<Profile>> {
+  // Anything but a month or null is refused, never quietly turned into "use the resume"
+  if (month !== null && parseStored(month) === null) return Promise.resolve(fail(PROFILE_COPY.graduationFailed));
+  return updateLoaded(db, userId, loaded, { graduation: month }, "change the graduation month of", PROFILE_COPY.graduationFailed);
 }
 
 /** Removes the person's row: the resume text, its name and its tags, all of it. */

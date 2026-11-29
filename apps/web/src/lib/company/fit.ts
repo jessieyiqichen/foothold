@@ -54,14 +54,15 @@ export function topTags(roleShared: readonly string[], companyShared: readonly s
   return [...roleShared].sort((a, b) => rank(a) - rank(b));
 }
 
-/** Whether the person's graduation date falls in the window a role hires for. No data yet (2026-11-23): a hook, so the
- *  check can be added later without changing the card. */
+/** The person's graduation month against the role's window (lib/graduation, user 2026-11-29): its state and the line
+ *  to show, with the posting's sentence. */
 export interface GraduationCheck {
-  outside: boolean;
+  state: "fits" | "close" | "outside";
+  label: string;
   quote: string | null;
 }
 
-export type WarningKind = "graduation" | "visa" | "years";
+export type WarningKind = "graduation" | "visa" | "years" | "graduation_close";
 
 export interface FitWarning {
   kind: WarningKind;
@@ -73,17 +74,19 @@ export interface FitWarning {
 /** Years required and 3 or more; the row's needs_years arrives as years.needs (signals/parse.ts). */
 const needsYears = (years: Signals["years"]): boolean => !!years && (years.needs || (years.required && years.min >= NEEDS_YEARS_MIN));
 
-/** Every problem found, most serious first: graduation window > no visa (citizens only or no sponsorship) > 3+ years
- *  required. Empty when there is no problem or nothing is known. The card shows the first; Details shows them all. */
+/** Every problem found, most serious first: outside the graduation window > no visa (citizens only or no
+ *  sponsorship) > 3+ years required > a graduation a little after the window (worth asking). Empty when there is no
+ *  problem or nothing is known. The card shows the first; Details shows them all. */
 export function fitWarnings({ signals, graduation }: { signals?: Signals | null; graduation?: GraduationCheck | null }): FitWarning[] {
   const warnings: FitWarning[] = [];
-  if (graduation?.outside) warnings.push({ kind: "graduation", label: ROLE_PAGE_COPY.graduation, quote: graduation.quote });
+  if (graduation?.state === "outside") warnings.push({ kind: "graduation", label: graduation.label, quote: graduation.quote });
   const visa = signals?.visa;
   if (visa && visa.value !== "sponsors") {
     warnings.push({ kind: "visa", label: visa.value === "citizens_only" ? ROLE_PAGE_COPY.citizensOnly : ROLE_PAGE_COPY.noSponsorship, quote: visa.quote });
   }
   const years = signals?.years;
   if (years && needsYears(years)) warnings.push({ kind: "years", label: needsYearsLine(years.min), quote: years.quote });
+  if (graduation?.state === "close") warnings.push({ kind: "graduation_close", label: graduation.label, quote: graduation.quote });
   return warnings;
 }
 

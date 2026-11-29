@@ -2,6 +2,7 @@ import type { GlanceKey } from "@/lib/company/glance";
 
 /** Small line icons for the role page: ink strokes, square ends, 16px, always beside words that say the same. */
 const PATHS: Record<GlanceKey | "fit" | "write" | "contact", string> = {
+  graduation: "M1 6l7-3 7 3-7 3zM4 8v3.5c1 1 2.5 1.5 4 1.5s3-.5 4-1.5V8M15 6v4",
   years: "M3 6h10v7H3zM6 6V4h4v2",
   visa: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12",
   equity: "M8 2v6h6A6 6 0 1 1 8 2z",

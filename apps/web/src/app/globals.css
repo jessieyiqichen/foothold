@@ -54,6 +54,7 @@
   --color-focus: #1b1a2c;
   --color-danger: #a3301f;       /* a darker red, so an error line passes as small text */
   --color-danger-wash: #f6dfd8;
+  --color-caution: #7a5410;      /* dark mustard text: "close, worth asking" (graduation window, 2026-11-29) */
 
   /* The tile colours, for tiles, shapes and tape */
   --color-tile-red: #d8503a;

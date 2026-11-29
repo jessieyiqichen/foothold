@@ -23,6 +23,8 @@ export interface Profile {
   levels: Level[];
   /** The person's one line about themself, in their own words; every draft opens from it. Null until saved. */
   pitch: string | null;
+  /** The month they graduate as they set it, "2027-07"; null: read it from the resume (lib/graduation, 2026-11-29). */
+  graduation: string | null;
   /** The vocabulary version the tags came from (`SKILLS_VERSION` when saved). */
   tagsVersion: number;
   updatedAt: string;

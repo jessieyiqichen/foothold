@@ -69,13 +69,13 @@ describe("fitWarnings: the problems, most serious first", () => {
     expect(fitWarnings({ signals: {} })).toEqual([]);
   });
 
-  it("puts graduation before visa before years", () => {
-    const all = fitWarnings({
-      signals: { visa: visa("citizens_only"), years: years(5, true) },
-      graduation: { outside: true, quote: "Graduating between Dec 2026 and Jun 2027" },
-    });
+  it("puts an outside graduation before visa before years, and a close one last", () => {
+    const outside = { state: "outside" as const, label: "You graduate July 2027, before the window this role hires for", quote: "Graduating between Fall 2027 and Summer 2028" };
+    const all = fitWarnings({ signals: { visa: visa("citizens_only"), years: years(5, true) }, graduation: outside });
     expect(all.map((w) => w.kind)).toEqual(["graduation", "visa", "years"]);
-    expect(all[0]).toEqual({ kind: "graduation", label: ROLE_PAGE_COPY.graduation, quote: "Graduating between Dec 2026 and Jun 2027" });
+    expect(all[0]).toEqual({ kind: "graduation", label: outside.label, quote: outside.quote });
+    const close = fitWarnings({ signals: { years: years(5, true) }, graduation: { ...outside, state: "close" } });
+    expect(close.map((w) => w.kind)).toEqual(["years", "graduation_close"]);
   });
 
   it("warns on both kinds of no visa, with the quote kept for Details", () => {
@@ -94,7 +94,7 @@ describe("fitWarnings: the problems, most serious first", () => {
   });
 
   it("gives no graduation warning while the window fits or is unknown", () => {
-    expect(fitWarnings({ graduation: { outside: false, quote: null } })).toEqual([]);
+    expect(fitWarnings({ graduation: { state: "fits", label: "Fits your July 2027 graduation", quote: null } })).toEqual([]);
     expect(fitWarnings({ graduation: null })).toEqual([]);
   });
 });

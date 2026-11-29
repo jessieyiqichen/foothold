@@ -22,7 +22,6 @@ export const ROLE_PAGE_COPY = {
   noShared: "None of your skills are named in this role yet",
   asksFor: "match this role",
   asksForOne: "matches this role",
-  graduation: "Your graduation date falls outside the window this role hires for",
   citizensOnly: "Open to US citizens only",
   noSponsorship: "Does not sponsor visas",
 

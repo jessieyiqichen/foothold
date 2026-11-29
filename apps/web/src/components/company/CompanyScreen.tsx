@@ -14,7 +14,13 @@ import { RoleLayout } from "./RoleLayout";
 import { MoreRoles } from "./MoreRoles";
 import { AsksSection, FactsSection, GlanceSection, RoleHeader } from "./RoleColumn";
 import { useCompany } from "./useCompany";
-import { usePosting } from "./usePosting";
+import { usePosting, type PostingState } from "./usePosting";
+import { useProfile } from "@/components/profile/useProfile";
+import { graduationCheck } from "@/lib/graduation/check";
+import { checkLine, glanceLabel } from "@/lib/graduation/copy";
+import { personGraduation } from "@/lib/graduation/person";
+import { postingWindow, type GraduationWindow } from "@/lib/graduation/window";
+import type { GraduationCheck } from "@/lib/company/fit";
 
 /** One company's page (`/companies/[id]` about its best role, or `/roles/[id]` about that role): Today, All roles and Saved all lead
  *  here, and saving and writing happen here (user, 2026-11-21). Since 2026-11-23 the chosen role leads, with an
@@ -57,15 +63,18 @@ function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }:
   const { card } = page;
   const role = card.roles.find((r) => r.id === startingRole(card.roles, askedRole, page.bestRole)) ?? null;
   const { state: posting, retry } = usePosting(role?.id ?? null, withDb);
-  const warnings = fitWarnings({ signals: role?.signals });
-  const cells = role ? glanceCells(role.signals, role.postedAt) : [];
+  const profile = useProfile();
+  const gradWindow = windowOf(posting);
+  const graduation = checkOf(gradWindow, profile.state.kind === "ready" ? profile.state.profile : null);
+  const warnings = fitWarnings({ signals: role?.signals, graduation });
+  const cells = role ? glanceCells(role.signals, role.postedAt, new Date(), gradWindow ? glanceLabel(gradWindow) : null) : [];
   const id = (part: string) => `company-${card.companyId}-${part}`;
   const location = posting.kind === "ready" ? posting.posting?.location ?? null : null;
   return (
     <RoleLayout
       labelledBy={id("title")}
       header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
-      card={<ActionCard page={page} role={role} warnings={warnings} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
+      card={<ActionCard page={page} role={role} warnings={warnings} fitsNote={graduation?.state === "fits" ? graduation.label : null} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
       asks={role && <AsksSection key={role.id} id={id("asks")} role={role} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
       roles={<MoreRoles id={id("roles")} companyName={card.name} roles={card.roles} current={role} mode="mine" />}
@@ -83,7 +92,8 @@ function PublicCompanyView({ page, askedRole, withDb }: { page: CompanyPage; ask
   const role = card.roles.find((r) => r.id === startingRole(card.roles, askedRole, null)) ?? null;
   const { state: posting, retry } = usePosting(role?.id ?? null, withDb, "public");
   const warnings = fitWarnings({ signals: role?.signals });
-  const cells = role ? glanceCells(role.signals, role.postedAt) : [];
+  const gradWindow = windowOf(posting);
+  const cells = role ? glanceCells(role.signals, role.postedAt, new Date(), gradWindow ? glanceLabel(gradWindow) : null) : [];
   const id = (part: string) => `company-${card.companyId}-${part}`;
   const location = posting.kind === "ready" ? posting.posting?.location ?? null : null;
   return (
@@ -98,6 +108,19 @@ function PublicCompanyView({ page, askedRole, withDb }: { page: CompanyPage; ask
       aboutPhone={<FactsSection id={id("facts-phone")} card={card} />}
     />
   );
+}
+
+/** The graduation window the posting's text states, once it has loaded (lib/graduation, 2026-11-29). */
+function windowOf(posting: PostingState): GraduationWindow | null {
+  return posting.kind === "ready" && posting.posting ? postingWindow(posting.posting.text) : null;
+}
+
+/** The person's graduation month against the window: null while either is unknown. */
+function checkOf(gradWindow: GraduationWindow | null, profile: Parameters<typeof personGraduation>[0]): GraduationCheck | null {
+  const person = personGraduation(profile);
+  if (!gradWindow || !person) return null;
+  const result = graduationCheck(person.month, gradWindow);
+  return { state: result.state, label: checkLine(result, person.month), quote: gradWindow.quote };
 }
 
 function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
