@@ -146,6 +146,17 @@ describe("readSavedCards: fh_saved adds the decision", () => {
     expect(page?.cards.map((c) => [c.companyId, c.decision])).toEqual([[2, "reached_out"], [1, "saved"]]);
   });
 
+  it("reads every tracker stage with its reason and dates, and nulls a date or reason it cannot read", () => {
+    const page = readSavedCards([
+      { ...row, company_id: 1, decision: "closed", closed_reason: "turned_down", decided_at: "2026-11-20T10:00:00Z", reached_out_at: "2026-11-10T10:00:00Z", remind_at: null },
+      { ...row, company_id: 2, decision: "interviewing", decided_at: "2026-11-21T10:00:00Z", reached_out_at: "soon", remind_at: "2026-12-01T10:00:00Z", closed_reason: "bored" },
+    ]);
+    expect(page?.cards.map((c) => [c.companyId, c.decision, c.closedReason, c.reachedOutAt, c.remindAt])).toEqual([
+      [2, "interviewing", null, null, "2026-12-01T10:00:00Z"],
+      [1, "closed", "turned_down", "2026-11-10T10:00:00Z", null],
+    ]);
+  });
+
   it("drops a row with no known decision or date", () => {
     expect(readSavedCards([{ ...row, decision: "maybe", decided_at: "2026-11-12T10:00:00Z" }, { ...row, decision: "saved", decided_at: "later" }])).toEqual({ cards: [], dropped: 2 });
   });

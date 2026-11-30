@@ -1,7 +1,7 @@
 // "Today" and the count on a card. Today is the person's own calendar day, in their browser's time zone, from local
 // midnight; the count is how many decisions they made since then, read back from their own rows, so it survives a
 // reload and another tab. Cards come in fives; after each five comes the done screen.
-import { ROUND_SIZE, type Decision } from "./constants";
+import { ROUND_SIZE, type CardDecision } from "./constants";
 
 /** Midnight at the start of `now`'s day, where the person is. */
 export function localDayStart(now: Date): Date {
@@ -28,8 +28,8 @@ export interface Tally {
   total: number;
 }
 
-export function tally(decisions: readonly Decision[]): Tally {
-  const count = (kind: Decision) => decisions.filter((d) => d === kind).length;
+export function tally(decisions: readonly CardDecision[]): Tally {
+  const count = (kind: CardDecision) => decisions.filter((d) => d === kind).length;
   return { saved: count("saved"), reached_out: count("reached_out"), skipped: count("skipped"), total: decisions.length };
 }
 

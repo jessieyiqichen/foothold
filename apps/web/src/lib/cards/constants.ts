@@ -34,7 +34,16 @@ export const STAGE_WORDS: Readonly<Record<string, string | null>> = {
 /** How long Undo is offered after a decision. */
 export const UNDO_MS = 8000;
 
-export const DECISIONS = ["saved", "reached_out", "skipped"] as const;
+/** What a card on Today records: kept, written to, or not for me. Today's count reads only these. */
+export const CARD_DECISIONS = ["saved", "reached_out", "skipped"] as const;
+export type CardDecision = (typeof CARD_DECISIONS)[number];
+/** The tracker's stages after a card is kept (docs/tracker.md, user 2026-11-29); closed carries a reason. */
+export const TRACKER_STAGES = ["saved", "reached_out", "replied", "interviewing", "offer", "closed"] as const;
+export type Stage = (typeof TRACKER_STAGES)[number];
+export const CLOSED_REASONS = ["no_reply", "turned_down", "passed"] as const;
+export type ClosedReason = (typeof CLOSED_REASONS)[number];
+/** Every value a decision row can hold. */
+export const DECISIONS = [...TRACKER_STAGES, "skipped"] as const;
 export type Decision = (typeof DECISIONS)[number];
 export const PERSON_SOURCES = ["hn", "sec", "yc", "site"] as const;
 export type PersonSource = (typeof PERSON_SOURCES)[number];

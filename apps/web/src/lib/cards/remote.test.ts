@@ -61,7 +61,11 @@ describe("loadSaved", () => {
 
 describe("loadDecisionsSince: today's decisions, for Card N of 5", () => {
   it("reads the person's decisions from the start of their day", async () => {
-    const { db, calls } = fakeDb([{ company_id: 1, decision: "saved", decided_at: "2026-11-14T10:00:00Z" }, { company_id: 2, decision: "nope", decided_at: "x" }]);
+    const { db, calls } = fakeDb([
+      { company_id: 1, decision: "saved", decided_at: "2026-11-14T10:00:00Z" }, { company_id: 2, decision: "nope", decided_at: "x" },
+      // A tracker stage moved today is not a card decided today
+      { company_id: 3, decision: "replied", decided_at: "2026-11-14T11:00:00Z" },
+    ]);
     const since = new Date("2026-11-14T06:00:00Z");
     const result = await loadDecisionsSince(db, since);
     expect(calls).toEqual([["select", DECISIONS_TABLE, "company_id, decision, decided_at", "decided_at", since.toISOString()]]);

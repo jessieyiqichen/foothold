@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { CARDS_COPY } from "@/lib/cards/copy";
 import { decide, loadSaved, undecide } from "@/lib/cards/remote";
+import { restoreDecision } from "@/lib/tracker/remote";
 import type { SavedCard } from "@/lib/cards/types";
 
 export type SavedState = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "ready"; cards: SavedCard[] };
@@ -62,12 +63,13 @@ export function useSaved(withDb: WithDb, enabled: boolean) {
     setState({ kind: "ready", cards: state.cards.filter((c) => c.companyId !== card.companyId) });
   }, [state, withDb, setState]);
 
-  /** Puts the removed company back, with its decision and its date, in its old place. */
+  /** Puts the removed company back, with its stage, reason and dates (so the 7-day clock does not restart), in its old
+   *  place. */
   const undoRemove = useCallback(async () => {
     if (!removed) return;
     const { card, index } = removed;
     setRemoved(null);
-    const result = await withDb(CARDS_COPY.undoFailed, (db) => decide(db, card.companyId, card.decision, new Date(card.decidedAt)));
+    const result = await withDb(CARDS_COPY.undoFailed, (db) => restoreDecision(db, card));
     if (!result.ok) return setError({ companyId: null, message: result.message });
     setState((now) => (now.kind === "ready" ? { kind: "ready", cards: [...now.cards.slice(0, index), card, ...now.cards.slice(index)] } : now));
   }, [removed, withDb, setState]);
