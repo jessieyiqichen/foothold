@@ -15,7 +15,6 @@ export const MATCHES_COPY = {
 
   noResume: "Add your resume first, your matches are found from it",
   toProfile: "Add your resume",
-  empty: "No roles match your profile yet, add skills or pick another kind of work on your profile",
 
   why: "Why this is here",
   noShared: "It is the kind of work you picked",

@@ -24,6 +24,8 @@ import { MATCHES_PATH } from "@/lib/matches/constants";
 import { LANDING_COPY, landingById, type LandingId, type LandingPage } from "@/lib/roles/landing";
 import { LandingLinks } from "./LandingLinks";
 import { MatchRow } from "./MatchRow";
+import { WhyFew } from "@/components/roles/WhyFew";
+import { shouldExplain } from "@/lib/roles/loosen";
 
 function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -71,8 +73,12 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {ready && (
         <section aria-labelledby="roles-count" aria-busy={refreshing} className={`flex flex-col gap-2 ${refreshing ? "opacity-60" : ""}`}>
-          {ready.page.matches.length === 0 && (
-            <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{mode === "public" ? PUBLIC_COPY.empty : MATCHES_COPY.empty}</p></EmptySheet>
+          {/* Few or none: why, and what to loosen (signed in, where the person's filters and profile apply) */}
+          {mode === "mine" && !refreshing && shouldExplain(ready.page.total) && (
+            <WhyFew key={query} filters={filters} profile={profile} total={ready.page.total} withDb={withDb} onChange={setFilters} />
+          )}
+          {ready.page.matches.length === 0 && mode === "public" && (
+            <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
           <ul className="flex flex-col">{ready.page.matches.map((match) => <MatchRow key={match.id} match={match} personal={mode === "mine"} />)}</ul>
           {hasMore({ asked: ready.asked, total: ready.page.total }) && (
