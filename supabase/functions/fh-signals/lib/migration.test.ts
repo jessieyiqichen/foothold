@@ -16,6 +16,7 @@ const reads = read("20261122200100_foothold_signals_reads.sql");
 const companies = read("20261122200200_foothold_signals_companies.sql");
 const reqTable = read("20261129300000_foothold_requirements_signals.sql");
 const reqFilters = read("20261129300100_foothold_requirements_filters.sql");
+const reqFacets = read("20261129300200_foothold_requirement_facets.sql");
 
 describe("the signals migrations", () => {
   it("never turn hide-years on by themselves: null means off, and no profile is read for it", () => {
@@ -148,7 +149,7 @@ describe("the requirements migrations", () => {
     expect(reqTable).toContain("grant execute on function public.fh_signals_json(public.fh_posting_signals, boolean) to authenticated;");
   });
   it("never touch a policy or a table grant", () => {
-    for (const sql of [reqTable, reqFilters]) {
+    for (const sql of [reqTable, reqFilters, reqFacets]) {
       expect(sql).not.toMatch(/create policy|alter policy|drop policy|(?:grant|revoke) [^;]* on table|enable row level security|disable row level security/i);
     }
   });
@@ -201,20 +202,64 @@ describe("the requirement filters (20261129300100)", () => {
       "(not v_no_citizenship or g.citizenship is distinct from 'yes')", "(not v_relocation or g.relocation is distinct from 'no')",
       "(v_max_years is null or (v_max_years >= 0 and not coalesce(g.years_required and g.years_min > v_max_years, false)))",
     ];
-    for (const name of ["fh_roles", "fh_public_roles"]) for (const t of terms) expect(defOf(name), `${name} ${t}`).toContain(`      and ${t}\n`);
-    for (const t of terms) expect(defOf("fh_roles_facets")).toContain(t);
+    for (const name of ["fh_roles", "fh_public_roles", "fh_roles_facets"]) for (const t of terms) expect(defOf(name), `${name} ${t}`).toContain(`      and ${t}\n`);
   });
-  it("accept max years 1, 3, 5 and 9 only, and count exactly those", () => {
+  it("accept max years 1, 3, 5 and 9 only", () => {
     expect(reqFilters).toContain("when p_max_years in (1, 3, 5, 9) then p_max_years else -1 end");
-    const counted = [...reqFilters.matchAll(/\('req_max_years', '(\d+)', c\.y(\d+)\)/g)].map((m) => [m[1], m[2]]);
-    expect(counted).toEqual([["1", "1"], ["3", "3"], ["5", "5"], ["9", "9"]]);
-    for (const n of [1, 3, 5, 9]) expect(reqFilters).toContain(`coalesce(b.years_need <= ${n}, true)) as y${n}`);
   });
-  it("count the facets in one read of fh_postings and one join of fh_posting_signals", () => {
+  it("keep fh_roles_facets as it was plus WHERE terms that fold away when off: no requirement counts, no signal columns", () => {
     const facets = defOf("fh_roles_facets");
+    expect(facets).not.toContain("req_");
+    expect(facets).not.toMatch(/_pass\b|years_need|\b(?:ns|opt|cit|rel|yrs)_ok\b|bool_or/);
     expect(facets.match(/from public\.fh_postings/g)).toHaveLength(1);
     expect(facets.match(/join public\.fh_posting_signals/g)).toHaveLength(1);
-    expect(facets.match(/as materialized/g)).toHaveLength(1);
-    for (const f of ["req_no_sponsor", "req_opt_cpt", "req_no_citizenship", "req_relocation"]) expect(facets).toContain(`'${f}'`);
+    // the select list of the base reads no signal column, so the planner can drop the join when every filter is off
+    const select = facets.slice(facets.indexOf("with base as materialized ("), facets.indexOf("from public.fh_postings p"));
+    expect(select).not.toMatch(/\bg\./);
+  });
+});
+
+// The counts beside the Requirements options, a separate function the page calls only when that menu opens (the
+// coordinator's timing, 2026-11-29: folded into fh_roles_facets they took it from 240 ms to 415 ms).
+describe("fh_requirement_facets (20261129300200)", () => {
+  const TYPES = "text[], text[], integer, text, text, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer";
+  const def = reqFacets.slice(reqFacets.indexOf("create function public.fh_requirement_facets("), reqFacets.indexOf("end $$;"));
+  const paramsOf = (sql: string, name: string) => {
+    const start = sql.indexOf(`create function public.${name}(`);
+    return sql.slice(sql.indexOf("(", start), sql.indexOf("\n)", start));
+  };
+  it("takes exactly fh_roles_facets' parameters and returns the same shape", () => {
+    expect(paramsOf(reqFacets, "fh_requirement_facets")).toBe(paramsOf(reqFilters, "fh_roles_facets"));
+    expect(def).toContain("returns table (facet text, value text, n bigint)");
+  });
+  it("is security invoker with search_path and plan_cache_mode, executable by authenticated only", () => {
+    expect(def).toContain("language plpgsql stable security invoker\nset search_path = ''\nset plan_cache_mode = 'force_custom_plan'");
+    expect(reqFacets).toContain(`revoke all on function public.fh_requirement_facets(${TYPES}) from public, anon, authenticated, service_role;`);
+    expect(reqFacets).toContain(`grant execute on function public.fh_requirement_facets(${TYPES}) to authenticated;`);
+    expect(reqFacets.match(/grant /g)).toHaveLength(1);
+    expect(reqFacets).not.toMatch(/to anon/);
+  });
+  it("filters by families, levels, days, query and place in WHERE before grouping, in one read and one join", () => {
+    for (const t of [
+      "and (v_since is null or p.posted_at >= v_since or (p.posted_at is null and p.source = 'hn'))",
+      "and (cardinality(v_families) = 0 or p.family = any (v_families))", "and (cardinality(v_levels) = 0 or p.level = any (v_levels))",
+      "and (v_query is null or p.title ilike v_query escape '\\' or p.company_name ilike v_query escape '\\')",
+      "and (v_place is null or p.location ilike v_place escape '\\')",
+    ]) expect(def, t).toContain(t);
+    expect(def.match(/from public\.fh_postings/g)).toHaveLength(1);
+    expect(def.match(/join public\.fh_posting_signals/g)).toHaveLength(1);
+    expect(def).toContain("group by k.ck, k.tk");
+    expect(def).not.toContain("materialized");
+  });
+  it("cleans its filters through fh_signals_filter, never turning hide-years on", () => {
+    const call = /public\.fh_signals_filter\(([^;]*?)\) x;/.exec(def)?.[1].split(",").map((a) => a.trim());
+    expect(call?.[5]).toBe("false");
+    expect(call?.slice(6)).toEqual(["p_hide_no_sponsor", "p_opt_cpt", "p_no_citizenship", "p_relocation", "p_max_years"]);
+  });
+  it("returns the eight options, max years 1, 3, 5 and 9", () => {
+    for (const f of ["req_no_sponsor", "req_opt_cpt", "req_no_citizenship", "req_relocation"]) expect(def).toContain(`'${f}'`);
+    const counted = [...def.matchAll(/\('req_max_years', '(\d+)', c\.y(\d+)\)/g)].map((m) => [m[1], m[2]]);
+    expect(counted).toEqual([["1", "1"], ["3", "3"], ["5", "5"], ["9", "9"]]);
+    for (const n of [1, 3, 5, 9]) expect(def).toContain(`coalesce(k.years_need <= ${n}, true)) as y${n}`);
   });
 });

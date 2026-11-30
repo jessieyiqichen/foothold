@@ -9,16 +9,17 @@
 --   p_hide_no_sponsor hides sponsorship = 'no'; p_opt_cpt hides opt_cpt = 'no'; p_no_citizenship hides citizenship =
 --   'yes'; p_relocation hides relocation = 'no'; p_max_years (1, 3, 5 or 9 only; any other value matches nothing, like a
 --   wrong id elsewhere) hides years_required and years_min > p_max_years. fh_signals_filter cleans them, one place.
--- fh_roles_facets adds the counts each option would give if it were on, with every other filter as set: facets
--- 'req_no_sponsor', 'req_opt_cpt', 'req_no_citizenship', 'req_relocation' (value 'true') and 'req_max_years' (values
--- '1', '3', '5', '9'). Same single read of fh_postings, joined to fh_posting_signals by key once, into the same
--- materialized base: the five filters become columns of that base instead of WHERE terms, and the new counts are
--- FILTER aggregates over one grouping of it. The facet counts of family, level and days apply the five filters too.
+-- fh_roles_facets applies the five filters to its family, level and days counts, as WHERE terms that fold to constants
+-- when off (like the other signal filters), so with every signal filter off the planner still drops the join to
+-- fh_posting_signals. The counts for the five options themselves are a separate function,
+-- fh_requirement_facets (20261129300200_foothold_requirement_facets.sql), which the page calls only when its
+-- Requirements menu opens: timed by the coordinator on live data, warm, 2026-11-29, folding those counts into
+-- fh_roles_facets took it from 240 ms to 415 ms, because the join could no longer be removed.
 --
 -- The functions are dropped and created again (new signatures); everything else is copied unchanged from
 -- 20261122200100_foothold_signals_reads.sql: every existing parameter's name, position and default, security invoker
 -- (fh_roles, fh_roles_facets) or definer (fh_public_roles), search_path, plan_cache_mode, grants. Applying it before
--- the web sends the new parameters changes nothing a visitor sees, beyond the extra facet rows.
+-- the web sends the new parameters changes nothing a visitor sees.
 
 -- 0. The filters a page sends, cleaned in one place (the 6-parameter version is replaced) ------------------------------
 
@@ -224,17 +225,7 @@ begin
            p.family, p.level, p.posted_at, p.source = 'hn' and p.posted_at is null as undated_hn,
            (cardinality(v_families) = 0 or p.family = any (v_families)) as fam_ok,
            (cardinality(v_levels) = 0 or p.level = any (v_levels)) as lvl_ok,
-           (v_since is null or p.posted_at >= v_since or (p.posted_at is null and p.source = 'hn')) as day_ok,
-           g.sponsorship is distinct from 'no' as ns_pass,
-           g.opt_cpt is distinct from 'no' as opt_pass,
-           g.citizenship is distinct from 'yes' as cit_pass,
-           g.relocation is distinct from 'no' as rel_pass,
-           case when g.years_required then g.years_min end as years_need,
-           (not v_no_sponsor or g.sponsorship is distinct from 'no') as ns_ok,
-           (not v_opt_cpt or g.opt_cpt is distinct from 'no') as opt_ok,
-           (not v_no_citizenship or g.citizenship is distinct from 'yes') as cit_ok,
-           (not v_relocation or g.relocation is distinct from 'no') as rel_ok,
-           (v_max_years is null or (v_max_years >= 0 and not coalesce(g.years_required and g.years_min > v_max_years, false))) as yrs_ok
+           (v_since is null or p.posted_at >= v_since or (p.posted_at is null and p.source = 'hn')) as day_ok
     from public.fh_postings p
     left join public.fh_posting_signals g on g.posting_id = p.id
     where p.tags && v_tags
@@ -249,44 +240,23 @@ begin
            and coalesce(g.salary_max, g.salary_min) * (case when g.salary_period = 'hour' then 2080 else 1 end) >= v_min_salary))
       and (not v_equity or coalesce(g.equity, false))
       and (not v_k401 or coalesce(g.k401, false))
+      and (not v_no_sponsor or g.sponsorship is distinct from 'no')
+      and (not v_opt_cpt or g.opt_cpt is distinct from 'no')
+      and (not v_no_citizenship or g.citizenship is distinct from 'yes')
+      and (not v_relocation or g.relocation is distinct from 'no')
+      and (v_max_years is null or (v_max_years >= 0 and not coalesce(g.years_required and g.years_min > v_max_years, false)))
   )
   select 'family'::text, b.family, count(distinct (b.ck, b.tk))
-  from base b where b.lvl_ok and b.day_ok and b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and b.yrs_ok and b.family is not null group by b.family
+  from base b where b.lvl_ok and b.day_ok and b.family is not null group by b.family
   union all
   select 'level'::text, b.level, count(distinct (b.ck, b.tk))
-  from base b where b.fam_ok and b.day_ok and b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and b.yrs_ok and b.level is not null group by b.level
+  from base b where b.fam_ok and b.day_ok and b.level is not null group by b.level
   union all
   select 'days'::text, d.v, count(distinct (b.ck, b.tk))
   from (values ('7', 7), ('30', 30), ('60', 60), ('any', null)) as d(v, days)
-  join base b on b.fam_ok and b.lvl_ok and b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and b.yrs_ok
+  join base b on b.fam_ok and b.lvl_ok
     and (d.days is null or b.undated_hn or b.posted_at >= now() - make_interval(days => d.days))
-  group by d.v
-  union all
-  -- The five requirement options, each counted as if it were on, with every other filter as set: one grouping of the
-  -- same base by role (company and title), a role counting when any of its postings passes, then FILTER counts.
-  select r.f, r.v, r.k
-  from (
-    select count(*) filter (where q.ns) as ns, count(*) filter (where q.opt) as opt, count(*) filter (where q.cit) as cit,
-           count(*) filter (where q.rel) as rel, count(*) filter (where q.y1) as y1, count(*) filter (where q.y3) as y3,
-           count(*) filter (where q.y5) as y5, count(*) filter (where q.y9) as y9
-    from (
-      select bool_or(b.opt_ok and b.cit_ok and b.rel_ok and b.yrs_ok and b.ns_pass) as ns,
-             bool_or(b.ns_ok and b.cit_ok and b.rel_ok and b.yrs_ok and b.opt_pass) as opt,
-             bool_or(b.ns_ok and b.opt_ok and b.rel_ok and b.yrs_ok and b.cit_pass) as cit,
-             bool_or(b.ns_ok and b.opt_ok and b.cit_ok and b.yrs_ok and b.rel_pass) as rel,
-             bool_or(b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and coalesce(b.years_need <= 1, true)) as y1,
-             bool_or(b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and coalesce(b.years_need <= 3, true)) as y3,
-             bool_or(b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and coalesce(b.years_need <= 5, true)) as y5,
-             bool_or(b.ns_ok and b.opt_ok and b.cit_ok and b.rel_ok and coalesce(b.years_need <= 9, true)) as y9
-      from base b
-      where b.fam_ok and b.lvl_ok and b.day_ok
-      group by b.ck, b.tk
-    ) q
-  ) c
-  cross join lateral (values
-    ('req_no_sponsor'::text, 'true'::text, c.ns), ('req_opt_cpt', 'true', c.opt), ('req_no_citizenship', 'true', c.cit),
-    ('req_relocation', 'true', c.rel), ('req_max_years', '1', c.y1), ('req_max_years', '3', c.y3),
-    ('req_max_years', '5', c.y5), ('req_max_years', '9', c.y9)) as r(f, v, k);
+  group by d.v;
 end $$;
 revoke all on function public.fh_roles_facets(text[], text[], integer, text, text, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer) from public, anon, authenticated, service_role;
 grant execute on function public.fh_roles_facets(text[], text[], integer, text, text, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer) to authenticated;
