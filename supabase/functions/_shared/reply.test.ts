@@ -17,6 +17,11 @@ describe("reply", () => {
     expect(r).toEqual({ record: true, status: 502, body: { task: "ats", ok: false, written: 12, error: GENERIC_ERROR } });
     expect(JSON.stringify(r.body)).not.toMatch(/Acme|duplicate/);
   });
+  it("records a call that did its work even when it changed no row, when the worker says so", () => {
+    expect(reply({ task: "people", ok: true, written: 0, out: {}, ms: 1, did: true }).record).toBe(true);
+    expect(reply({ task: "people", ok: true, written: 0, out: {}, ms: 1, did: false }).record).toBe(false);
+    expect(reply({ task: "tag", ok: true, written: 2, out: {}, ms: 1, did: false }).record).toBe(true);
+  });
   it("does not let the result overwrite the fixed fields", () => {
     const r = reply({ task: "vc", ok: true, written: 2, out: { ok: false, task: "x", written: 99 }, ms: 1 });
     expect(r.body).toMatchObject({ task: "vc", ok: true, written: 2 });

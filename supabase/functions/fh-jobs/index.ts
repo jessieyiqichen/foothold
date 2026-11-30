@@ -262,7 +262,8 @@ Deno.serve(async (req) => {
 
   const started = new Date();
   let out: Record<string, unknown> = {};
-  let written = 0; // rows this call wrote or changed; a call that wrote none leaves no run row
+  let written = 0; // rows this call wrote or changed
+  let did = false; // it claimed companies or ran people though no row changed: still recorded (../_shared/reply.ts)
   let failure: string | null = null;
   try {
     if (task === "vc") {
@@ -275,6 +276,7 @@ Deno.serve(async (req) => {
     } else if (task === "refresh") {
       const r = await runRefresh(db, pickLimit("refresh", args.limit));
       written = r.written + r.reopened + r.closed;
+      did = r.claimed > 0;
       out = r;
       if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
     } else if (task === "hn-companies") {
@@ -284,10 +286,12 @@ Deno.serve(async (req) => {
     } else if (task === "people") {
       const r = await runPeople(db);
       written = r.people;
+      did = !r.skipped; // its last run is what tells the next call whether anything changed (hn.ts)
       out = r;
     } else {
       const r = await runAts(db, pickLimit("ats", args.limit));
       written = r.written;
+      did = r.claimed > 0;
       out = r;
       if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
     }
@@ -296,7 +300,7 @@ Deno.serve(async (req) => {
   }
   const finished = new Date();
   const ok = failure === null;
-  const r = reply({ task, ok, written, out, ms: finished.getTime() - started.getTime() });
+  const r = reply({ task, ok, written, out, ms: finished.getTime() - started.getTime(), did });
   const { error: runError } = r.record ? await db.from("fh_runs").insert({
     source: task, started_at: started.toISOString(), finished_at: finished.toISOString(), ok, rows_written: written, error: failure,
   }) : { error: null };

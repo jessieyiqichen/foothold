@@ -1,5 +1,6 @@
-// What a call to the jobs worker may ask for. The worker is public (no key of its own), so every number a caller
-// sends is capped here; the database's claim functions add their own rate caps on top. No Deno or Node imports.
+// What a call to the jobs worker may ask for. Only callers with the worker key get here (../../_shared/workerKey.ts);
+// every number they send is still capped, and the database's claim functions add their own rate caps on top.
+// No Deno or Node imports.
 
 export const TASKS = ["vc", "ats", "tag", "refresh", "people", "hn-companies"] as const;
 export type Task = (typeof TASKS)[number];
