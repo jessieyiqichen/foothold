@@ -11,6 +11,8 @@ import { useRoleFilters } from "@/components/roles/useRoleFilters";
 import { useRoles } from "@/components/roles/useRoles";
 import { useFirstVisitGate } from "@/components/start/useFirstVisitGate";
 import { useProfile } from "@/components/profile/useProfile";
+import { jobsView } from "@/lib/profile/initial";
+import { useInitialProfile } from "@/components/profile/InitialProfile";
 import { jobsIntro, MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
 import { hasMore } from "@/lib/matches/remote";
 import { loadRequirementFacets } from "@/lib/roles/remote";
@@ -146,23 +148,27 @@ function PublicJobs({ landing, start }: { landing?: LandingPage; start: PublicSt
   );
 }
 
+/** Signed in. The profile starts from the server's read where Jobs' layout gave one (useInitialProfile), so the roles
+ *  are asked for as soon as Clerk is ready; the browser still reads the profile again, and a newer one replaces it. */
 function MyJobs({ landing }: { landing?: LandingPage }) {
-  const { state, userId, retry, withDb } = useProfile();
+  const initial = useInitialProfile();
+  const { state, userId, owner, retry, withDb } = useProfile(initial);
   const firstVisit = useFirstVisitGate(state, userId);
+  const view = jobsView(state, userId, owner, firstVisit);
 
   return (
     <div className="flex w-full flex-col gap-4">
       <Header landing={landing} signedIn />
-      {(state.kind === "loading" || firstVisit) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
-      {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
+      {view === "loading" && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
+      {view === "failed" && state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {/* Not reached while the first visit sends anyone without a resume to /start; kept should that ever fail */}
-      {state.kind === "ready" && !firstVisit && state.profile === null && (
+      {view === "no-resume" && (
         <EmptySheet shape="arch" color="mustard" tile="navy">
           <p className="text-ink">{MATCHES_COPY.noResume}</p>
           <ButtonLink href={START_PATH}>{MATCHES_COPY.toProfile}</ButtonLink>
         </EmptySheet>
       )}
-      {state.kind === "ready" && !firstVisit && state.profile && <Roles profile={state.profile} withDb={withDb} landing={landing} />}
+      {view === "roles" && state.kind === "ready" && state.profile && <Roles profile={state.profile} withDb={withDb} landing={landing} />}
     </div>
   );
 }

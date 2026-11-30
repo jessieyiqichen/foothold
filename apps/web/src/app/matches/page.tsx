@@ -30,3 +30,4 @@ async function SignedOutJobs({ searchParams }: Pick<PageProps<"/matches">, "sear
   const snapshot = isDefaultView(await searchParams) ? await cachedWithin(cachedJobsSnapshot, "Jobs page") : null;
   return <MatchesScreen publicStart={{ roles: snapshot?.roles ?? null, stats: snapshot?.stats ?? null }} />;
 }
+
