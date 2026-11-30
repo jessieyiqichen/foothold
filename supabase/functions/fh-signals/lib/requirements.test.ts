@@ -267,3 +267,64 @@ describe("more shapes from the false-positive check (synthetic)", () => {
     expect(extractSignals(t).pending).toEqual([]);
   });
 });
+
+// Fixes from the v3 hand check on the held-out sample (evals/signals/precision-v3.md, 2026-11-29). Every string below is
+// SYNTHETIC, shaped like an error listed there; none is copied from a sample.
+describe("v3 hand-check fixes (synthetic)", () => {
+  it("a list sentence takes the previous sentence's polarity and is never positive on its own", () => {
+    const refusal = "At this time we are not considering applicants who need any kind of US work authorization now or in the future.";
+    const list = "This includes, but is not limited to: F1-OPT, F1-CPT, H-1B, TN, L-1, J1, etc.";
+    const s = extractSignals(`${refusal} ${list}`);
+    expect(s.requirements.sponsorship).toEqual({ value: "no", quote: refusal });
+    expect(s.requirements.opt_cpt).toEqual({ value: "no", quote: list });
+    expect(s.requirements.citizenship).toBeNull();
+    expect(s.pending).toEqual([]);
+    const other = "We cannot hire people who need visa sponsorship. This includes those that require H1-B, TN, OPT.";
+    expect(extractSignals(other).requirements.sponsorship).toEqual({ value: "no", quote: "We cannot hire people who need visa sponsorship." });
+    expect(extractSignals(other).requirements.opt_cpt).toEqual({ value: "no", quote: "This includes those that require H1-B, TN, OPT." });
+    // after an offer it is the offer's list; with nothing before it, it says nothing
+    const offer = "We sponsor many work statuses. This includes OPT, STEM OPT and H-1B.";
+    expect(extractSignals(offer).requirements.opt_cpt).toEqual({ value: "yes", quote: "This includes OPT, STEM OPT and H-1B." });
+    const alone = "We build tools. This includes support for H-1B and OPT filings.";
+    expect(extractSignals(alone).requirements.sponsorship).toBeNull();
+    expect(extractSignals(alone).requirements.opt_cpt).toBeNull();
+  });
+  it("'not considering candidates that need work authorization now or in the future' is sponsorship no", () => {
+    const t = "We are not considering candidates that need any type of US work authorization now or in the future.";
+    expect(req(t).sponsorship).toEqual({ value: "no", quote: t });
+  });
+  it("OPT/CPT or sponsorship inside an immigration job duty is not a signal", () => {
+    for (const t of [
+      "Manage employment-based immigration casework for the team, including H-1B, F-1 OPT/CPT and green cards.",
+      "Own immigration case management end to end, including CPT/OPT and visa sponsorship filings.",
+      "Coordinate with outside immigration counsel on H-1B petitions and OPT extensions.",
+      "Partner with counsel to prepare PERM and H-1B sponsorship filings.",
+      "Track immigration case deadlines for OPT and H-1B employees.",
+    ]) {
+      const s = extractSignals(t);
+      expect(s.requirements.sponsorship, t).toBeNull();
+      expect(s.requirements.opt_cpt, t).toBeNull();
+      expect(s.pending, t).toEqual([]);
+    }
+  });
+  it("'US citizen / visa only' is not citizens only: the model decides", () => {
+    const t = "Visa: US citizen / visa only";
+    const s = extractSignals(t);
+    expect(s.requirements.citizenship).toBeNull();
+    expect(s.pending).toContainEqual({ kind: "citizenship", sentence: t });
+  });
+  it("a named foreign clearance is not the US signal; US and unqualified clearances still are", () => {
+    for (const t of ["Active Israel Security Clearance required.", "Must hold a current UK SC clearance.", "Canadian Reliability clearance required."]) {
+      expect(value(t, "citizenship"), t).toBe("not_stated");
+    }
+    for (const t of ["Active U.S. Secret clearance required.", "Active security clearance required.", "Must hold an active DoD clearance."]) {
+      expect(value(t, "citizenship"), t).toBe("yes");
+    }
+  });
+  it("a sponsorship path the company supports, and individual decisions, are conditional sponsorship: yes", () => {
+    for (const t of [
+      "Candidates must be eligible for work authorization through a sponsorship path that Acme is able to support.",
+      "Sponsorship decisions are made individually.",
+    ]) expect(value(t, "sponsorship"), t).toBe("yes");
+  });
+});

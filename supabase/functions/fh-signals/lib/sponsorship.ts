@@ -3,7 +3,7 @@
 // no; an explicit refusal ("not eligible for visa sponsorship", "authorized to work without sponsorship now or in the
 // future") is no; silence is not stated. No Deno or Node imports.
 
-import { clausesOf, EEO, isQuestion, joinReadings, NEGATIVE, plain, type Reading } from "./reqwords.ts";
+import { clausesOf, EEO, isImmigrationDuty, isQuestion, joinReadings, NEGATIVE, plain, type Reading } from "./reqwords.ts";
 
 const SPONSOR_WORD = /sponsor|\bH-?1-?B\b|\bPERM\b|green card (?:process|application|sponsorship)|\bvisa (?:support|assistance)\b/i;
 /** Sponsorship that is not a visa: company-sponsored health cover, sponsored events, event sponsorships */
@@ -26,7 +26,11 @@ const STATES = /\b(?:available|offered|provided|included|yes|no|not|none|unavail
 const LABEL_NOUN = /\b(?:policy|policies|information|info|details|status|questions?)\b/i;
 const CANDIDATE_NEEDS = /\b(?:requir\w*|need\w*)\s+(?:\w+\s+){0,3}(?:visa\s+)?sponsor/i;
 const POSITIVE = /\b(?:will|can|do|does|we|happy to|able to|offers?|provides?|supports?|available|full|including|includ\w*)\b[^.]{0,40}\b(?:sponsor|H-?1B|PERM)|(?:visa|H-?1B|immigration|green card) (?:sponsorship|support|assistance)|sponsorship (?:is )?(?:available|offered|provided)/i;
-const CONDITIONAL = /\bmay\b[^.]{0,30}\bsponsor|sponsor\w*[^.]{0,30}\b(?:may|might|could) be\b|case[- ]by[- ]case|at (?:our|the company(?:'|’)s|its) (?:sole )?discretion|for (?:exceptional|qualified|qualifying|select|the right) candidates?|\b(?:if|where|when) (?:applicable|needed)\b|\bconsidered\b/i;
+const CONDITIONAL = /\bmay\b[^.]{0,30}\bsponsor|sponsor\w*[^.]{0,30}\b(?:may|might|could) be\b|case[- ]by[- ]case|at (?:our|the company(?:'|’)s|its) (?:sole )?discretion|for (?:exceptional|qualified|qualifying|select|the right) candidates?|\b(?:if|where|when) (?:applicable|needed)\b|\bconsidered\b|\bsponsorship path\b|sponsor\w*[^.;]{0,50}\b(?:able to support|can support)\b|\bsponsorship decisions\b|\b(?:made|decided|reviewed|assessed) (?:individually|on an individual basis)\b/i;
+/** "not considering candidates that need any type of US work authorization now or in the future": a refusal with no
+ *  sponsor word */
+const FUTURE_AUTH = /\bwork (?:authori[sz]ation|visas?|permits?)\b[^.;]{0,40}\bnow or in the future\b/i;
+const NEEDS = /\b(?:need|needs|needing|require|requires|requiring)\b/i;
 const WHETHER = /\b(?:states?|indicates?|specif(?:y|ies)|notes?|lists?|says?|mentions?|shows?)\s+whether\b|\bwhether (?:or not )?(?:visa |H-?1B )?sponsorship\b/i;
 const TRANSFER = /\btransfers?\b/i;
 
@@ -56,6 +60,8 @@ export function transfersOnly(sentence: string): boolean {
 export function sponsorshipIn(sentence: string): Reading | null {
   if (EEO.test(sentence) || isQuestion(sentence) || WHETHER.test(sentence)) return null;
   const t = plain(sentence).trim();
+  if (isImmigrationDuty(t)) return null;
+  if (FUTURE_AUTH.test(t) && NEEDS.test(t) && NEGATIVE.test(t)) return "no";
   if (!aboutVisas(t)) return null;
   if (LABEL.test(t) && !STATES.test(t)) return LABEL_NOUN.test(t) ? null : "unsure";
   // Transfers: with a refusal ("transfers only; no new petitions", "not eligible for sponsorship or transfers") it is

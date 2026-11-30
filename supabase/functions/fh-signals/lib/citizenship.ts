@@ -15,6 +15,12 @@ const CITIZEN_NOT_REQUIRED = /\bcitizenship (?:is )?not (?:required|necessary|a 
 
 const CLEARANCE = /\b(?:security|secret|top secret|TS\/SCI|government|DoD|federal|public trust) clearance\b|\bTS\/SCI\b|\bactive (?:\w+ )?clearance\b|\bclearance (?:is )?(?:required|mandatory)\b/i;
 const CLEARANCE_NEGATED = /\bno\s+(?:\w+\s+){0,2}clearance|\bclearance (?:is )?not (?:required|necessary)|\bnot require (?:an? )?(?:\w+ )?clearance|\bwithout (?:an? )?(?:\w+ )?clearance/i;
+/** A named foreign clearance ("Israel Security Clearance", "UK SC clearance") is not the US signal (v3 hand check) */
+const FOREIGN_NAMED = /\b(?:Israeli?|British|Canadian|Canada|Australian|Australia|NATO|European|French|German|Indian|Singapore(?:an)?|New Zealand)\b[^.;]{0,30}\bclearance/i;
+const FOREIGN_ACRONYM = /\b(?:UK|U\.K\.|EU|SC|DV|BPSS|NV1|NV2)\b[^.;]{0,20}\b[Cc]learance/;
+const US_MARK = /\bU\.S\.|\bUS\b|United States|\bAmerican\b|\bDoD\b|TS\/SCI|\b[Ff]ederal\b/;
+/** "US citizen / visa only": citizens or visa holders, the rules cannot tell */
+const CITIZEN_OR_VISA = /\bcitizens?\s*\/\s*(?:\w+\s+)?(?:visas?|H-?1B|work permits?)\b/i;
 const ITAR = /\bITAR\b|export control/i;
 const OPTIONAL = /\b(?:preferred|nice[- ]to[- ]have|a plus|bonus|ideally|desired|not required)\b/i;
 
@@ -22,8 +28,10 @@ const OPTIONAL = /\b(?:preferred|nice[- ]to[- ]have|a plus|bonus|ideally|desired
 function clauseReading(c: string): Reading | null {
   if (CITIZEN_NOT_REQUIRED.test(c)) return "no";
   if (OPTIONAL.test(c)) return null;
+  if (CITIZEN_OR_VISA.test(c)) return "unsure";
+  const foreign = (FOREIGN_NAMED.test(c) || FOREIGN_ACRONYM.test(c)) && !US_MARK.test(c);
   const citizens = CITIZENS_ONLY.test(c) || CITIZENSHIP_REQUIRED.test(c);
-  const clearance = CLEARANCE.test(c) && !CLEARANCE_NEGATED.test(c.replace(CITIZENSHIP_REQUIRED, " "));
+  const clearance = CLEARANCE.test(c) && !foreign && !CLEARANCE_NEGATED.test(c.replace(CITIZENSHIP_REQUIRED, " "));
   const itar = ITAR.test(c) && (new RegExp(ONLY_SRC, "i").test(c) || CLEARANCE.test(c) || /^ITAR/i.test(c.trim()));
   return citizens || clearance || itar ? "yes" : null;
 }

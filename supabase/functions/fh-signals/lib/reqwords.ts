@@ -25,6 +25,12 @@ export const isQuestion = (s: string): boolean => /\?\s*$/.test(s);
 /** A sentence that goes on from the one before ("This includes: F1-OPT, F1-CPT, H-1B"). */
 export const CONTINUES = /^(?:this|these|that|which)\s+(?:includes?|including|means|covers?|applies)\b|^(?:including|includes|e\.g\.|such as)\b/i;
 
+/** A job duty about immigration cases ("Manage employment-based immigration casework ... F-1 OPT/CPT", "Own immigration
+ *  case management"): the role's own work, not an offer to the candidate (v3 hand check, 2026-11-29). */
+const DUTY_VERB = /^(?:manag|own|coordinat|handl|track|prepar|overs[e]{1,2}|administ|partner\w* with|support\w* the process)\w*\b/i;
+const CASEWORK = /\bimmigration\b|\bcasework\b|\bcase management\b|\bpetitions?\b|\bfilings?\b|\bglobal mobility\b|\bcounsel\b/i;
+export const isImmigrationDuty = (s: string): boolean => DUTY_VERB.test(s.trim()) && CASEWORK.test(s);
+
 const CLAUSE_CUT = /;\s+|,\s*(?=(?:but|however|though|although|while)\b)|\s+(?=but\s)|\s+[–—]\s+/i;
 
 /** A sentence cut into clauses where it turns ("..., but ...", "; "), for reading only. */

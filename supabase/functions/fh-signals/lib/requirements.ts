@@ -4,9 +4,9 @@
 // visa value is derived from these, so the two can never say different things. No Deno or Node imports.
 
 import type { Segment } from "./sentences.ts";
-import { CONTINUES, type Reading } from "./reqwords.ts";
+import { CONTINUES, plain, type Reading } from "./reqwords.ts";
 import { sponsorshipIn, transfersOnly } from "./sponsorship.ts";
-import { optCptIn } from "./optcpt.ts";
+import { namesOptCpt, optCptIn } from "./optcpt.ts";
 import { citizenshipIn } from "./citizenship.ts";
 import { relocationIn } from "./relocation.ts";
 import type { VisaValue } from "./visa.ts";
@@ -44,26 +44,31 @@ interface Found {
 
 export const NO_REQUIREMENTS: Requirements = { sponsorship: null, opt_cpt: null, citizenship: null, relocation: null };
 
-/** Every reading of every sentence, in order. A list sentence after a refusal ("This includes: F1-OPT, H-1B") is
- *  that refusal's list: it is read for OPT/CPT with the refusal as context, and not again for sponsorship. Transfers
- *  only, right after a refusal ("unable to sponsor new H1B visas. However, we can support H1B transfers"), is the
- *  user's "H-1B transfers only, no new petitions": the refusal's no stands, quoted with the refusal. */
+/** A list sentence ("This includes, but is not limited to: F1-OPT, F1-CPT, H-1B") is never read on its own: it takes
+ *  the previous sentence's polarity (v3 hand check, 2026-11-29). Its sponsorship is that sentence's, already counted;
+ *  when it names OPT/CPT, opt_cpt is that polarity, quoted with the list. After a sentence with no polarity, nothing. */
+function listReadings(quote: string, prev: Reading | null): Pick<Record<ReqKind, Reading | null>, "sponsorship" | "opt_cpt"> {
+  const polar = prev === "yes" || prev === "no" ? prev : null;
+  return { sponsorship: null, opt_cpt: polar && namesOptCpt(plain(quote)) ? polar : null };
+}
+
+/** Every reading of every sentence, in order. Transfers only, right after a refusal ("unable to sponsor new H1B visas.
+ *  However, we can support H1B transfers"), is the user's "H-1B transfers only, no new petitions": the refusal's no
+ *  stands, quoted with the refusal. */
 function foundIn(segments: readonly Segment[]): Found[] {
   const out: Found[] = [];
-  let prevRefuses = false;
+  let prev: Reading | null = null;
   for (const { quote } of segments) {
     const own = sponsorshipIn(quote);
-    const readings: Record<ReqKind, Reading | null> = {
-      sponsorship: prevRefuses && (CONTINUES.test(quote.trim()) || transfersOnly(quote)) ? null : own,
-      opt_cpt: optCptIn(quote, prevRefuses),
-      citizenship: citizenshipIn(quote),
-      relocation: relocationIn(quote),
-    };
+    const lead = CONTINUES.test(quote.trim())
+      ? listReadings(quote, prev)
+      : { sponsorship: prev === "no" && transfersOnly(quote) ? null : own, opt_cpt: optCptIn(quote, prev === "no") };
+    const readings: Record<ReqKind, Reading | null> = { ...lead, citizenship: citizenshipIn(quote), relocation: relocationIn(quote) };
     for (const kind of REQ_KINDS) {
       const value = readings[kind];
       if (value !== null) out.push({ kind, value, quote });
     }
-    prevRefuses = own === "no";
+    prev = CONTINUES.test(quote.trim()) ? prev : own;
   }
   return out;
 }
