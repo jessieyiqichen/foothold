@@ -83,7 +83,24 @@ function stripTags(s: string): string {
   return out + s.slice(from);
 }
 
-const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+/** The addresses in a text, in order: the matches of /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, found in linear time.
+ *  That pattern retried from every character of a long run with no @ after it (50,000 "a": 0.6 s). Any start inside
+ *  one run of address characters reaches the same @ or fails the same way, so each run is tried once, from where the
+ *  search stands. */
+function emailsIn(text: string): string[] {
+  const run = /[a-z0-9._%+-]+/gi;
+  const domain = /[a-z0-9.-]+\.[a-z]{2,}/iy;
+  const out: string[] = [];
+  for (let m = run.exec(text); m; m = run.exec(text)) {
+    const at = m.index + m[0].length;
+    if (text[at] !== "@") continue;
+    domain.lastIndex = at + 1;
+    if (!domain.test(text)) continue;
+    out.push(text.slice(m.index, domain.lastIndex));
+    run.lastIndex = domain.lastIndex;
+  }
+  return out;
+}
 const HREF = /href="([^"]+)"/gi;
 const decode = (s: string) => s.replace(/&(#x27|#x2F|#39|amp|lt|gt|quot);/g, (_, e) => ENTITIES[e] ?? "");
 
@@ -101,7 +118,9 @@ const LOOSE_NAME_MAX = 60;
 /** A first line without "|": "DuckDuckGo - we are looking...", "Acme is hiring a...", "telli (YF F24) - ...". The company
  *  is what comes before " is hiring", " - " or " (". Null when that part is empty, too long, or has no letter. */
 function looseHeader(first: string): { companyName: string; title: null; location: null } | null {
-  const cut = first.search(/\s+(is|are)\s+hiring\b|\s+[-\u2013\u2014]\s+|\s*\(/i);
+  // The same first match as /\s+(is|are)\s+hiring\b|\s+[-\u2013\u2014]\s+|\s*\(/i, which retried every character of a
+  // long white-space run (20,000 \r: 1.9 s). A match can only start where a run starts, or at a ( with none before.
+  const cut = first.search(/(?<!\s)\s+(?:(?:is|are)\s+hiring\b|[-\u2013\u2014]\s)|(?<!\s)\s*\(/i);
   const name = str(cut > 0 ? first.slice(0, cut) : "", LIMITS.name);
   if (!name || name.length > LOOSE_NAME_MAX || !/[a-z]/i.test(name) || /^(apply|location|remote|we)\b/i.test(name)) return null;
   return { companyName: name, title: null, location: null };
@@ -123,7 +142,7 @@ export function parseHnThread(raw: unknown): Posting[] {
     if (!id || text.length === 0) continue;
     const header = parseHeader(text);
     if (!header) continue;
-    const emails = [...new Set((text.match(EMAIL) ?? []).map((e) => e.toLowerCase()))];
+    const emails = [...new Set(emailsIn(text).map((e) => e.toLowerCase()))];
     const links = [...new Set([...html.matchAll(HREF)].map((m) => httpUrl(decode(m[1]))).filter((u): u is string => u !== null))];
     out.push({
       source: "hn", sourceId: id, ...header, text,
