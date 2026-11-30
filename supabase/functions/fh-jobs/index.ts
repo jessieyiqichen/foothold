@@ -26,7 +26,7 @@ import { settleLimited } from "./lib/pool.ts";
 import { pickLimit, readTask } from "./lib/request.ts";
 import { reply } from "../_shared/reply.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
-import { labelled, listedCount, planRefresh, type StoredRole } from "./lib/refresh.ts";
+import { labelled, listedCount, listedIds, planRefresh, type StoredRole } from "./lib/refresh.ts";
 import { SKILLS_VERSION } from "../../../packages/core/src/skills.ts";
 import { tagsOf } from "../../../packages/core/src/tags.ts";
 
@@ -206,7 +206,9 @@ async function refreshCompany(db: SupabaseClient, c: Due): Promise<Refreshed> {
   const jobs = PARSERS[c.ats](board.raw, c.ats_slug);
   const needsDetail = DETAILS[c.ats] !== undefined;
   const hashes = new Map(needsDetail ? [] : await Promise.all(jobs.map(async (j) => [j.id, await sha256Hex(j.text)] as const)));
-  const plan = planRefresh({ ats: c.ats, slug: c.ats_slug, stored, jobs, listed: listedCount(c.ats, board.raw), needsDetail, hashes });
+  const plan = planRefresh({
+    ats: c.ats, slug: c.ats_slug, stored, jobs, listed: listedCount(c.ats, board.raw), ids: listedIds(c.ats, board.raw), needsDetail, hashes,
+  });
   if (!plan.ok) return { written: 0, reopened: 0, closed: 0, skipped: plan.reason };
   const written = await writeRoles(db, c, c.ats, c.ats_slug, await withText(c.ats, c.ats_slug, plan.upsert));
   await setClosed(db, plan.reopen, null, c.name);

@@ -37,6 +37,48 @@ export function listedCount(ats: Ats, raw: unknown): number | null {
   }
 }
 
+/** The id each system gives a row, the same field its parser reads. */
+const ID_FIELD: Record<Ats, string> = {
+  ashby: "id", greenhouse: "id", lever: "id", workable: "shortcode", rippling: "uuid", gem: "id", bamboohr: "id",
+};
+
+/** The rows of the board's answer, as listedCount counts them; null when it is not the system's shape. */
+function rowsOf(ats: Ats, raw: unknown): unknown[] | null {
+  switch (ats) {
+    case "ashby": case "greenhouse": case "workable": return listOf(raw, "jobs");
+    case "bamboohr": return listOf(raw, "result");
+    case "lever": case "rippling": case "gem": return Array.isArray(raw) ? raw : null;
+  }
+}
+
+/** The total a board says it has, where its answer carries one (Greenhouse meta.total, BambooHR meta.totalCount). */
+function statedTotal(ats: Ats, raw: unknown): number | null {
+  const meta = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as { meta?: unknown }).meta : undefined;
+  if (!meta || typeof meta !== "object") return null;
+  const n = ats === "greenhouse" ? (meta as { total?: unknown }).total : ats === "bamboohr" ? (meta as { totalCount?: unknown }).totalCount : null;
+  return typeof n === "number" && Number.isInteger(n) ? n : null;
+}
+
+/** Every id the board's answer lists, past the parser's per-company limit too (Anthropic listed 627 on 2026-11-30 and
+ *  only 300 are read): what closing compares against. An Ashby row the board marks unlisted is not on the board.
+ *  null when the answer is not the system's shape, any row has no id, or the board states a total its rows do not
+ *  reach (one page of a longer list), so a role is never closed on a guess (review, 2026-11-30). */
+export function listedIds(ats: Ats, raw: unknown): string[] | null {
+  const rows = rowsOf(ats, raw);
+  if (rows === null) return null;
+  const total = statedTotal(ats, raw);
+  if (total !== null && total !== rows.length) return null;
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const r = row && typeof row === "object" && !Array.isArray(row) ? (row as Record<string, unknown>) : null;
+    if (ats === "ashby" && r?.isListed === false) continue;
+    const id = r?.[ID_FIELD[ats]];
+    if (typeof id !== "string" && typeof id !== "number") return null;
+    ids.add(String(id));
+  }
+  return [...ids];
+}
+
 const sameMoment = (a: string | null, b: string | null) =>
   a === null || b === null ? a === b : Date.parse(a) === Date.parse(b);
 
@@ -45,15 +87,19 @@ const sameMoment = (a: string | null, b: string | null) =>
  * - upsert: roles never stored, and stored roles whose title, text or first-posted date changed. On a system whose
  *   list carries no text (`needsDetail`: Rippling, BambooHR) the text is not compared, and a date only when the list
  *   gives one. A written role is open again (the write sets closed_at null).
- * - reopen: stored closed roles that came back unchanged.
+ * - reopen: stored closed roles that came back unchanged. With the whole id list, a closed role listed past the
+ *   parser's limit (or in a row the parser drops) is re-opened as stored, without its title or text compared: it is
+ *   on the board, and its next parsed read rewrites it if it changed. Such a role, still listed, also never closes.
  * - close: the company's open roles not in the answer, whatever board name they were stored under.
- * Nothing is closed when the answer is not a job list, when it lists rows the parser could not read, or when the
- * parser stopped at JOBS_PER_COMPANY_MAX (the roles past the limit were never read, so their absence means nothing).
+ * Closing and re-opening compare against every id the board lists (`ids`, from listedIds), so a company with more
+ * roles than JOBS_PER_COMPANY_MAX still has its gone roles closed. Nothing is closed when the answer is not a job
+ * list, when it lists rows the parser could not read, or when the parser stopped at the limit and the whole id list
+ * is not known (ids null).
  * hashes: SHA-256 hex of each job's text, by job id, computed by the worker the same way fh_stored_roles does.
  */
 export function planRefresh(a: {
   ats: Ats; slug: string; stored: StoredRole[]; jobs: AtsJob[]; listed: number | null; needsDetail: boolean;
-  hashes: ReadonlyMap<string, string>;
+  hashes: ReadonlyMap<string, string>; ids?: readonly string[] | null;
 }): RefreshPlan {
   if (a.listed === null) return { ok: false, reason: "the board's answer was not a job list" };
   if (a.listed > 0 && a.jobs.length === 0) return { ok: false, reason: `the board listed ${a.listed} rows and none could be read` };
@@ -68,8 +114,10 @@ export function planRefresh(a: {
     return s === undefined || changed(j, s);
   });
   const written = new Set(upsert.map(key));
-  const seen = new Set(a.jobs.map(key));
-  const cut = a.jobs.length >= JOBS_PER_COMPANY_MAX;
+  // listedIds gives every row's id or null, so with ids the whole list is known; else only the parsed jobs are
+  const whole = a.ids != null;
+  const seen = new Set(whole ? (a.ids ?? []).map((id) => `${a.ats}:${a.slug}:${id}`) : a.jobs.map(key));
+  const cut = a.jobs.length >= JOBS_PER_COMPANY_MAX && !whole;
   return {
     ok: true,
     upsert,
