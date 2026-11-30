@@ -44,8 +44,7 @@ export const CARDS_COPY = {
   seeSaved: "See my saved",
   fiveMore: "Show five more",
 
-  savedTitle: "Saved",
-  savedIntro: "Companies you saved or reached out to, newest first",
+  trackerTitle: "Tracker",
   savedLoading: "Loading your saved companies…",
   savedFailed: "Your saved companies didn't load, check your connection and try again",
   savedEmptyTitle: "Nothing saved yet",

@@ -1,4 +1,4 @@
-// The Saved page as a tracker (docs/tracker.md, user 2026-11-29): each kept company's stage, the "Needs you" group of
+// The tracker page (docs/tracker.md, user 2026-11-29): each kept company's stage, the "Needs you" group of
 // notes sent 7 days ago or more with nothing since, and the filter by stage. Pure.
 import { CLOSED_REASONS, TRACKER_STAGES, type ClosedReason, type Stage } from "../cards/constants";
 import type { SavedCard } from "../cards/types";

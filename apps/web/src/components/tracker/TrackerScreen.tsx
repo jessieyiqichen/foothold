@@ -6,19 +6,19 @@ import { EmptySheet } from "@/components/ui/EmptySheet";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useProfile } from "@/components/profile/useProfile";
-import { NeedsYouRow, StageFilter, TrackerRow } from "@/components/tracker/TrackerRows";
+import { NeedsYouRow, StageFilter, TrackerRow } from "./TrackerRows";
 import { TODAY_PATH, type Stage } from "@/lib/cards/constants";
 import { CARDS_COPY } from "@/lib/cards/copy";
 import { MATCHES_PATH } from "@/lib/matches/constants";
 import { TRACKER_PAGE_COPY } from "@/lib/tracker/copy";
 import { filterByStage, stageCounts, trackerGroups } from "@/lib/tracker/stages";
-import { UndoBar } from "./UndoBar";
-import { useSaved } from "./useSaved";
+import { UndoBar } from "@/components/cards/UndoBar";
+import { useSaved } from "@/components/cards/useSaved";
 
-/** Saved (`/saved`) as the tracker (docs/tracker.md, user 2026-11-29): the filter by stage, "Needs you" on top (notes
+/** The tracker (`/tracker`, docs/tracker.md, user 2026-11-29; named Saved until 2026-11-30): the filter by stage, "Needs you" on top (notes
  *  sent 7 days ago or more with nothing since, each with its four ways on), then every other tracked company with its
  *  stage menu. All roles linked quietly at the foot. */
-export function SavedScreen() {
+export function TrackerScreen() {
   const profile = useProfile();
   const ready = profile.state.kind === "ready";
   const { state, busy, error, removed, retry, changeStage, remind, remove, undoRemove, dismissUndo } = useSaved(profile.withDb, ready);
@@ -33,7 +33,7 @@ export function SavedScreen() {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader title={CARDS_COPY.savedTitle} intro={TRACKER_PAGE_COPY.intro} back={null} />
+      <PageHeader title={CARDS_COPY.trackerTitle} intro={TRACKER_PAGE_COPY.intro} back={null} />
       {failed ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="font-bold text-danger">{failed.message}</p>

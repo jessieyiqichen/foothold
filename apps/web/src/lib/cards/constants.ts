@@ -1,7 +1,11 @@
 /** Names and limits for today's cards and the saved page. The database side (fh_today, fh_saved, fh_decisions) is
  *  built by another session against one contract (the lead's, 2026-11-14). */
 export const TODAY_PATH = "/today";
-export const SAVED_PATH = "/saved";
+/** The tracker: every kept company and its stage (docs/tracker.md). Named for what it is since 2026-11-30, when "Saved"
+ *  was both the page and its first stage (v2 walkthrough). */
+export const TRACKER_PATH = "/tracker";
+/** The tracker's old address, kept so links and bookmarks still work: it sends you on to TRACKER_PATH. */
+export const OLD_SAVED_PATH = "/saved";
 export const TODAY_RPC = "fh_today";
 export const SAVED_RPC = "fh_saved";
 export const DECISIONS_TABLE = "fh_decisions";

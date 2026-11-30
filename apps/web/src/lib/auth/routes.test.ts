@@ -35,8 +35,8 @@ describe("isPublicPath: which pages a signed-out visitor may open", () => {
     expect(isPublicPath("//today")).toBe(false);
   });
 
-  it("keeps closed what depends on the person: Today, Saved, Profile, the first visit", () => {
-    for (const path of ["/today", "/saved", "/profile", "/start", "/companies-mine", "/roles-mine"]) {
+  it("keeps closed what depends on the person: Today, the tracker (and its old address), Profile, the first visit", () => {
+    for (const path of ["/today", "/tracker", "/saved", "/profile", "/start", "/companies-mine", "/roles-mine"]) {
       expect(isPublicPath(path), path).toBe(false);
     }
   });

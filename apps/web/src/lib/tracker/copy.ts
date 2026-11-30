@@ -1,9 +1,9 @@
-// What the tracker on the Saved page says (docs/tracker.md, user 2026-11-29). Nudge's voice: short, no full stops.
+// What the tracker page says (docs/tracker.md, user 2026-11-29). Nudge's voice: short, no full stops.
 import type { StageCounts } from "./stages";
 import { STAGE_LABEL, TRACKER_STAGES } from "./stages";
 
 export const TRACKER_PAGE_COPY = {
-  intro: "Companies you saved, where each one stands, and who needs a follow-up",
+  intro: "Every company you saved, the stage it is at, and who needs a follow-up",
   needsYou: "Needs you",
   rest: "Everything else",
   stage: "Stage",

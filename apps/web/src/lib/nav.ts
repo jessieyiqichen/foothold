@@ -1,4 +1,4 @@
-import { SAVED_PATH, TODAY_PATH } from "./cards/constants";
+import { TODAY_PATH, TRACKER_PATH } from "./cards/constants";
 import { COMPANIES_PATH } from "./company/constants";
 import { MATCHES_PATH } from "./matches/constants";
 import { PROFILE_PATH } from "./profile/constants";
@@ -18,7 +18,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: TODAY_PATH, label: "Today" },
   { href: MATCHES_PATH, label: "Jobs" },
   { href: COMPANIES_PATH, label: "Companies" },
-  { href: SAVED_PATH, label: "Saved" },
+  { href: TRACKER_PATH, label: "Tracker" },
   { href: PROFILE_PATH, label: "Profile" },
 ];
 

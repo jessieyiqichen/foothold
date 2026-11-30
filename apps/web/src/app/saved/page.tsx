@@ -1,14 +1,7 @@
-import type { Metadata } from "next";
-import { SavedScreen } from "@/components/cards/SavedScreen";
-import { AppShell } from "@/components/ui/AppShell";
+import { permanentRedirect } from "next/navigation";
+import { TRACKER_PATH } from "@/lib/cards/constants";
 
-export const metadata: Metadata = { title: "Saved · Foothold" };
-
-/** The companies the person saved or reached out to. Signed-in only (`src/proxy.ts`); fh_saved answers for the caller. */
-export default function SavedPage() {
-  return (
-    <AppShell>
-      <SavedScreen />
-    </AppShell>
-  );
+/** The tracker's old address (it was called Saved until 2026-11-30): links and bookmarks go on to `/tracker`. */
+export default function OldSavedPage() {
+  permanentRedirect(TRACKER_PATH);
 }
