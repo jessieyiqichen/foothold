@@ -50,7 +50,9 @@ describe("plain", () => {
     expect(plain("a < b and c > d")).toBe("a d");
     expect(plain("x < y")).toBe("x < y");
   });
-  it("stays linear on long runs a board could send, each 50,000 characters in under 100 ms", () => {
+  it("stays linear on long runs a board could send, each about 50,000 characters, in under 100 ms", () => {
+    // The old patterns took 1.7 to 5.3 s on the \r, \u2003, " \r", "<" and "< " runs; nbsp and &nbsp; were never
+    // slow and stay as a check that they do not become so.
     for (const s of ["\r".repeat(50000), "\u00a0".repeat(50000), "\u2003".repeat(50000), " \r".repeat(25000),
       "<".repeat(50000), "< ".repeat(25000), "&nbsp;".repeat(8000)]) {
       const t0 = performance.now();
