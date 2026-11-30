@@ -28,12 +28,36 @@ export interface Salary {
   quote: string;
 }
 
+/** What a posting says about one requirement (fh-judge-extract, 2026-11-29): yes or no always with its sentence;
+ *  not_stated without one. */
+export const REQUIREMENT_VALUES = ["yes", "no", "not_stated"] as const;
+export type RequirementValue = (typeof REQUIREMENT_VALUES)[number];
+export interface Requirement {
+  value: RequirementValue;
+  quote: string | null;
+}
+
+/** The four requirements, all present once a posting has been read; absent as a whole until then. */
+export interface Requirements {
+  /** Yes: sponsors, also on conditions. No: will not, or only takes an H-1B transfer. */
+  sponsorship: Requirement;
+  /** OPT or CPT, only as the posting's sentence says it. */
+  optCpt: Requirement;
+  /** Yes: citizens, permanent residents only, or a security clearance needed. `basis` "sponsorship": a no read from
+   *  the sponsorship sentence, which is then its quote; the page says so. */
+  citizenship: Requirement & { basis: "stated" | "sponsorship" };
+  /** Yes: relocation support offered. "Must be willing to relocate" is not stated. */
+  relocation: Requirement;
+}
+
 export interface Signals {
   years?: Years;
   salary?: Salary;
   visa?: { value: Visa; quote: string };
   equity?: { quote: string };
   k401?: { quote: string };
+  /** Absent: the posting has not been read for these yet, which is not the same as not stated. */
+  requirements?: Requirements;
 }
 
 export type SignalKey = keyof Signals;

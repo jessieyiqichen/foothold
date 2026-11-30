@@ -84,3 +84,40 @@ describe("readSignals: the signals jsonb, checked at the boundary", () => {
     expect(readSignals({ hours: { quote: "Long hours." }, equity: FULL.equity })).toEqual({ equity: FULL.equity });
   });
 });
+
+describe("requirements: sponsorship, OPT/CPT, citizenship and relocation, each yes, no or not stated", () => {
+  const quote = "We are unable to sponsor visas now or in the future.";
+  const requirements = {
+    sponsorship: { value: "no", quote },
+    opt_cpt: { value: "not_stated" },
+    citizenship: { value: "no", quote, basis: "sponsorship" },
+    relocation: { value: "yes", quote: "Relocation support is available." },
+  };
+
+  it("reads all four, with the posting's sentence for yes and no", () => {
+    expect(readSignals({ requirements })?.requirements).toEqual({
+      sponsorship: { value: "no", quote },
+      optCpt: { value: "not_stated", quote: null },
+      citizenship: { value: "no", quote, basis: "sponsorship" },
+      relocation: { value: "yes", quote: "Relocation support is available." },
+    });
+  });
+
+  it("reads citizenship's basis as stated when it is not given", () => {
+    expect(readSignals({ requirements: { ...requirements, citizenship: { value: "yes", quote: "US citizens only." } } })?.requirements?.citizenship)
+      .toEqual({ value: "yes", quote: "US citizens only.", basis: "stated" });
+  });
+
+  it("leaves requirements out, as not read yet, when the key is missing or any of the four is unreadable", () => {
+    expect(readSignals({ equity: { quote: "Equity included." } })?.requirements).toBeUndefined();
+    expect(readSignals({ requirements: { ...requirements, relocation: undefined } })).toBeNull();
+    expect(readSignals({ requirements: { ...requirements, sponsorship: { value: "maybe", quote } } })).toBeNull();
+    expect(readSignals({ requirements: { ...requirements, sponsorship: { value: "yes" } } })).toBeNull();
+    expect(readSignals({ requirements: { ...requirements, citizenship: { value: "no", quote, basis: "guess" } } })).toBeNull();
+  });
+
+  it("keeps requirements with nothing stated, since that says the posting was read", () => {
+    const none = { sponsorship: { value: "not_stated" }, opt_cpt: { value: "not_stated" }, citizenship: { value: "not_stated" }, relocation: { value: "not_stated" } };
+    expect(readSignals({ requirements: none })?.requirements?.sponsorship).toEqual({ value: "not_stated", quote: null });
+  });
+});
