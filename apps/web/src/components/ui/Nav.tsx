@@ -3,6 +3,8 @@
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import { notePage } from "@/lib/history/pages";
 import { isCurrentLink, NAV_LINKS, PUBLIC_NAV_LINKS, type NavLink } from "@/lib/nav";
 
 /** The links themselves, as keys (Tape & Tile); `pathname` is null while it isn't known yet (prerender fallback). The
@@ -37,5 +39,8 @@ export function NavLinks({ pathname, links = NAV_LINKS }: { pathname: string | n
 
 export function Nav() {
   const { isLoaded, isSignedIn } = useAuth();
-  return <NavLinks pathname={usePathname()} links={isLoaded && !isSignedIn ? PUBLIC_NAV_LINKS : NAV_LINKS} />;
+  const pathname = usePathname();
+  // Every page has the navigation, so it notes each page seen: a role page's Back key then knows where it came from
+  useEffect(() => notePage(pathname), [pathname]);
+  return <NavLinks pathname={pathname} links={isLoaded && !isSignedIn ? PUBLIC_NAV_LINKS : NAV_LINKS} />;
 }

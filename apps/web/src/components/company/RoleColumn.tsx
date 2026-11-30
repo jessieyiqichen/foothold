@@ -14,6 +14,7 @@ import type { GlanceCell } from "@/lib/company/glance";
 import { aboutCompanyLine, applyOnLine, ROLE_PAGE_COPY } from "@/lib/company/pageCopy";
 import { highlight } from "@/lib/company/posting";
 import { roleChips, salaryHeadline, similarRolesHref } from "@/lib/company/roleHeader";
+import { BackLink } from "./BackLink";
 import { LineIcon } from "./Icons";
 import type { PostingState } from "./usePosting";
 import { LINK_SMALL, TAG_FACT } from "@/components/ui/styles";
@@ -29,6 +30,7 @@ export function RoleHeader({ card, role, location, titleId }: { card: CompanyCar
   const chips = role ? roleChips(location, role.level) : [];
   return (
     <header className="flex flex-col gap-2">
+      <BackLink />
       {role && <p className="text-secondary font-bold text-ink">{card.name}</p>}
       <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
       {pay && <p className="text-item font-bold text-ink">{pay}</p>}
