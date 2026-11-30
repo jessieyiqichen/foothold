@@ -7,11 +7,15 @@ import { VISAS } from "./visa";
 import { NEEDS_YEARS_MIN, YEARS_MAX } from "./years";
 import { MODEL_TRIES_MAX, PENDING_MAX } from "./rows";
 import { SIGNALS_MODEL } from "./model";
+import { SIGNALS_VERSION } from "./extract";
+import { CITIZENSHIP_BASES, REQ_KINDS, REQ_VALUES } from "./requirements";
 
 const read = (name: string) => readFileSync(new URL(`../../../migrations/${name}`, import.meta.url), "utf8");
 const table = read("20261122200000_foothold_posting_signals.sql");
 const reads = read("20261122200100_foothold_signals_reads.sql");
 const companies = read("20261122200200_foothold_signals_companies.sql");
+const reqTable = read("20261129300000_foothold_requirements_signals.sql");
+const reqFilters = read("20261129300100_foothold_requirements_filters.sql");
 
 describe("the signals migrations", () => {
   it("never turn hide-years on by themselves: null means off, and no profile is read for it", () => {
@@ -93,5 +97,124 @@ describe("fh_strip_emails", () => {
     for (const q of ["years", "salary", "visa", "equity", "k401"]) {
       expect(table).toContain(`case when p_strip_emails then public.fh_strip_emails(s.${q}_quote) else s.${q}_quote end`);
     }
+  });
+});
+
+// The requirement signals (user's definitions, 2026-11-29): 20261129300000 (columns, write, json) and 20261129300100
+// (filters). Written, not applied: these tests read the files only.
+describe("the requirements migrations", () => {
+  const listOf = (m: RegExpExecArray | null) => m?.[1].match(/'([a-z_]+)'/g)?.map((x) => x.slice(1, -1));
+  it("allow exactly yes and no for each of the four, and exactly the citizenship bases", () => {
+    for (const k of REQ_KINDS) expect(listOf(new RegExp(`add column ${k} text check \\(${k} in \\(([^)]*)\\)\\)`).exec(reqTable)), k).toEqual([...REQ_VALUES]);
+    expect(listOf(/add column citizenship_basis text check \(citizenship_basis in \(([^)]*)\)\)/.exec(reqTable))).toEqual([...CITIZENSHIP_BASES]);
+  });
+  it("keep value, quote and basis together, and basis 'sponsorship' only beside sponsorship yes with its quote", () => {
+    for (const k of REQ_KINDS) {
+      expect(reqTable).toContain(`(${k} is null) = (${k}_quote is null)`);
+      expect(reqTable).toContain(`add column ${k}_quote text check (char_length(${k}_quote) between 1 and ${QUOTE_MAX})`);
+    }
+    expect(reqTable).toContain("(citizenship is null) = (citizenship_basis is null)");
+    expect(reqTable).toContain("coalesce(citizenship = 'no' and sponsorship = 'yes' and citizenship_quote = sponsorship_quote, false)");
+  });
+  it("make visa agree with the requirements from the current version on", () => {
+    expect(reqTable).toContain(`check (version < ${SIGNALS_VERSION} or (`);
+    expect(reqTable).toContain("(visa is not distinct from 'sponsors') = (sponsorship is not distinct from 'yes')");
+    expect(reqTable).toContain("(visa is not distinct from 'citizens_only') = (citizenship is not distinct from 'yes' and citizenship_basis is not distinct from 'stated')");
+    expect(reqTable).toContain("(visa is not distinct from 'no_sponsorship') = (sponsorship is not distinct from 'no' and citizenship is distinct from 'yes')");
+  });
+  it("write the new columns only when every quote is in the text, and accept the new pending kinds", () => {
+    for (const k of REQ_KINDS) {
+      expect(reqTable).toContain(`(i.${k}_quote is null or strpos(p.text, i.${k}_quote) > 0)`);
+      expect(reqTable).toContain(`case when c.ok then c.${k} end, case when c.ok then c.${k}_quote end`);
+      expect(reqTable).toContain(`${k} = excluded.${k}, ${k}_quote = excluded.${k}_quote`);
+    }
+    const kinds = listOf(/e ->> 'kind' in \(([^)]*)\)/.exec(reqTable));
+    expect(kinds).toEqual([...REQ_KINDS, "visa"]); // visa: v2's kind, so the v2 worker is not refused before the deploy
+    expect(reqTable).toContain("case when c.ok then c.citizenship_basis end");
+    expect(reqTable).toContain("model_tries = 0");
+    expect(reqTable).toContain("create or replace function public.fh_set_signals(version integer, rows jsonb)");
+    expect(reqTable).toContain("revoke all on function public.fh_set_signals(integer, jsonb) from public, anon, authenticated;");
+    expect(reqTable).toContain("grant execute on function public.fh_set_signals(integer, jsonb) to service_role;");
+  });
+  it("add requirements to fh_signals_json from the current version on, all four keys, emails stripped", () => {
+    expect(reqTable).toContain(`'requirements', case when s.version >= ${SIGNALS_VERSION} then jsonb_build_object(`);
+    for (const k of REQ_KINDS) {
+      expect(reqTable).toContain(`'${k}', jsonb_build_object('value', coalesce(s.${k}, 'not_stated'), 'quote', q.${k}`);
+      expect(reqTable).toContain(`case when p_strip_emails then public.fh_strip_emails(s.${k}_quote) else s.${k}_quote end as ${k}`);
+    }
+    expect(reqTable).toContain("'basis', s.citizenship_basis");
+    expect(reqTable).toContain("create or replace function public.fh_signals_json(s public.fh_posting_signals, p_strip_emails boolean default false)");
+    expect(reqTable).toContain("revoke all on function public.fh_signals_json(public.fh_posting_signals, boolean) from public, anon, authenticated, service_role;");
+    expect(reqTable).toContain("grant execute on function public.fh_signals_json(public.fh_posting_signals, boolean) to authenticated;");
+  });
+  it("never touch a policy or a table grant", () => {
+    for (const sql of [reqTable, reqFilters]) {
+      expect(sql).not.toMatch(/create policy|alter policy|drop policy|(?:grant|revoke) [^;]* on table|enable row level security|disable row level security/i);
+    }
+  });
+});
+
+describe("the requirement filters (20261129300100)", () => {
+  const NEW_PARAMS = "  p_hide_no_sponsor boolean default null, p_opt_cpt boolean default null, p_no_citizenship boolean default null,\n"
+    + "  p_relocation boolean default null, p_max_years integer default null\n)";
+  const NEW_TYPES = "boolean, boolean, boolean, boolean, integer";
+  const fns = {
+    fh_roles: { types: "text[], text[], integer, text, text, text, integer, integer, boolean, text, integer, boolean, boolean", security: "invoker", to: "authenticated" },
+    fh_roles_facets: { types: "text[], text[], integer, text, text, boolean, text, integer, boolean, boolean", security: "invoker", to: "authenticated" },
+    fh_public_roles: { types: "text[], text[], integer, text, text, integer, integer, boolean, text, integer, boolean, boolean", security: "definer", to: "anon, authenticated" },
+  } as const;
+  const defOf = (name: string) => {
+    const start = reqFilters.indexOf(`create function public.${name}(`);
+    return reqFilters.slice(start, reqFilters.indexOf("end $$;", start));
+  };
+  it("drop the live signature, keep every old parameter and add the five last with null defaults", () => {
+    for (const [name, f] of Object.entries(fns)) {
+      expect(reqFilters).toContain(`drop function public.${name}(${f.types});`);
+      const live = reads.slice(reads.indexOf(`create function public.${name}(`));
+      const oldParams = live.slice(0, live.indexOf("\n)"));
+      const def = defOf(name);
+      expect(def.startsWith(`${oldParams},\n${NEW_PARAMS}`), name).toBe(true);
+    }
+  });
+  it("keep each function's security, search_path, plan_cache_mode and grants", () => {
+    for (const [name, f] of Object.entries(fns)) {
+      const def = defOf(name);
+      expect(def).toContain(`language plpgsql stable security ${f.security}\nset search_path = ''\nset plan_cache_mode = 'force_custom_plan'`);
+      expect(reqFilters).toContain(`revoke all on function public.${name}(${f.types}, ${NEW_TYPES}) from public, anon, authenticated, service_role;`);
+      expect(reqFilters).toContain(`grant execute on function public.${name}(${f.types}, ${NEW_TYPES}) to ${f.to};`);
+      expect(reads).toContain(`grant execute on function public.${name}(${f.types}) to ${f.to};`);
+    }
+  });
+  it("clean the filters in one place, never turning hide-years on (the sixth argument is false)", () => {
+    const calls = [...reqFilters.matchAll(/public\.fh_signals_filter\(([^;]*?)\) x;/g)].map((m) => m[1].replace("left(p_visa, 100)", "p_visa").split(",").map((a) => a.trim()));
+    expect(calls).toHaveLength(3);
+    for (const c of calls) {
+      expect(c[5]).toBe("false");
+      expect(c.slice(6)).toEqual(["p_hide_no_sponsor", "p_opt_cpt", "p_no_citizenship", "p_relocation", "p_max_years"]);
+    }
+    expect(reqFilters).toContain("drop function public.fh_signals_filter(boolean, text, integer, boolean, boolean, boolean);");
+    expect(reqFilters).toContain("grant execute on function public.fh_signals_filter(boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, boolean, integer) to authenticated;");
+  });
+  it("hide only roles whose post contradicts the filter, in the list, the public list and the counts alike", () => {
+    const terms = [
+      "(not v_no_sponsor or g.sponsorship is distinct from 'no')", "(not v_opt_cpt or g.opt_cpt is distinct from 'no')",
+      "(not v_no_citizenship or g.citizenship is distinct from 'yes')", "(not v_relocation or g.relocation is distinct from 'no')",
+      "(v_max_years is null or (v_max_years >= 0 and not coalesce(g.years_required and g.years_min > v_max_years, false)))",
+    ];
+    for (const name of ["fh_roles", "fh_public_roles"]) for (const t of terms) expect(defOf(name), `${name} ${t}`).toContain(`      and ${t}\n`);
+    for (const t of terms) expect(defOf("fh_roles_facets")).toContain(t);
+  });
+  it("accept max years 1, 3, 5 and 9 only, and count exactly those", () => {
+    expect(reqFilters).toContain("when p_max_years in (1, 3, 5, 9) then p_max_years else -1 end");
+    const counted = [...reqFilters.matchAll(/\('req_max_years', '(\d+)', c\.y(\d+)\)/g)].map((m) => [m[1], m[2]]);
+    expect(counted).toEqual([["1", "1"], ["3", "3"], ["5", "5"], ["9", "9"]]);
+    for (const n of [1, 3, 5, 9]) expect(reqFilters).toContain(`coalesce(b.years_need <= ${n}, true)) as y${n}`);
+  });
+  it("count the facets in one read of fh_postings and one join of fh_posting_signals", () => {
+    const facets = defOf("fh_roles_facets");
+    expect(facets.match(/from public\.fh_postings/g)).toHaveLength(1);
+    expect(facets.match(/join public\.fh_posting_signals/g)).toHaveLength(1);
+    expect(facets.match(/as materialized/g)).toHaveLength(1);
+    for (const f of ["req_no_sponsor", "req_opt_cpt", "req_no_citizenship", "req_relocation"]) expect(facets).toContain(`'${f}'`);
   });
 });
