@@ -6,11 +6,12 @@ import { LINK_SMALL } from "@/components/ui/styles";
 import { LineIcon } from "./Icons";
 
 /** Each state's mark and colour: a tick in green, a cross in red, "worth asking" in dark mustard, and a question mark
- *  in grey for the two unknowns (not stated, not read yet), which are never a pass or a fail. The words say the same. */
+ *  in grey for the three unknowns (unclear, not stated, not read yet), which are never a pass or a fail. The words say the same. */
 const LOOK: Record<MustHaveState, { icon: "fit" | "miss" | "ask" | "unknown"; text: string; stroke: string }> = {
   met: { icon: "fit", text: "text-ink", stroke: "stroke-tile-green" },
   unmet: { icon: "miss", text: "text-danger", stroke: "stroke-danger" },
   close: { icon: "ask", text: "text-caution", stroke: "stroke-caution" },
+  unclear: { icon: "unknown", text: "text-muted", stroke: "stroke-muted" },
   unstated: { icon: "unknown", text: "text-muted", stroke: "stroke-muted" },
   unread: { icon: "unknown", text: "text-muted", stroke: "stroke-muted" },
 };

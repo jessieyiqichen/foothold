@@ -116,6 +116,14 @@ describe("requirements: sponsorship, OPT/CPT, citizenship and relocation, each y
     expect(readSignals({ requirements: { ...requirements, citizenship: { value: "no", quote, basis: "guess" } } })).toBeNull();
   });
 
+  it("reads unclear, with the posting's sentence, for a posting that says it but contradicts itself", () => {
+    const mixed = "We sponsor visas. Must be a US citizen.";
+    const read = readSignals({ requirements: { ...requirements, sponsorship: { value: "unclear", quote: mixed }, citizenship: { value: "unclear", quote: mixed } } })?.requirements;
+    expect(read?.sponsorship).toEqual({ value: "unclear", quote: mixed });
+    expect(read?.citizenship).toEqual({ value: "unclear", quote: mixed, basis: "stated" });
+    expect(readSignals({ requirements: { ...requirements, sponsorship: { value: "unclear" } } })).toBeNull();
+  });
+
   it("keeps requirements with nothing stated, since that says the posting was read", () => {
     const none = { sponsorship: { value: "not_stated" }, opt_cpt: { value: "not_stated" }, citizenship: { value: "not_stated" }, relocation: { value: "not_stated" } };
     expect(readSignals({ requirements: none })?.requirements?.sponsorship).toEqual({ value: "not_stated", quote: null });

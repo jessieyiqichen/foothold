@@ -67,6 +67,8 @@ describe("visa and city: shown only once the profile has them", () => {
     expect(visa(read({ value: "yes", quote: "We sponsor H-1B." }))).toMatchObject({ key: "visa", state: "met", label: "Sponsors visas", quote: "We sponsor H-1B." });
     expect(visa(read({ value: "no", quote }))).toMatchObject({ state: "unmet", label: "No visa sponsorship", quote });
     expect(visa(read(NONE))).toMatchObject({ state: "unstated", label: "Visa not stated" });
+    const mixed = "We sponsor visas. Must be a US citizen.";
+    expect(visa(read({ value: "unclear", quote: mixed }))).toMatchObject({ state: "unclear", label: "Visa unclear in the posting", quote: mixed });
     expect(visa(null)).toMatchObject({ state: "unread", label: "Visa not read yet" });
   });
 

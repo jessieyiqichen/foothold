@@ -53,7 +53,7 @@ function readFlag(value: unknown): { quote: string } | null {
   return quote ? { quote } : null;
 }
 
-/** One requirement: yes or no only with its sentence; not_stated with none. Null when unreadable. */
+/** One requirement: yes, no or unclear only with its sentence; not_stated with none. Null when unreadable. */
 function readRequirement(value: unknown): Requirement | null {
   if (!isRecord(value) || !(REQUIREMENT_VALUES as readonly unknown[]).includes(value.value)) return null;
   const answer = value.value as RequirementValue;

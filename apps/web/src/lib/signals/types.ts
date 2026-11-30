@@ -28,9 +28,10 @@ export interface Salary {
   quote: string;
 }
 
-/** What a posting says about one requirement (fh-judge-extract, 2026-11-29): yes or no always with its sentence;
- *  not_stated without one. */
-export const REQUIREMENT_VALUES = ["yes", "no", "not_stated"] as const;
+/** What a posting says about one requirement (fh-judge-extract, 2026-11-29): yes, no or unclear always with its
+ *  sentence; not_stated without one. Unclear: the posting says it but contradicts itself; filters keep such roles in,
+ *  as with not_stated. */
+export const REQUIREMENT_VALUES = ["yes", "no", "unclear", "not_stated"] as const;
 export type RequirementValue = (typeof REQUIREMENT_VALUES)[number];
 export interface Requirement {
   value: RequirementValue;

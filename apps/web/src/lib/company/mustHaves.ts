@@ -15,7 +15,7 @@ export const MUST_HAVE_COPY = {
   edit: "Edit what you want",
 } as const;
 
-export type MustHaveState = "met" | "close" | "unmet" | "unstated" | "unread";
+export type MustHaveState = "met" | "close" | "unmet" | "unclear" | "unstated" | "unread";
 export type MustHaveKey = "graduation" | "family" | "level" | "years" | "visa" | "city";
 
 export interface MustHaveRow {
@@ -86,6 +86,9 @@ function visaRow(visa: MustHaveInput["visa"]): MustHaveRow | null {
   if (!visa.requirements) return unread("visa", "Visa not read yet");
   const { value, quote } = visa.requirements.sponsorship;
   if (value === "not_stated") return unstated("visa", "Visa not stated");
+  if (value === "unclear") {
+    return { key: "visa", state: "unclear", label: "Visa unclear in the posting", detail: "You need sponsorship. The posting says two things, worth asking", source: MUST_HAVE_COPY.fromPosting, quote };
+  }
   const label = value === "yes" ? "Sponsors visas" : "No visa sponsorship";
   return { key: "visa", state: value === "yes" ? "met" : "unmet", label, detail: `You need sponsorship. ${label}`, source: MUST_HAVE_COPY.fromPosting, quote };
 }
