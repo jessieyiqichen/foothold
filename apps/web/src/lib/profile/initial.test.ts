@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { jobsView, readInitialProfile, readInitialProfileSafely, rolesMayStart, startsFromServer } from "./initial";
+import { afterRead, jobsView, readInitialProfile, readInitialProfileSafely, rolesMayStart, startsFromServer } from "./initial";
 import { loadProfile } from "./store";
 import type { Profile } from "./types";
 
@@ -141,5 +141,28 @@ describe("jobsView (what the signed-in Jobs page shows)", () => {
 
   it("passes a failure through", () => {
     expect(jobsView({ kind: "failed", message: "x" }, "user_a", null, false)).toBe("failed");
+  });
+});
+
+describe("afterRead (what a browser read leaves on screen, and whose it is)", () => {
+  const a = profile({ resumeText: "A's resume" });
+  const b = profile({ resumeText: "B's resume" });
+  const ok = (p: Profile | null) => ({ ok: true as const, value: p });
+  const failed = { ok: false as const, message: "Could not load your profile" };
+
+  it("shows a successful read as the reader's", () => {
+    expect(afterRead({ kind: "ready", profile: a }, "user_a", ok(b), "user_b", 0)).toEqual({ state: { kind: "ready", profile: b }, owner: "user_b" });
+  });
+
+  it("keeps the server's copy when the same person's first read fails", () => {
+    expect(afterRead({ kind: "ready", profile: a }, "user_a", failed, "user_a", 0)).toEqual({ state: { kind: "ready", profile: a }, owner: "user_a" });
+  });
+
+  it("never keeps another person's profile when the new person's read fails", () => {
+    expect(afterRead({ kind: "ready", profile: a }, "user_a", failed, "user_b", 0)).toEqual({ state: { kind: "failed", message: failed.message }, owner: "user_b" });
+  });
+
+  it("shows a failure for a later read, as before", () => {
+    expect(afterRead({ kind: "ready", profile: a }, "user_a", failed, "user_a", 1)).toEqual({ state: { kind: "failed", message: failed.message }, owner: "user_a" });
   });
 });

@@ -67,3 +67,18 @@ export function jobsView(state: Loaded, signedIn: string | null, owner: string |
   if (state.kind === "ready" && state.profile === null && signedIn !== null && signedIn === owner && !firstVisit) return "no-resume";
   return "loading";
 }
+
+/** What a browser read of `reader`'s profile leaves on screen, and whose it then is. A failed first read keeps what is
+ *  shown only when it is the reader's own (the server's copy); someone else's profile is never kept, so after an
+ *  account switch a failed read shows the failure, not the last person's profile (review, 2026-11-30). */
+export function afterRead(
+  shown: Loaded,
+  shownOwner: string | null,
+  result: { ok: true; value: Profile | null } | { ok: false; message: string },
+  reader: string,
+  attempt: number,
+): { state: Loaded; owner: string } {
+  if (result.ok) return { state: { kind: "ready", profile: result.value }, owner: reader };
+  if (attempt === 0 && shown.kind === "ready" && shownOwner === reader) return { state: shown, owner: reader };
+  return { state: { kind: "failed", message: result.message }, owner: reader };
+}

@@ -5,7 +5,7 @@ import { useSessionDb, type WithDb } from "@/components/auth/useSessionDb";
 import { PROFILE_COPY } from "@/lib/profile/copy";
 import type { Family, Level } from "@/lib/profile/roles";
 import { deleteProfile, loadProfile, saveFamilies, saveGraduation, saveLevels, saveSchools, savePitch, saveProfile, saveTagEdits, type Db } from "@/lib/profile/store";
-import { startsFromServer, type InitialProfile } from "@/lib/profile/initial";
+import { afterRead, startsFromServer, type InitialProfile } from "@/lib/profile/initial";
 import { editsOf, type TagEdits } from "@/lib/profile/tagEdits";
 import { fail, type Profile, type Result } from "@/lib/profile/types";
 
@@ -21,8 +21,10 @@ type Change = (db: Db, userId: string, loaded: Profile) => Promise<Result<Profil
  *  server's read for this person, it starts ready, and the browser's read replaces it; `owner` says whose it is. */
 function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: WithDb, initial?: InitialProfile | null) {
   const fromServer = startsFromServer(initial, userId);
-  const [state, setState] = useState<ProfileState>(() => (fromServer && initial ? { kind: "ready", profile: initial.profile } : { kind: "loading" }));
-  const [owner, setOwner] = useState<string | null>(fromServer && initial ? initial.userId : null);
+  // The profile on screen and whose it is, kept together so one never changes without the other
+  const [loaded, setLoaded] = useState<{ state: ProfileState; owner: string | null }>(() =>
+    fromServer && initial ? { state: { kind: "ready", profile: initial.profile }, owner: initial.userId } : { state: { kind: "loading" }, owner: null });
+  const setState = useCallback((state: ProfileState) => setLoaded((now) => ({ ...now, state })), []);
   // Bumped to read the row once more
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -31,11 +33,7 @@ function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: With
     // server answer on Back), and a newer row then replaces it (review, 2026-11-30). Nothing waits for this read.
     let live = true;
     withDb(PROFILE_COPY.loadFailed, (db) => loadProfile(db, userId)).then((result) => {
-      if (!live) return;
-      setOwner(userId);
-      // A failed first read keeps the server's copy on screen rather than replacing a good profile with an error
-      setState((shown) => (result.ok ? { kind: "ready", profile: result.value }
-        : attempt === 0 && shown.kind === "ready" ? shown : { kind: "failed", message: result.message }));
+      if (live) setLoaded((now) => afterRead(now.state, now.owner, result, userId, attempt));
     });
     return () => {
       live = false;
@@ -48,8 +46,8 @@ function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: With
   const retry = useCallback(() => {
     setState({ kind: "loading" });
     reload();
-  }, [reload]);
-  return { state, setState, reload, retry, owner };
+  }, [reload, setState]);
+  return { state: loaded.state, setState, reload, retry, owner: loaded.owner };
 }
 
 /** The signed-in person's profile. Each change is saved first and shown after; a failure comes back as a line to
