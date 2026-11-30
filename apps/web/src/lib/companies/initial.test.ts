@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_COMPANY_FILTERS } from "../public/snapshot";
 import { COMPANIES_RPC } from "./constants";
 import { companiesArgs, loadCompanies } from "./remote";
-import { firstFilters, readFirstPageSafely, servedFor, takeFresh, type CompaniesStart } from "./initial";
+import { AUTHENTICATED_STATEMENT_TIMEOUT_MS, FIRST_PAGE_LIMIT_MS, firstFilters, readFirstPageSafely, servedFor, takeFresh, type CompaniesStart } from "./initial";
 
 const row = {
   company_id: 7, name: "Acme Robotics", one_liner: "Robots for farms", stage: "seed", batch: null, investors: ["Accel"],
@@ -12,7 +12,12 @@ const row = {
 /** A database that answers one rpc call with `answer` and records what it was asked. */
 function dbAnswering(answer: { data: unknown; error: { message: string } | null }) {
   const calls: { name: string; args: unknown }[] = [];
-  return { calls, db: { rpc: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); return answer; }) } as never };
+  const rpc = vi.fn((name: string, args: unknown) => {
+    calls.push({ name, args });
+    const reply = Promise.resolve(answer);
+    return Object.assign(reply, { abortSignal: () => reply });
+  });
+  return { calls, db: { rpc } as never };
 }
 
 describe("the server's first page asks exactly what the browser's first read asks", () => {
@@ -132,5 +137,41 @@ describe("the Companies list's skeleton covers the list alone", () => {
   it("no loading.tsx sits above a company's own page, which would show the list's skeleton first", async () => {
     expect(await app("loading.tsx")).toBeNull();
     expect(await app("[id]/page.tsx")).not.toBeNull();
+  });
+});
+
+describe("the server's read never runs alongside a second one (live, 2026-11-30: 3 s give-up, then the browser's read, stacked)", () => {
+  it("stops its own request when the page stops waiting, so it does not run on beside the browser's read", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let seen: AbortSignal | null = null;
+    const hanging = { rpc: vi.fn(() => ({ abortSignal: (signal: AbortSignal) => { seen = signal; return new Promise(() => {}); } })) } as never;
+    const pending = readFirstPageSafely(async () => ({ db: hanging, userId: "user_a" }), FIRST_PAGE_LIMIT_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_PAGE_LIMIT_MS);
+    expect(await pending).toBeNull();
+    expect(seen).not.toBeNull();
+    expect(seen!.aborted).toBe(true);
+    log.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("waits past the database's limit for a signed-in request", () => {
+    expect(FIRST_PAGE_LIMIT_MS).toBeGreaterThan(AUTHENTICATED_STATEMENT_TIMEOUT_MS);
+  });
+
+  it("asks once on the server: a statement timeout is not retried there, the browser asks after it has ended", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const server = dbAnswering({ data: null, error: { message: "canceling statement due to statement timeout" } });
+    expect(await readFirstPageSafely(async () => ({ db: server.db, userId: "user_a" }), FIRST_PAGE_LIMIT_MS)).toBeNull();
+    expect(server.calls).toHaveLength(1);
+    log.mockRestore();
+  });
+
+  it("the browser's own read still retries a statement timeout once, as before", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const browser = dbAnswering({ data: null, error: { message: "canceling statement due to statement timeout" } });
+    await loadCompanies(browser.db, firstFilters, 0);
+    expect(browser.calls).toHaveLength(2);
+    log.mockRestore();
   });
 });

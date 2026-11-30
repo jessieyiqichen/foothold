@@ -37,9 +37,14 @@ export const companiesArgs = (f: CompanyFilters, offset: number) => ({
   p_offset: offset,
 });
 
-export async function loadCompanies(db: CompaniesDb, f: CompanyFilters, offset: number): Promise<Result<CompaniesPage>> {
+/** `retry`: ask once more after a statement timeout (the browser, where the first read can pass the limit while the
+ *  database loads from disk). The server asks once: a retry there would run while the browser takes over. */
+/** `signal` (with `retry: false`): the request is abandoned when it aborts, so a read nobody waits for stops. */
+export async function loadCompanies(db: CompaniesDb, f: CompanyFilters, offset: number, { retry = true, signal }: { retry?: boolean; signal?: AbortSignal } = {}): Promise<Result<CompaniesPage>> {
   try {
-    const { data, error } = await rpcWithRetry(db, COMPANIES_RPC, companiesArgs(f, offset));
+    const args = companiesArgs(f, offset);
+    const once = () => (signal ? db.rpc(COMPANIES_RPC, args).abortSignal(signal) : db.rpc(COMPANIES_RPC, args));
+    const { data, error } = retry ? await rpcWithRetry(db, COMPANIES_RPC, args) : await once();
     if (error) throw new Error(error.message);
     const page = readCompaniesPage(data);
     if (!page) throw new Error("the answer was not a list");
