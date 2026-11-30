@@ -5,6 +5,13 @@ import { countLine, familyLabel, levelLabel, MATCHES_COPY, MATCHES_ERRORS, place
 
 const FULL_STOP = /\.(\s|$)/;
 
+describe("placesLine: a role with no place says so (Clera study, lesson 21)", () => {
+  it("names the places, or says the place is not stated", () => {
+    expect(placesLine(["Chicago"])).toBe("Chicago");
+    expect(placesLine([])).toBe("Place not stated");
+  });
+});
+
 describe("matches page lines", () => {
   const lines = [
     ...Object.values(MATCHES_COPY), countLine(50, 1234), countLine(1, 1), countLine(0, 0), placesLine(["Chicago", "New York"]),
@@ -45,9 +52,6 @@ describe("placesLine: one role in several cities is one row", () => {
     expect(placesLine(["Chicago", "New York", "Remote", "Austin", "Boston"])).toBe("Chicago, New York, Remote +2 more");
   });
 
-  it("says nothing when there is no place", () => {
-    expect(placesLine([])).toBe("");
-  });
 });
 
 describe("postedLine", () => {

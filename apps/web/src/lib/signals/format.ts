@@ -6,7 +6,8 @@ import type { Salary, SalaryPeriod, SignalKey, Signals, Visa, Years } from "./ty
 export interface SignalItem {
   key: SignalKey;
   label: string;
-  quote: string;
+  /** Null for "Pay not stated": there is no sentence to show for what a posting leaves out. */
+  quote: string | null;
   /** Only years the role needs (Years.needs): the line takes a muted warning tone. */
   warn: boolean;
 }
@@ -46,13 +47,17 @@ const VISA_LABEL: Record<Visa, string> = {
   citizens_only: SIGNALS_COPY.citizensOnly,
 };
 
-/** The signals in a fixed order: years, salary, visa, equity, 401(k). Empty when there are none. */
+/** The signals in a fixed order, pay first: salary, years, visa, equity, 401(k). A read posting that gives no pay says
+ *  "Pay not stated" instead of leaving it out (Clera study, lesson 21, user 2026-11-29). Empty when the posting has not
+ *  been read: then nothing is claimed about it. */
 export function signalItems(signals: Signals | null | undefined): SignalItem[] {
-  if (!signals) return [];
+  if (!signals || Object.keys(signals).length === 0) return [];
   const items: SignalItem[] = [];
   const { years, salary, visa, equity, k401 } = signals;
+  items.push(salary
+    ? { key: "salary", label: salaryLabel(salary), quote: salary.quote, warn: false }
+    : { key: "salary", label: SIGNALS_COPY.payNotStated, quote: null, warn: false });
   if (years) items.push({ key: "years", label: yearsLabel(years), quote: years.quote, warn: years.needs });
-  if (salary) items.push({ key: "salary", label: salaryLabel(salary), quote: salary.quote, warn: false });
   if (visa) items.push({ key: "visa", label: VISA_LABEL[visa.value], quote: visa.quote, warn: false });
   if (equity) items.push({ key: "equity", label: SIGNALS_COPY.equity, quote: equity.quote, warn: false });
   if (k401) items.push({ key: "k401", label: SIGNALS_COPY.k401, quote: k401.quote, warn: false });

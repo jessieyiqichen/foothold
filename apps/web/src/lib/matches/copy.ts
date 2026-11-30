@@ -7,6 +7,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 /** What the matches page says. House style: no full stops, errors without "!" and each with what to do next
  *  (copy.test.ts). */
 export const MATCHES_COPY = {
+  placeNotStated: "Place not stated",
   title: "Jobs",
   loading: "Finding your matches…",
   tryAgain: "Try again",
@@ -34,8 +35,10 @@ export function countLine(shown: number, total: number): string {
   return total === 1 ? "1 match" : `${count(total)} matches`;
 }
 
-/** The places a role is open in: a few by name, then how many more. */
+/** The places a role is open in: a few by name, then how many more; "Place not stated" when the posting gives none
+ *  (Clera study, lesson 21, user 2026-11-29). */
 export function placesLine(locations: readonly string[]): string {
+  if (locations.length === 0) return MATCHES_COPY.placeNotStated;
   const shown = locations.slice(0, MAX_PLACES_SHOWN).join(", ");
   const more = locations.length - MAX_PLACES_SHOWN;
   return more > 0 ? `${shown} +${more} more` : shown;

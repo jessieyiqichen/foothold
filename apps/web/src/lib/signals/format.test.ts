@@ -14,7 +14,7 @@ describe("yearsLabel", () => {
 });
 
 describe("required years: a warning only from 3 years, as the server sorts and hides (0 to 2 is new grad)", () => {
-  const line = (min: number, required = true, needsYears?: unknown) => signalItems(readSignals({ years: { min, required, quote: "q" } }, needsYears))[0];
+  const line = (min: number, required = true, needsYears?: unknown) => signalItems(readSignals({ years: { min, required, quote: "q" } }, needsYears)).find((item) => item.key === "years");
   it("reads 1 and 2 required years as plain, 3 as a need", () => {
     expect(line(1)).toMatchObject({ label: "1+ years experience", warn: false });
     expect(line(2)).toMatchObject({ label: "2+ years experience", warn: false });
@@ -73,10 +73,10 @@ describe("signalItems: one short line per role", () => {
     k401: { quote: "401(k) matching." },
   };
 
-  it("lists the signals in a fixed order, each with its quote", () => {
+  it("lists the signals in a fixed order, pay first, each with its quote", () => {
     expect(signalItems(all).map((item) => [item.key, item.label, item.quote])).toEqual([
-      ["years", "Needs 4+ years", "4+ years of experience."],
       ["salary", "$120k–$160k", "$120,000 - $160,000"],
+      ["years", "Needs 4+ years", "4+ years of experience."],
       ["visa", "Sponsors visas", "We sponsor visas."],
       ["equity", "Equity", "Meaningful equity."],
       ["k401", "401(k)", "401(k) matching."],
@@ -84,20 +84,26 @@ describe("signalItems: one short line per role", () => {
   });
 
   it("names the three visa values in plain words", () => {
-    expect(signalItems({ visa: { value: "no_sponsorship", quote: "q" } })[0].label).toBe("No visa sponsorship");
-    expect(signalItems({ visa: { value: "citizens_only", quote: "q" } })[0].label).toBe("US citizens only");
+    const visa = (value: "no_sponsorship" | "citizens_only") => signalItems({ visa: { value, quote: "q" } }).find((item) => item.key === "visa")?.label;
+    expect(visa("no_sponsorship")).toBe("No visa sponsorship");
+    expect(visa("citizens_only")).toBe("US citizens only");
   });
 
-  it("is empty with no signals", () => {
+  it("is empty when the posting has not been read: nothing is claimed about it", () => {
     expect(signalItems(null)).toEqual([]);
     expect(signalItems(undefined)).toEqual([]);
     expect(signalItems({})).toEqual([]);
   });
 
+  it("says Pay not stated, first and with no quote, for a read posting that gives no pay (Clera study, lesson 21)", () => {
+    expect(signalItems({ visa: { value: "sponsors", quote: "We sponsor visas." } }).map((item) => [item.key, item.label, item.quote])).toEqual([
+      ["salary", "Pay not stated", null], ["visa", "Sponsors visas", "We sponsor visas."],
+    ]);
+  });
+
   it("marks only years the role needs as a warning; preferred years are plain", () => {
-    expect(signalItems(all)[0].warn).toBe(true);
-    expect(signalItems(all).slice(1).every((item) => !item.warn)).toBe(true);
-    expect(signalItems({ years: { min: 5, required: false, needs: false, quote: "q" } })[0].warn).toBe(false);
+    expect(signalItems(all).filter((item) => item.warn).map((item) => item.key)).toEqual(["years"]);
+    expect(signalItems({ years: { min: 5, required: false, needs: false, quote: "q" } }).find((item) => item.key === "years")?.warn).toBe(false);
   });
 });
 
