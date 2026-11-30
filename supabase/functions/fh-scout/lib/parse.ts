@@ -84,7 +84,8 @@ function stripTags(s: string): string {
 }
 
 /** The addresses in a text, in order: the matches of /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, found in linear time.
- *  That pattern retried from every character of a long run with no @ after it (50,000 "a": 0.6 s). Any start inside
+ *  That pattern retried from every character of a long run with no @ after it (a comment of 50,000 "a", cut to 20,000:
+ *  0.6 s). Any start inside
  *  one run of address characters reaches the same @ or fails the same way, so each run is tried once, from where the
  *  search stands. */
 function emailsIn(text: string): string[] {
