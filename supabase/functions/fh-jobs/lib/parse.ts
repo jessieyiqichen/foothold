@@ -284,17 +284,11 @@ export const DETAILS: Partial<Record<Ats, { url: (slug: string, id: string) => s
   bamboohr: { url: (slug, id) => `https://${slug}.bamboohr.com/careers/${encodeURIComponent(id)}/detail`, parse: parseBambooJob },
 };
 
-/** The order a company's board is looked for when a request names no system. */
+/** The order a company's board is looked for; every call tries all six. Workable is not tried at all for now: it
+ *  refused us after about six requests a minute (measured 2026-11-11). Its parser stays for a later, slower path.
+ *  A request can no longer choose systems (review, 2026-11-15): a caller could mark companies checked after trying
+ *  only one. */
 export const ATS_ORDER: Ats[] = ["ashby", "greenhouse", "lever", "gem", "rippling", "bamboohr"];
-/** Workable is tried only when a request names it: it refused us after about six requests a minute (measured 2026-11-11),
- *  so a normal batch would be refused part way through. */
-const ATS_ON_REQUEST: Ats[] = ["workable"];
-
-/** The systems a request asked for (`systems` in the body), in the usual order; the default six when it names none we know. */
-export function pickSystems(v: unknown): Ats[] {
-  const asked = Array.isArray(v) ? [...ATS_ORDER, ...ATS_ON_REQUEST].filter((a) => v.includes(a)) : [];
-  return asked.length > 0 ? asked : ATS_ORDER;
-}
 
 /** A job with the text and date read from its own address (Rippling, BambooHR), as a new object. */
 export const withDetail = (job: AtsJob, d: JobDetail): AtsJob =>

@@ -2,14 +2,15 @@
 //   {"task":"rules","limit":500}  reads the next open postings with no signals row, an older SIGNALS_VERSION, or a text
 //                                 whose md5 changed (fh_claim_signals), reads years, salary, visa, equity, 401(k) and
 //                                 the four requirements (sponsorship, OPT/CPT, citizenship, relocation) with the rules
-//                                 in lib/, and writes them through fh_set_signals. Free, and callable by
-//                                 anyone: a call with nothing to do writes nothing, not even a run row.
+//                                 in lib/, and writes them through fh_set_signals. Free; a call with nothing to do
+//                                 writes nothing, not even a run row.
 //   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families)
 //                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
 //                                 postings a request, at most MODEL_REQUESTS_MAX requests a call; writes the decisions
-//                                 and clears pending; returns the tokens used. Only with the header x-fh-worker-key
-//                                 equal to the secret FH_WORKER_KEY, and the secret GEMINI_API_KEY: a stranger must not
-//                                 spend the paid key. Without FH_WORKER_KEY set, the task is refused to everyone.
+//                                 and clears pending; returns the tokens used. Needs the secret GEMINI_API_KEY.
+// Both tasks need the header x-fh-worker-key: the worker key kept in the database's Vault (../_shared/workerKey.ts).
+// Without it, 401 and nothing is read, sent or written: a stranger must not make the worker write, and must not spend
+// the paid key. The older FH_WORKER_KEY secret is no longer read (security review, 2026-12-01).
 //                                 A failed request counts a try against its rows; after MODEL_TRIES_MAX tries a row's
 //                                 pending is cleared and the rules' values stand.
 // Never logged: a posting's text, a sentence, a key. A failure is logged here and told to the caller only as "failed".
@@ -25,7 +26,7 @@ import {
   addUsage, applyDecisions, batchRequests, type Decision, GEMINI_ENDPOINT, MODEL_REQUESTS_MAX, parseDecisions, requestBody,
   SIGNALS_MODEL, type Usage, usageOf,
 } from "./lib/model.ts";
-import { sameSecret } from "./lib/auth.ts";
+import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -140,12 +141,9 @@ async function runModel(db: SupabaseClient, limit: number, apiKey: string, famil
 }
 
 /** Which task, and whether the caller may run it; null when allowed. */
-function refuse(req: Request, body: { task?: unknown; families?: unknown }): Response | null {
+function refuse(body: { task?: unknown; families?: unknown }): Response | null {
   const task = body.task;
   if (task !== "rules" && task !== "model") return json({ ok: false, error: 'task must be "rules" or "model"' }, 400);
-  if (task === "model" && !sameSecret(req.headers.get("x-fh-worker-key"), Deno.env.get("FH_WORKER_KEY"))) {
-    return json({ ok: false, error: "not allowed" }, 401);
-  }
   if (task === "model" && !Deno.env.get("GEMINI_API_KEY")) return json({ ok: false, error: "model not configured" }, 503);
   if (task === "model" && pickFamilies(body.families) === "invalid") return json({ ok: false, error: "families must be a list of known role families" }, 400);
   return null;
@@ -153,15 +151,17 @@ function refuse(req: Request, body: { task?: unknown; families?: unknown }): Res
 
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
+  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+  // Every task needs the worker key kept in the Vault (../_shared/workerKey.ts): 401 and nothing read or written otherwise.
+  if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
   let body: { task?: unknown; limit?: unknown; families?: unknown };
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   if (typeof body !== "object" || body === null) return json({ ok: false, error: "body must be a JSON object" }, 400);
-  const refused = refuse(req, body);
+  const refused = refuse(body);
   if (refused) return refused;
   const task = body.task as "rules" | "model";
   const source = task === "rules" ? "signals" : "signals-model";
 
-  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   const started = new Date();
   let out: Record<string, unknown> = {};
   let written = 0;

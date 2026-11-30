@@ -6,7 +6,6 @@ import {
   addUsage, applyDecisions, batchRequests, MODEL_REQUESTS_MAX, parseDecisions, POSTINGS_PER_REQUEST, promptOf, replyText, requestBody,
   RESPONSE_SCHEMA, SENTENCES_PER_REQUEST, SIGNALS_MODEL, SYSTEM, usageOf, type Item,
 } from "./model";
-import { sameSecret, WORKER_KEY_MIN } from "./auth";
 
 const reply = (json: unknown, usage: unknown = undefined, finishReason = "STOP") => ({
   candidates: [{ content: { parts: [{ text: typeof json === "string" ? json : JSON.stringify(json) }] }, finishReason }],
@@ -192,21 +191,5 @@ describe("applyDecisions", () => {
     expect(out.signals.visa).toBeNull();
     expect(out.settled).toBe(false);
     expect(out.signals.pending).toEqual([]);
-  });
-});
-
-describe("sameSecret", () => {
-  const key = "k".repeat(WORKER_KEY_MIN);
-  it("accepts only the exact key", () => {
-    expect(sameSecret(key, key)).toBe(true);
-    expect(sameSecret(`${key}x`, key)).toBe(false);
-    expect(sameSecret(key.slice(1), key)).toBe(false);
-    expect(sameSecret("", key)).toBe(false);
-    expect(sameSecret(null, key)).toBe(false);
-  });
-  it("refuses everything when the secret is missing or short", () => {
-    expect(sameSecret("", "")).toBe(false);
-    expect(sameSecret(undefined, undefined)).toBe(false);
-    expect(sameSecret("short", "short")).toBe(false);
   });
 });
