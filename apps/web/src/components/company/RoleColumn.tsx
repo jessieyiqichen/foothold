@@ -53,7 +53,7 @@ export function GlanceSection({ id, cells }: { id: string; cells: readonly Glanc
 
 /** "What they ask for": up to three one-line asks from the posting's requirements; then the full posting in place
  *  (the warning's sentence marked) and the original. Without a requirements section, only the two links. */
-export function AsksSection({ id, role, state, quote, onRetry }: { id: string; role: CardRole; state: PostingState; quote: string | null; onRetry: () => void }) {
+export function AsksSection({ id, state, quote, onRetry }: { id: string; state: PostingState; quote: string | null; onRetry: () => void }) {
   const [open, setOpen] = useState(false);
   const text = state.kind === "ready" ? state.posting?.text.trim() ?? "" : "";
   const asks = askBullets(text);
@@ -69,11 +69,9 @@ export function AsksSection({ id, role, state, quote, onRetry }: { id: string; r
       )}
       {asks.length > 0 && <ul className="flex list-disc flex-col gap-1 pl-5 text-body leading-6 text-ink marker:text-muted">{asks.map((ask) => <li key={ask}>{ask}</li>)}</ul>}
       {open && <FullText id={`${id}-full`} text={text} quote={quote} />}
-      {/* Two secondary keys, like the LinkedIn key beside a draft (user, 2026-11-29: the blue underlined links read badly) */}
-      <div className="flex flex-wrap gap-3">
-        {text && <Button variant="secondary" aria-expanded={open} aria-controls={`${id}-full`} onClick={() => setOpen(!open)}>{open ? ROLE_PAGE_COPY.showLess : ROLE_PAGE_COPY.readFull}</Button>}
-        <ButtonLink href={role.url} external variant="secondary">{ROLE_PAGE_COPY.original}</ButtonLink>
-      </div>
+      {/* The posting on the company's site is the Apply key under the title (user, 2026-11-30: an "Original posting"
+          key here went to the same page) */}
+      {text && <Button variant="secondary" className="self-start" aria-expanded={open} aria-controls={`${id}-full`} onClick={() => setOpen(!open)}>{open ? ROLE_PAGE_COPY.showLess : ROLE_PAGE_COPY.readFull}</Button>}
     </section>
   );
 }

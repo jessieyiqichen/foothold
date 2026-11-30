@@ -90,7 +90,7 @@ function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }:
       header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
       card={<ActionCard page={page} role={role} warnings={warnings} fitsNote={graduation?.state === "fits" ? graduation.label : null} checks={checks} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
-      asks={role && <AsksSection key={role.id} id={id("asks")} role={role} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
+      asks={role && <AsksSection key={role.id} id={id("asks")} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
       roles={<MoreRoles id={id("roles")} companyName={card.name} roles={card.roles} current={role} mode="mine" />}
       ask={<AskYourAi id={id("ask")} subject={askSubject(card, role)} />}
       about={<FactsSection id={id("facts")} card={card} />}
@@ -116,7 +116,7 @@ function PublicCompanyView({ page, askedRole, withDb }: { page: CompanyPage; ask
       header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
       card={<LockedActionCard card={card} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
-      asks={role && <AsksSection key={role.id} id={id("asks")} role={role} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
+      asks={role && <AsksSection key={role.id} id={id("asks")} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
       roles={<MoreRoles id={id("roles")} companyName={card.name} roles={card.roles} current={role} mode="public" />}
       ask={<AskYourAi id={id("ask")} subject={askSubject(card, role)} />}
       about={<FactsSection id={id("facts")} card={card} />}
