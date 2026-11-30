@@ -91,6 +91,8 @@ select cron.schedule(
 --   3. Deploy fh-jobs, fh-scout, fh-roles and fh-signals (each with supabase/functions/_shared/). From then on a call
 --      without the key gets 401. The cron jobs already send it, so no scheduled run is missed.
 --   4. To run a task by hand, call it from the SQL editor with the same header (scripts/run-jobs.sh says how).
+--   5. Once the four workers are deployed and checked, remove the older secret no worker reads any more:
+--      supabase secrets unset FH_WORKER_KEY  (an old fh-signals version rolled back to would otherwise accept it again).
 --
 -- Checks after applying (read-only; none prints the key):
 --   -- a) the key exists and has its shape:

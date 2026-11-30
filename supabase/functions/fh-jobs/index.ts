@@ -13,8 +13,9 @@
 // Only company lists come from the VC boards; the roles always come from the company's own board.
 // It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
 // own, so every call must carry the worker key (header x-fh-worker-key, checked against the Vault; ../_shared/workerKey.ts)
-// or it is refused with 401 and nothing is read or written. Every limit is capped (lib/request.ts), a call that writes
-// nothing leaves no fh_runs row, and a failure tells the caller only that it failed (../_shared/reply.ts).
+// or it is refused with 401 and nothing is read or written. Every limit is capped (lib/request.ts), a call that did
+// nothing (no row changed, no company claimed, people skipped) leaves no fh_runs row, and a failure tells the caller only
+// that it failed (../_shared/reply.ts).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
