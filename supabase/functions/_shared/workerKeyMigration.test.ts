@@ -5,7 +5,7 @@ import { WORKER_KEY_HEADER } from "./workerKey";
 // The migration that creates the worker key, the check, and the cron calls that carry it. Read as text: it is applied
 // by the lead, never in a test.
 const dir = new URL("../../migrations/", import.meta.url);
-const name = "20261201100000_foothold_worker_key.sql";
+const name = "20261201100100_foothold_worker_key.sql";
 const sql = readFileSync(new URL(name, dir), "utf8");
 const code = sql.split("\n").filter((l) => !l.trimStart().startsWith("--")).join("\n");
 
