@@ -31,17 +31,18 @@ export function SignalLine({ signals }: { signals?: Signals | null }) {
         {items.map((item, index) => (
           <li key={item.key} className="inline-flex items-center gap-x-1.5">
             {index > 0 && <span aria-hidden="true">·</span>}
-            <button type="button" aria-expanded={open === item.key} aria-controls={quoteId}
+            {/* "Pay not stated" has no sentence to open: plain words, not a key */}
+            {item.quote === null ? <span>{item.label}</span> : <button type="button" aria-expanded={open === item.key} aria-controls={quoteId}
               onClick={() => setOpen(open === item.key ? null : item.key)}
               onPointerEnter={(event) => mouse(event, item.key)} onPointerLeave={(event) => mouse(event, null)}
               className={ITEM}>
               {item.label}
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
-      <p id={quoteId} aria-live="polite" className={shown ? "border-l-2 border-hairline pl-2 text-secondary leading-snug break-words text-ink" : "sr-only"}>
-        {shown ? quoteLine(shown.quote) : ""}
+      <p id={quoteId} aria-live="polite" className={shown?.quote ? "border-l-2 border-hairline pl-2 text-secondary leading-snug break-words text-ink" : "sr-only"}>
+        {shown?.quote ? quoteLine(shown.quote) : ""}
       </p>
     </div>
   );

@@ -2,7 +2,7 @@
 // page shows anything. A missing or malformed answer is "no signals" (the functions may predate the migration), and
 // one bad key never takes the others with it. A value is kept only with its quote (docs/judge-signals.md).
 import { MAX_QUOTE, MAX_YEARS, NEEDS_YEARS_MIN } from "./constants";
-import { SALARY_PERIODS, VISA_VALUES, type Salary, type SalaryPeriod, type Signals, type Visa, type Years } from "./types";
+import { REQUIREMENT_VALUES, SALARY_PERIODS, VISA_VALUES, type Requirement, type RequirementValue, type Requirements, type Salary, type SalaryPeriod, type Signals, type Visa, type Years } from "./types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -53,6 +53,28 @@ function readFlag(value: unknown): { quote: string } | null {
   return quote ? { quote } : null;
 }
 
+/** One requirement: yes, no or unclear only with its sentence; not_stated with none. Null when unreadable. */
+function readRequirement(value: unknown): Requirement | null {
+  if (!isRecord(value) || !(REQUIREMENT_VALUES as readonly unknown[]).includes(value.value)) return null;
+  const answer = value.value as RequirementValue;
+  if (answer === "not_stated") return { value: answer, quote: null };
+  const quote = quoteOf(value);
+  return quote ? { value: answer, quote } : null;
+}
+
+/** All four requirements, or null when any is missing or unreadable: then the posting counts as not read yet, never
+ *  as one that states nothing. */
+function readRequirements(value: unknown): Requirements | null {
+  if (!isRecord(value)) return null;
+  const sponsorship = readRequirement(value.sponsorship);
+  const optCpt = readRequirement(value.opt_cpt);
+  const citizenship = readRequirement(value.citizenship);
+  const relocation = readRequirement(value.relocation);
+  const basis = isRecord(value.citizenship) ? value.citizenship.basis ?? "stated" : null;
+  if (!sponsorship || !optCpt || !citizenship || !relocation || (basis !== "stated" && basis !== "sponsorship")) return null;
+  return { sponsorship, optCpt, citizenship: { ...citizenship, basis }, relocation };
+}
+
 /** The readable signals, or null when there are none. `needsYears` is the row's needs_years, beside `signals`. */
 export function readSignals(value: unknown, needsYears?: unknown): Signals | null {
   if (!isRecord(value)) return null;
@@ -62,6 +84,7 @@ export function readSignals(value: unknown, needsYears?: unknown): Signals | nul
     visa: readVisa(value.visa),
     equity: readFlag(value.equity),
     k401: readFlag(value.k401),
+    requirements: readRequirements(value.requirements),
   };
   const kept = Object.fromEntries(Object.entries(read).filter(([, signal]) => signal !== null)) as Signals;
   return Object.keys(kept).length > 0 ? kept : null;

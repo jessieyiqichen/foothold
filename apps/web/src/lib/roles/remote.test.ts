@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MATCHES_COPY } from "../matches/copy";
 import { FACETS_RPC, ROLES_RPC } from "./constants";
 import { DEFAULT_FILTERS } from "./filters";
-import { loadFacets, loadRoles, type RolesDb } from "./remote";
+import { LOOSEN_COPY, LOOSEN_RPC } from "./loosen";
+import { loadLoosen, loadFacets, loadRequirementFacets, loadRoles, type RolesDb } from "./remote";
+import { REQUIREMENTS_RPC } from "./requirementFilters";
 
 const row = {
   id: 1, title: "Product Analyst", company_name: "Acme", url: "https://jobs.example.com/1", locations: ["Remote"],
@@ -56,6 +58,35 @@ describe("loadFacets", () => {
 
   it("is a failure, logged, that the page shows as no counts", async () => {
     expect((await loadFacets(fakeDb(null, true).db, DEFAULT_FILTERS)).ok).toBe(false);
+    expect(logged).toHaveBeenCalled();
+  });
+});
+
+describe("loadLoosen: fh_roles_loosen, asked only when few roles fit", () => {
+  it("asks with the same filters as the counts and reads one row per filter in force", async () => {
+    const { db, calls } = fakeDb([{ filter: "level", n: 863 }]);
+    const result = await loadLoosen(db, DEFAULT_FILTERS);
+    expect(calls).toEqual([[LOOSEN_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null }]]);
+    expect(result).toEqual({ ok: true, value: [{ filter: "level", n: 863 }] });
+  });
+
+  it("is a failure, logged, that the page shows as a line, not as no reasons", async () => {
+    expect(await loadLoosen(fakeDb(null, true).db, DEFAULT_FILTERS)).toEqual({ ok: false, message: LOOSEN_COPY.failed });
+    expect(logged).toHaveBeenCalled();
+  });
+});
+
+describe("loadRequirementFacets: fh_requirement_facets, asked only when Work rights or Experience opens", () => {
+  it("asks with the same filters as the other counts and reads each option's count", async () => {
+    const { db, calls } = fakeDb([{ facet: "req_opt_cpt", value: "true", n: 312 }, { facet: "req_max_years", value: "3", n: 80 }]);
+    const result = await loadRequirementFacets(db, { ...DEFAULT_FILTERS, relocation: true });
+    expect(calls).toEqual([[REQUIREMENTS_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null, p_relocation: true }]]);
+    expect(result.ok && result.value.optCpt).toBe(312);
+    expect(result.ok && result.value.maxYears.get("3")).toBe(80);
+  });
+
+  it("is a failure, logged, that leaves the options without counts", async () => {
+    expect((await loadRequirementFacets(fakeDb(null, true).db, DEFAULT_FILTERS)).ok).toBe(false);
     expect(logged).toHaveBeenCalled();
   });
 });

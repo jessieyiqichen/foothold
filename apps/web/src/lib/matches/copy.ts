@@ -7,6 +7,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 /** What the matches page says. House style: no full stops, errors without "!" and each with what to do next
  *  (copy.test.ts). */
 export const MATCHES_COPY = {
+  placeNotStated: "Place not stated",
   title: "Jobs",
   loading: "Finding your matches…",
   tryAgain: "Try again",
@@ -14,7 +15,6 @@ export const MATCHES_COPY = {
 
   noResume: "Add your resume first, your matches are found from it",
   toProfile: "Add your resume",
-  empty: "No roles match your profile yet, add skills or pick another kind of work on your profile",
 
   why: "Why this is here",
   noShared: "It is the kind of work you picked",
@@ -34,8 +34,10 @@ export function countLine(shown: number, total: number): string {
   return total === 1 ? "1 match" : `${count(total)} matches`;
 }
 
-/** The places a role is open in: a few by name, then how many more. */
+/** The places a role is open in: a few by name, then how many more; "Place not stated" when the posting gives none
+ *  (Clera study, lesson 21, user 2026-11-29). */
 export function placesLine(locations: readonly string[]): string {
+  if (locations.length === 0) return MATCHES_COPY.placeNotStated;
   const shown = locations.slice(0, MAX_PLACES_SHOWN).join(", ");
   const more = locations.length - MAX_PLACES_SHOWN;
   return more > 0 ? `${shown} +${more} more` : shown;
@@ -53,3 +55,8 @@ export const levelLabel = (id: Level): string => LEVELS.find((level) => level.id
 
 /** "Show 50 more", or fewer when fewer are left. */
 export const showMoreLabel = (total: number, asked: number): string => `Show ${count(Math.min(MATCHES_PAGE_SIZE, Math.max(total - asked, 0)))} more`;
+
+/** The grey line under Jobs' title: what the page is, in the order it shows roles (Clera study, lesson 15, user
+ *  2026-11-29). */
+export const jobsIntro = (signedIn: boolean): string =>
+  signedIn ? "Open roles ranked by how well they fit your resume" : "Open roles at startups, newest first";

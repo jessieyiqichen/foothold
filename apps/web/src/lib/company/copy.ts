@@ -23,7 +23,7 @@ export const COMPANY_COPY = {
   decideFailed: "That didn't save, check your connection and try again",
 
   todayTitle: "Today's five",
-  todayLine: "Open one to see every role and write to someone there",
+  todayLine: "Five companies picked from your resume today",
   moreFive: "Show five more",
   hidden: "Hidden from today",
 } as const;

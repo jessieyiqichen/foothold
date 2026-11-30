@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptySheet } from "@/components/ui/EmptySheet";
 import { FlashNumber } from "@/components/ui/FlashNumber";
@@ -10,8 +11,9 @@ import { useRoleFilters } from "@/components/roles/useRoleFilters";
 import { useRoles } from "@/components/roles/useRoles";
 import { useFirstVisitGate } from "@/components/start/useFirstVisitGate";
 import { useProfile } from "@/components/profile/useProfile";
-import { MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
+import { jobsIntro, MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
 import { hasMore } from "@/lib/matches/remote";
+import { loadRequirementFacets } from "@/lib/roles/remote";
 import type { ProfilePicks } from "@/lib/roles/filters";
 import { useSessionDb } from "@/components/auth/useSessionDb";
 import { NumbersStrip } from "@/components/public/NumbersStrip";
@@ -24,6 +26,8 @@ import { MATCHES_PATH } from "@/lib/matches/constants";
 import { LANDING_COPY, landingById, type LandingId, type LandingPage } from "@/lib/roles/landing";
 import { LandingLinks } from "./LandingLinks";
 import { MatchRow } from "./MatchRow";
+import { WhyFew } from "@/components/roles/WhyFew";
+import { shouldExplain } from "@/lib/roles/loosen";
 
 function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -61,7 +65,12 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
   const { filters, query, setFilters } = useRoleFilters(preset);
   const { state, facets, more, refreshing, retry, showMore } = useRoles(filters, `${query}|${profile.updatedAt}`, withDb, mode, profile.levels);
   const ready = state.kind === "ready" ? state : null;
-  const controls = { filters, profile, facets, onChange: setFilters, preset };
+  // Counts for Work rights and Experience, asked only when one opens; fh_requirement_facets needs a signed-in person
+  const requirementCounts = useCallback(
+    () => withDb(MATCHES_COPY.loadFailed, (db) => loadRequirementFacets(db, filters, profile.levels)).then((result) => (result.ok ? result.value : null)),
+    [withDb, filters, profile.levels],
+  );
+  const controls = { filters, profile, facets, onChange: setFilters, preset, requirementCounts: mode === "mine" ? requirementCounts : undefined };
   return (
     <>
       <RolesToolbar {...controls} total={ready ? ready.page.total : null} />
@@ -71,8 +80,12 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {ready && (
         <section aria-labelledby="roles-count" aria-busy={refreshing} className={`flex flex-col gap-2 ${refreshing ? "opacity-60" : ""}`}>
-          {ready.page.matches.length === 0 && (
-            <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{mode === "public" ? PUBLIC_COPY.empty : MATCHES_COPY.empty}</p></EmptySheet>
+          {/* Few or none: why, and what to loosen (signed in, where the person's filters and profile apply) */}
+          {mode === "mine" && !refreshing && shouldExplain(ready.page.total) && (
+            <WhyFew key={query} filters={filters} profile={profile} total={ready.page.total} withDb={withDb} onChange={setFilters} />
+          )}
+          {ready.page.matches.length === 0 && mode === "public" && (
+            <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
           <ul className="flex flex-col">{ready.page.matches.map((match) => <MatchRow key={match.id} match={match} personal={mode === "mine"} />)}</ul>
           {hasMore({ asked: ready.asked, total: ready.page.total }) && (
@@ -100,9 +113,9 @@ export function MatchesScreen({ landing: id }: { landing?: LandingId } = {}) {
 }
 
 /** Jobs' title with the quick links to the landing pages, or a landing page's title, its one line and the way back. */
-function Header({ landing }: { landing?: LandingPage }) {
+function Header({ landing, signedIn }: { landing?: LandingPage; signedIn: boolean }) {
   // The quick links sit right under Jobs' title, ahead of the numbers and the banner (review, 2026-11-22)
-  if (!landing) return <><PageHeader title={MATCHES_COPY.title} back={null} /><LandingLinks /></>;
+  if (!landing) return <><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} /><LandingLinks /></>;
   return <PageHeader title={landing.title} intro={landing.line} back={MATCHES_PATH} backLabel={LANDING_COPY.back} />;
 }
 
@@ -116,7 +129,7 @@ function PublicJobs({ landing }: { landing?: LandingPage }) {
   const { withDb } = useSessionDb();
   return (
     <div className="flex w-full flex-col gap-4">
-      <Header landing={landing} />
+      <Header landing={landing} signedIn={false} />
       {!landing && <NumbersStrip withDb={withDb} />}
       <JobsBanner />
       <Roles profile={NO_PICKS} withDb={withDb} mode="public" landing={landing} />
@@ -130,7 +143,7 @@ function MyJobs({ landing }: { landing?: LandingPage }) {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Header landing={landing} />
+      <Header landing={landing} signedIn />
       {(state.kind === "loading" || firstVisit) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {/* Not reached while the first visit sends anyone without a resume to /start; kept should that ever fail */}

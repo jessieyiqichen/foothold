@@ -5,9 +5,11 @@ import type { Facets } from "@/lib/roles/facets";
 import { effectiveFamilies, effectiveLevels, type ProfilePicks, type RoleFilters } from "@/lib/roles/filters";
 import { ROLES_COPY } from "@/lib/roles/copy";
 import type { Preset } from "@/lib/roles/landing";
+import type { RequirementFacets } from "@/lib/roles/requirementFilters";
 import { effectiveHideYears, withHideYears } from "@/lib/roles/signalFilters";
 import { ChoicesPanel, DaysPanel, PlacePanel } from "./FilterPanels";
-import { SalaryPanel, VisaPanel, type PostingToggles } from "./SignalPanels";
+import { ExperiencePanel, WorkRightsPanel } from "./RequirementPanels";
+import { SalaryPanel, type PostingToggles } from "./SignalPanels";
 
 export interface ControlsProps {
   filters: RoleFilters;
@@ -16,6 +18,8 @@ export interface ControlsProps {
   onChange: (next: RoleFilters) => void;
   /** A landing page's locked filter (lib/roles/landing.ts): its control is hidden, it has no chip, Clear all keeps it. */
   preset?: Preset;
+  /** The counts beside Work rights and Experience, asked only when one opens; none for a signed-out visitor. */
+  requirementCounts?: () => Promise<RequirementFacets | null>;
 }
 
 /** The filters' panels, one function each, shared by the desktop dropdowns and the phone's sheet. `live` applies
@@ -42,8 +46,20 @@ export function placePanel({ filters, onChange }: ControlsProps, live: boolean, 
   return <PlacePanel id={id} value={filters.place} live={live} onApply={(place) => { onChange({ ...filters, place: place.trim() }); done(); }} />;
 }
 
-export function visaPanel({ filters, onChange }: ControlsProps, live: boolean, done: () => void, name: string) {
-  return <VisaPanel name={name} value={filters.visa} live={live} onApply={(visa) => { onChange({ ...filters, visa }); done(); }} />;
+/** Work rights: the visa sponsorship choice and the four requirement filters, applied together. */
+export function workRightsPanel({ filters, requirementCounts, onChange }: ControlsProps, live: boolean, done: () => void) {
+  const { visa, noSponsor, optCpt, noCitizenship, relocation } = filters;
+  return (
+    <WorkRightsPanel value={{ visa, noSponsor, optCpt, noCitizenship, relocation }} load={requirementCounts} live={live}
+      onApply={(next) => { onChange({ ...filters, ...next }); done(); }} />
+  );
+}
+
+export function experiencePanel({ filters, requirementCounts, onChange }: ControlsProps, live: boolean, done: () => void, name: string) {
+  return (
+    <ExperiencePanel name={name} value={filters.maxYears} load={requirementCounts} live={live}
+      onApply={(maxYears) => { onChange({ ...filters, maxYears }); done(); }} />
+  );
 }
 
 export function salaryPanel({ filters, onChange }: ControlsProps, live: boolean, done: () => void, name: string) {

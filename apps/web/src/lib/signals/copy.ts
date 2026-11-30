@@ -14,4 +14,5 @@ export const SIGNALS_COPY = {
   k401: "401(k)",
   fromPosting: "From the posting:",
   lineLabel: "What the posting says",
+  payNotStated: "Pay not stated",
 } as const;

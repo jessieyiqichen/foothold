@@ -1,9 +1,23 @@
 // House style (docs/AGENTS-a3-a5.md): no full stops in the interface; errors say what to do next and take no "!".
 import { describe, expect, it } from "vitest";
 import { MAX_PLACES_SHOWN } from "./constants";
-import { countLine, familyLabel, levelLabel, MATCHES_COPY, MATCHES_ERRORS, placesLine, postedLine, showMoreLabel } from "./copy";
+import { jobsIntro, countLine, familyLabel, levelLabel, MATCHES_COPY, MATCHES_ERRORS, placesLine, postedLine, showMoreLabel } from "./copy";
 
 const FULL_STOP = /\.(\s|$)/;
+
+describe("placesLine: a role with no place says so (Clera study, lesson 21)", () => {
+  it("names the places, or says the place is not stated", () => {
+    expect(placesLine(["Chicago"])).toBe("Chicago");
+    expect(placesLine([])).toBe("Place not stated");
+  });
+});
+
+describe("jobsIntro: one grey line under Jobs saying what the page is (Clera study, lesson 15)", () => {
+  it("says how the roles are ordered, signed in or not", () => {
+    expect(jobsIntro(true)).toBe("Open roles ranked by how well they fit your resume");
+    expect(jobsIntro(false)).toBe("Open roles at startups, newest first");
+  });
+});
 
 describe("matches page lines", () => {
   const lines = [
@@ -45,9 +59,6 @@ describe("placesLine: one role in several cities is one row", () => {
     expect(placesLine(["Chicago", "New York", "Remote", "Austin", "Boston"])).toBe("Chicago, New York, Remote +2 more");
   });
 
-  it("says nothing when there is no place", () => {
-    expect(placesLine([])).toBe("");
-  });
 });
 
 describe("postedLine", () => {
