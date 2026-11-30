@@ -8,9 +8,9 @@
 //                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
 //                                 postings a request, at most MODEL_REQUESTS_MAX requests a call; writes the decisions
 //                                 and clears pending; returns the tokens used. Needs the secret GEMINI_API_KEY.
-// Both tasks need the header x-fh-worker-key: the worker key kept in the database's Vault (../_shared/workerKey.ts), or
-// the older FH_WORKER_KEY secret. Without it, 401 and nothing is read, sent or written: a stranger must not make the
-// worker write, and must not spend the paid key.
+// Both tasks need the header x-fh-worker-key: the worker key kept in the database's Vault (../_shared/workerKey.ts).
+// Without it, 401 and nothing is read, sent or written: a stranger must not make the worker write, and must not spend
+// the paid key. The older FH_WORKER_KEY secret is no longer read (security review, 2026-12-01).
 //                                 A failed request counts a try against its rows; after MODEL_TRIES_MAX tries a row's
 //                                 pending is cleared and the rules' values stand.
 // Never logged: a posting's text, a sentence, a key. A failure is logged here and told to the caller only as "failed".
@@ -26,7 +26,6 @@ import {
   addUsage, applyDecisions, batchRequests, type Decision, GEMINI_ENDPOINT, MODEL_REQUESTS_MAX, parseDecisions, requestBody,
   SIGNALS_MODEL, type Usage, usageOf,
 } from "./lib/model.ts";
-import { sameSecret } from "./lib/auth.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
@@ -153,11 +152,8 @@ function refuse(body: { task?: unknown; families?: unknown }): Response | null {
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
   const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
-  // Every task needs the worker key kept in the Vault (../_shared/workerKey.ts). The older FH_WORKER_KEY secret is still
-  // accepted, so a caller that has it keeps working; without either, 401 and nothing is read or written.
-  const keyed = sameSecret(req.headers.get("x-fh-worker-key"), Deno.env.get("FH_WORKER_KEY"))
-    || await callerAllowed(req.headers, viaDatabase(db));
-  if (!keyed) return json(DENIED.body, DENIED.status);
+  // Every task needs the worker key kept in the Vault (../_shared/workerKey.ts): 401 and nothing read or written otherwise.
+  if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
   let body: { task?: unknown; limit?: unknown; families?: unknown };
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   if (typeof body !== "object" || body === null) return json({ ok: false, error: "body must be a JSON object" }, 400);
