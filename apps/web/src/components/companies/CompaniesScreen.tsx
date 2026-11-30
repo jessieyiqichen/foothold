@@ -46,7 +46,7 @@ export function CompaniesScreen({ publicStart = null, signedInStart = null, fres
   const [chosen, setChosen] = useState<CompanySort | null>(null);
   const wanted = chosen ?? (userId ? "fit" : "recent");
   const sort: CompanySort = wanted === "fit" && !userId ? "recent" : wanted;
-  const { state, more, refreshing, retry, showMore } = useCompanies({ ...filters, sort }, withDb, isLoaded || publicStart !== null, initial, initialFor);
+  const { state, more, refreshing, retry, showMore, canShowMore } = useCompanies({ ...filters, sort }, withDb, isLoaded || publicStart !== null, initial, initialFor);
 
   useEffect(() => {
     const t = setTimeout(() => setFilters((f) => (f.query === typed ? f : { ...f, query: typed })), SEARCH_DEBOUNCE_MS);
@@ -95,7 +95,7 @@ export function CompaniesScreen({ publicStart = null, signedInStart = null, fres
           {state.asked < state.page.total && (
             <div className="flex flex-col items-start gap-2 pt-2">
               {more === "failed" && <p role="alert" className="font-bold text-danger">{COMPANIES_COPY.moreFailed}</p>}
-              <Button variant="secondary" onClick={showMore} disabled={more === "loading"}>{COMPANIES_COPY.more}</Button>
+              <Button variant="secondary" onClick={showMore} disabled={more === "loading" || !canShowMore}>{COMPANIES_COPY.more}</Button>
             </div>
           )}
         </section>

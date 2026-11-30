@@ -63,7 +63,7 @@ export function useCompanies(filters: CompanyFilters, withDb: WithDb, enabled: b
     });
   }, [enabled, state, more, withDb, filters]);
 
-  return { state, more, refreshing: state.kind === "ready" && shownFor !== key, retry, showMore };
+  return { state, more, refreshing: state.kind === "ready" && shownFor !== key, retry, showMore, canShowMore: enabled };
 }
 
 /** The filters as one string, field by field, so the same filters always give the same key. */
