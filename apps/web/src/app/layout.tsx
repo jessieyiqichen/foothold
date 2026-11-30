@@ -1,6 +1,5 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
-import { DataSync } from "@/components/auth/DataSync";
 import { Notifier } from "@/components/Notifier";
 import { clerkAppearance } from "@/lib/auth/appearance";
 import { clerkLocalization } from "@/lib/auth/copy";
@@ -33,7 +32,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           signInFallbackRedirectUrl={HOME_PATH}
           signUpFallbackRedirectUrl={START_PATH}
         >
-          <DataSync />
           {children}
           <Notifier />
         </ClerkProvider>
