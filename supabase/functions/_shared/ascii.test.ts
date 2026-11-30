@@ -2,14 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // A deploy made by pasting the source turned a literal non-breaking space in a pattern into a plain space, twice.
-// Every file the Edge Functions run is kept ASCII, so a pasted deploy cannot change it; write \u escapes instead.
+// Every file these Edge Functions run is kept ASCII, so a pasted deploy cannot change it; write \u escapes instead.
 const deployed = (dir: string): string[] =>
   readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true, encoding: "utf8" })
     .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
     .map((f) => `${dir}/${f}`);
 
 describe("the deployed worker files", () => {
-  const files = ["fh-jobs", "fh-scout", "_shared"].flatMap(deployed);
+  // fh-signals is left out: its patterns hold euro and pound signs, bullets and curly quotes. Deploy it from files.
+  const files = ["fh-jobs", "fh-scout", "fh-roles", "_shared"].flatMap(deployed);
   it("are found", () => {
     expect(files.length).toBeGreaterThan(10);
     expect(files).toContain("fh-jobs/lib/parse.ts");
