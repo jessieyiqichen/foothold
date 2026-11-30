@@ -20,8 +20,10 @@ const SKILLS_ON_SHORT_CARD = 3;
 export function ShortCard({ card, tag, corner, children }: { card: CompanyCard; tag?: ReactNode; corner?: ReactNode; children?: ReactNode }) {
   const best = card.roles[0] ?? null;
   const href = companyHref(card.companyId, best?.id ?? null);
+  // A card whose menu is open (Saved's Stage menu) is lifted above the cards after it: each card's keys sit in their own
+  // z-10 layer, so without this the next card's keys drew over the open menu (user, 2026-11-29).
   return (
-    <li className={`${PRESSABLE_CARD} flex flex-col gap-2.5 border-2 border-ink bg-surface p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-x-10 md:p-5`}>
+    <li className={`${PRESSABLE_CARD} has-[[aria-expanded=true]]:z-40 flex flex-col gap-2.5 border-2 border-ink bg-surface p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-x-10 md:p-5`}>
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="text-item font-black tracking-[-0.01em] break-words">
           <Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link>
