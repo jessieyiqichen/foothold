@@ -4,7 +4,12 @@
 //                                 the four requirements (sponsorship, OPT/CPT, citizenship, relocation) with the rules
 //                                 in lib/, and writes them through fh_set_signals. Free; a call with nothing to do
 //                                 writes nothing, not even a run row.
-//   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families)
+//   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families;
+//                                 optional "kinds":["sponsorship","citizenship","opt_cpt"]: only rows with pending
+//                                 sentences of those kinds, and only those sentences are sent; every other kind's
+//                                 sentences stay pending, untouched; a failed request spends a try only on rows with
+//                                 nothing else waiting, since a try counts against the whole row and its third
+//                                 clears every kind's pending)
 //                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
 //                                 postings a request, at most MODEL_REQUESTS_MAX requests a call; writes the decisions
 //                                 and clears pending; returns the tokens used. Needs the secret GEMINI_API_KEY.
@@ -23,10 +28,16 @@ import {
   RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX, type SetResult, type SignalRow, toRow,
 } from "./lib/rows.ts";
 import {
-  addUsage, applyDecisions, batchRequests, type Decision, GEMINI_ENDPOINT, MODEL_REQUESTS_MAX, parseDecisions, requestBody,
+  addUsage, batchRequests, type Decision, GEMINI_ENDPOINT, MODEL_REQUESTS_MAX, parseDecisions, requestBody,
   SIGNALS_MODEL, type Usage, usageOf,
 } from "./lib/model.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
+import { applyDecisionsFor, countableOnFailure, hasKinds, type PendingKind, pickKinds, splitPending } from "./lib/kinds.ts";
+
+/** With kinds, rows are read a page at a time and the ones without a chosen kind are passed over; this many pages at
+ *  most a call (open postings with pending sentences numbered about 3,300 on 2026-11-29). */
+const KINDS_PAGE = 500;
+const KINDS_PAGES_MAX = 20;
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -47,6 +58,7 @@ async function write(db: SupabaseClient, rows: SignalRow[]): Promise<SetResult> 
 
 /** Counts a failed request against its rows; returns how many reached MODEL_TRIES_MAX and had pending cleared. */
 async function countFailure(db: SupabaseClient, ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
   const { data, error } = await db.rpc("fh_signals_model_failed", { ids });
   if (error) throw new Error(`fh_signals_model_failed: ${error.message}`);
   return typeof data === "number" ? data : 0;
@@ -90,21 +102,44 @@ async function ask(apiKey: string, items: ReturnType<typeof batchRequests>[numbe
   }
 }
 
-/** The next pending rows; with families, only open postings of those families (joined through the posting). */
-function pendingRows(db: SupabaseClient, limit: number, families: string[] | null) {
+/** The next pending rows; with families, only open postings of those families (joined through the posting); with
+ *  after, only rows past that posting id. */
+function pendingRows(db: SupabaseClient, limit: number, families: string[] | null, after = 0) {
   const columns = families ? `${STORED_COLUMNS}, fh_postings!inner(family, closed_at)` : STORED_COLUMNS;
   const query = db.from("fh_posting_signals").select(columns)
-    .not("pending", "is", null).eq("version", SIGNALS_VERSION).lt("model_tries", MODEL_TRIES_MAX);
+    .not("pending", "is", null).eq("version", SIGNALS_VERSION).lt("model_tries", MODEL_TRIES_MAX).gt("posting_id", after);
   const scoped = families ? query.in("fh_postings.family", families).is("fh_postings.closed_at", null) : query;
   return scoped.order("posting_id").limit(limit);
 }
 
-async function runModel(db: SupabaseClient, limit: number, apiKey: string, families: string[] | null) {
-  const { data, error } = await pendingRows(db, limit, families);
-  if (error) throw new Error(`fh_posting_signals: ${error.message}`);
-  const rows = (Array.isArray(data) ? data : []).map(readStored);
-  const stored = rows.flatMap((r) => (r ? [r] : []));
-  const batches = batchRequests(stored.map((s) => ({ id: s.id, pending: s.signals.pending }))).slice(0, MODEL_REQUESTS_MAX);
+/** The rows to ask about: the next `limit` pending rows, or, with kinds, the next `limit` rows that have a pending
+ *  sentence of a chosen kind (a row with only other kinds is passed over and left as it is). */
+async function chooseRows(db: SupabaseClient, limit: number, families: string[] | null, kinds: PendingKind[] | null) {
+  const stored: NonNullable<ReturnType<typeof readStored>>[] = [];
+  let malformed = 0;
+  let after = 0;
+  for (let page = 0; page < (kinds ? KINDS_PAGES_MAX : 1); page++) {
+    const size = kinds ? KINDS_PAGE : limit;
+    const { data, error } = await pendingRows(db, size, families, after);
+    if (error) throw new Error(`fh_posting_signals: ${error.message}`);
+    const raw = Array.isArray(data) ? data : [];
+    for (const r of raw) {
+      const s = readStored(r);
+      if (!s) { malformed++; continue; }
+      if (stored.length < limit && (!kinds || hasKinds(s.signals.pending, kinds))) stored.push(s);
+    }
+    const last = raw.length > 0 ? (raw[raw.length - 1] as { posting_id?: unknown }).posting_id : null;
+    if (raw.length < size || stored.length >= limit || typeof last !== "number") break;
+    after = last;
+  }
+  return { stored, malformed };
+}
+
+async function runModel(db: SupabaseClient, limit: number, apiKey: string, families: string[] | null, kinds: PendingKind[] | null) {
+  const { stored, malformed } = await chooseRows(db, limit, families, kinds);
+  const batches = batchRequests(stored.map((s) => ({ id: s.id, pending: splitPending(s.signals.pending, kinds).send })))
+    .slice(0, MODEL_REQUESTS_MAX);
+  const failedRows = (ids: number[]) => stored.filter((s) => ids.includes(s.id)).map((s) => ({ id: s.id, pending: s.signals.pending }));
   let usage: Usage = { prompt: 0, output: 0, thoughts: 0, total: 0 };
   const out: SignalRow[] = [];
   let failed = 0;
@@ -116,36 +151,37 @@ async function runModel(db: SupabaseClient, limit: number, apiKey: string, famil
     const ids = [...new Set(items.map((it) => it.postingId))];
     if (!answer) { // a refused or broken request is not repeated in the same call
       failed++;
-      gaveUp += await countFailure(db, ids);
+      gaveUp += await countFailure(db, countableOnFailure(failedRows(ids), ids, kinds));
       break;
     }
     usage = addUsage(usage, answer.usage);
     if (answer.decisions === null) { // an unusable reply: those postings keep their pending sentences, one try spent
       failed++;
-      gaveUp += await countFailure(db, ids);
+      gaveUp += await countFailure(db, countableOnFailure(failedRows(ids), ids, kinds));
       console.error(JSON.stringify({ task: "model", unusable_reply: true, sentences: items.length }));
       continue;
     }
     for (const id of new Set(items.map((it) => it.postingId))) {
       const s = stored.find((x) => x.id === id);
       if (!s) continue;
-      const { signals, settled } = applyDecisions(s.signals, answer.decisions.get(id) ?? []);
+      const { signals, settled } = applyDecisionsFor(s.signals, answer.decisions.get(id) ?? [], kinds);
       out.push(toRow(s.id, s.md5, signals, settled ? SIGNALS_MODEL : s.settledBy));
     }
   }
   const { written, emptied, skipped } = await write(db, out);
   return {
     written: written + emptied, with_values: written, emptied, skipped, requests: asked, failed_requests: failed,
-    gave_up: gaveUp, malformed: rows.length - stored.length, model: SIGNALS_MODEL, tokens: usage,
+    gave_up: gaveUp, malformed, kinds, model: SIGNALS_MODEL, tokens: usage,
   };
 }
 
 /** Which task, and whether the caller may run it; null when allowed. */
-function refuse(body: { task?: unknown; families?: unknown }): Response | null {
+function refuse(body: { task?: unknown; families?: unknown; kinds?: unknown }): Response | null {
   const task = body.task;
   if (task !== "rules" && task !== "model") return json({ ok: false, error: 'task must be "rules" or "model"' }, 400);
   if (task === "model" && !Deno.env.get("GEMINI_API_KEY")) return json({ ok: false, error: "model not configured" }, 503);
   if (task === "model" && pickFamilies(body.families) === "invalid") return json({ ok: false, error: "families must be a list of known role families" }, 400);
+  if (task === "model" && pickKinds(body.kinds) === "invalid") return json({ ok: false, error: "kinds must be a list of known pending kinds" }, 400);
   return null;
 }
 
@@ -154,7 +190,7 @@ Deno.serve(async (req) => {
   const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   // Every task needs the worker key kept in the Vault (../_shared/workerKey.ts): 401 and nothing read or written otherwise.
   if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
-  let body: { task?: unknown; limit?: unknown; families?: unknown };
+  let body: { task?: unknown; limit?: unknown; families?: unknown; kinds?: unknown };
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   if (typeof body !== "object" || body === null) return json({ ok: false, error: "body must be a JSON object" }, 400);
   const refused = refuse(body);
@@ -171,7 +207,7 @@ Deno.serve(async (req) => {
       ? await runRules(db, pickLimit(body.limit, RULES_LIMIT_DEFAULT, RULES_LIMIT_MAX))
       : await runModel(
         db, pickLimit(body.limit, MODEL_LIMIT_DEFAULT, MODEL_LIMIT_MAX), Deno.env.get("GEMINI_API_KEY") ?? "",
-        pickFamilies(body.families) as string[] | null,
+        pickFamilies(body.families) as string[] | null, pickKinds(body.kinds) as PendingKind[] | null,
       );
     written = r.written;
     out = r;
