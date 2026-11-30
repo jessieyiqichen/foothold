@@ -34,3 +34,25 @@ Recall, looked at by searching the texts of postings with nothing stored (not a 
 - 28 of the 77 texts stop at the 6,000-character cut the database applies; a requirement after the cut cannot be read.
 
 After the errors above are fixed, sample3 is no longer held out.
+
+## After the fixes (51230f9): same sample, no longer held out
+
+The fixes were written from the error table above with synthetic tests; data-scout did not open `sample3.json`. Running
+them on sample3 (`sheet3-tuned.md`) changed only the lines below; nothing else moved, and 0 quotes fail the word-for-word
+check. These figures are tuned on this sample and are not a held-out measure.
+
+| # | Before | After |
+|---|---|---|
+| 8 | sponsorship yes, citizenship no (from sponsorship), opt_cpt pending | sponsorship no ("not considering candidates that need any type of US work authorization now or in the future"), opt_cpt no (the list) |
+| 14 | opt_cpt yes (a job duty) | nothing |
+| 3 | opt_cpt pending (a job duty) | nothing |
+| 30 | citizenship yes | citizenship pending, for the model |
+| 31 | citizenship yes (Israeli clearance) | nothing |
+| 46 | nothing | sponsorship yes (conditional), citizenship no from it |
+
+| Signal | Stored | Correct |
+|---|---|---|
+| Sponsorship | 28 | 28 |
+| OPT/CPT | 9 | 9 |
+| Citizenship or clearance | 15 | 15 |
+| Relocation | 14 | 14 |
