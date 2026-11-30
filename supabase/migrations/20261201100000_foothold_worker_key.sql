@@ -38,6 +38,10 @@ grant execute on function public.fh_worker_key_ok(text) to service_role;
 -- 3. The cron jobs send the key. cron.schedule with an existing name replaces that job's command; the schedules and
 -- bodies are the ones in 20261110183000_foothold_scout_cron.sql and 20261114121000_foothold_refresh_cron.sql. The key
 -- is read from the Vault each time a job runs; the job's stored command (and cron.job_run_details) holds only the query.
+-- Known and left as it is: pg_net keeps each request, headers included, in net.http_request_queue for the moment until
+-- its worker sends it. supabase_admin grants select on that table to PUBLIC (checked 2026-12-01), which the postgres
+-- role cannot take back. The net schema is not exposed through the API, so no signed-in or signed-out caller can reach
+-- it; the queue was empty when checked.
 select cron.schedule(
   'fh-scout-hn-daily',
   '0 6 * * *',
@@ -79,6 +83,8 @@ select cron.schedule(
 );
 
 -- Rollout:
+--   0. Before applying, confirm the three jobs are owned by postgres (cron.schedule replaces a job only for the same
+--      owner): select jobid, jobname, username, active from cron.job where command ilike '%functions/v1/fh-%';
 --   1. Apply this migration. The workers still deployed do not check the key and ignore the new header, so the cron
 --      jobs keep working; nothing stops in between.
 --   2. Run the checks below.
@@ -89,15 +95,19 @@ select cron.schedule(
 -- Checks after applying (read-only; none prints the key):
 --   -- a) the key exists and has its shape:
 --   select (select decrypted_secret ~ '^[0-9a-f]{64}$' from vault.decrypted_secrets where name = 'fh_worker_key') as key_ready;
---   -- b) every Foothold cron job reads the key from the Vault, and none holds a key itself:
---   select jobname, command like '%vault.decrypted_secrets%' as reads_vault, command !~ '[0-9a-f]{64}' as no_literal_key
---   from cron.job where jobname like 'fh-%' order by jobname;
+--   -- b) exactly three cron jobs call a worker (all owned by postgres, so cron.schedule replaced them rather than adding
+--   --    new ones), each reads the key from the Vault, and none holds a key itself (expect 3 rows, all true):
+--   select jobid, jobname, username, active, command like '%vault.decrypted_secrets%' as reads_vault,
+--          command !~ '[0-9a-f]{64}' as no_literal_key
+--   from cron.job where command ilike '%functions/v1/fh-%' order by jobid;
 --   -- c) the value the jobs send is accepted, a wrong one is not (expect true, false, false):
 --   select public.fh_worker_key_ok((select decrypted_secret from vault.decrypted_secrets where name = 'fh_worker_key')) as cron_key_ok,
 --          public.fh_worker_key_ok(repeat('0', 64)) as wrong_key_ok, public.fh_worker_key_ok(null) as null_ok;
 --   -- d) who may ask (expect anon false, authenticated false, service_role true):
 --   select r.rolname, has_function_privilege(r.rolname, 'public.fh_worker_key_ok(text)', 'execute') as can_execute
 --   from pg_roles r where r.rolname in ('anon', 'authenticated', 'service_role') order by 1;
+--   -- e) no request is left waiting in the pg_net queue after the jobs ran (a count only; never select headers):
+--   select count(*) as queued from net.http_request_queue;
 --
 -- Rolling back (only after redeploying the workers without the check, or they refuse the cron jobs):
 --   the three cron.schedule calls of the two earlier migrations, unchanged, put back the commands without the header;

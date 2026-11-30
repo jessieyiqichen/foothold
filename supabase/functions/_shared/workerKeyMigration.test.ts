@@ -34,6 +34,9 @@ describe("the worker key migration", () => {
       expect(call).toContain(`'${WORKER_KEY_HEADER}', (select decrypted_secret from vault.decrypted_secrets where name = 'fh_worker_key')`);
     }
   });
+  it("checks after applying that exactly three cron jobs call a worker, found by their command, not their name", () => {
+    expect(sql).toMatch(/from cron\.job where command ilike '%functions\/v1\/fh-%'/);
+  });
   it("keeps each job's schedule and body as before", () => {
     expect(code).toMatch(/'fh-scout-hn-daily',\s*'0 6 \* \* \*'[\s\S]*?body := '\{"source":"hn"\}'::jsonb/);
     expect(code).toMatch(/'fh-scout-yc-weekly',\s*'0 7 \* \* 1'[\s\S]*?body := '\{"source":"yc"\}'::jsonb/);
