@@ -145,8 +145,19 @@ function readingProblems(d: DraftText, company: string): string[] {
   return problems;
 }
 
+/** The posting's own words pasted into the email (v2 walkthrough, 2026-11-30: "...shipped with two engineers to own product
+ *  and feature lifecycles end-to-end"): COPY_WORDS in a row from the posting, once the role's own title is set aside,
+ *  since naming the role is required and postings repeat it. */
+function postingProblems(body: string, posting: string | null | undefined, roles: readonly string[]): string[] {
+  if (!posting) return [];
+  const names = roles.flatMap(roleNames).sort((a, b) => b.length - a.length);
+  const strip = (text: string) => names.reduce((t, name) => t.split(name).join(" "), normal(text));
+  const run = copiedRun(strip(body), strip(posting));
+  return run ? [`the body reuses the posting's own words ("${run}"); say why your work fits the role in your own words`] : [];
+}
+
 /** Every problem with a draft, in a fixed order; an empty list means it may be shown. */
-export function checkDraft(d: DraftText, sources: { resume: string; company: string; roles?: readonly string[]; allow?: readonly string[] }): string[] {
+export function checkDraft(d: DraftText, sources: { resume: string; company: string; posting?: string | null; roles?: readonly string[]; allow?: readonly string[] }): string[] {
   const problems: string[] = [];
   if (d.subject.trim().length === 0) problems.push("the subject is empty");
   if (d.subject.length > CHARS.subject) problems.push(`the subject is longer than ${CHARS.subject} characters`);
@@ -159,7 +170,7 @@ export function checkDraft(d: DraftText, sources: { resume: string; company: str
   }
   if (ADDRESS_OR_LINK.test(d.body)) problems.push("the body must not contain an email address or a link");
   if (PHONE.test(d.body)) problems.push("the body must not contain a phone number");
-  problems.push(...askProblems(d.body, sources.roles ?? []), ...readingProblems(d, sources.company), ...voiceProblems(d.body, sources.roles ?? []), ...humanProblems(d.body, sources.allow ?? sources.roles ?? []));
+  problems.push(...askProblems(d.body, sources.roles ?? []), ...readingProblems(d, sources.company), ...postingProblems(d.body, sources.posting, sources.roles ?? []), ...voiceProblems(d.body, sources.roles ?? []), ...humanProblems(d.body, sources.allow ?? sources.roles ?? []));
   if (d.resumeQuote.length > CHARS.quote || d.companyQuote.length > CHARS.quote) problems.push(`a quote is longer than ${CHARS.quote} characters`);
   if (!quotedIn(d.resumeQuote, sources.resume)) problems.push("the resume quote is not word for word in the resume");
   if (!quotedIn(d.companyQuote, sources.company)) problems.push("the company quote is not word for word in the company description");

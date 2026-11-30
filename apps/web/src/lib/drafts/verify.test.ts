@@ -246,3 +246,26 @@ describe("checkDraft: subject length and generic openers", () => {
     expect(checkDraft({ ...base, body: `${base.body}. Sorry to bother you.` }, { resume, company })).toContain('the body uses the stock phrase "sorry to bother"');
   });
 });
+
+// The v2 walkthrough's draft (2026-11-30) glued the posting's words onto the resume line: "...shipped with two engineers to
+// own product and feature lifecycles end-to-end for your talent platform"
+describe("checkDraft: the posting's words are not pasted into the email", () => {
+  const posting = "You will own product and feature lifecycles end-to-end, from discovery to launch. 2+ years as a Product Manager.";
+  const body = (middle: string) => `I'm a student at Northfield University, writing about your Product Manager role. ${middle} Would 15 minutes on the role be worth your time? No worries if not. ${Array.from({ length: 30 }, (_, i) => `w${i}`).join(" ")}`;
+  const check = (middle: string) => checkDraft({ subject: "Product Manager: user interviews", body: body(middle), resumeQuote: "Ran 12 user interviews", companyQuote: "voice AI agents for Indian businesses" }, { resume, company, posting, roles: ["Product Manager"] });
+
+  it("refuses six words in a row from the posting", () => {
+    const problems = check("I ran 12 user interviews and shipped with two engineers to own product and feature lifecycles end-to-end.");
+    expect(problems.some((p) => p.startsWith("the body reuses the posting's own words"))).toBe(true);
+  });
+
+  it("keeps the role's own title, even where the posting repeats it", () => {
+    const problems = check("I ran 12 user interviews for a dashboard my team shipped, which is the kind of work a Product Manager does here.");
+    expect(problems.filter((p) => p.startsWith("the body reuses the posting's own words"))).toEqual([]);
+  });
+
+  it("checks nothing when there is no posting", () => {
+    const d = { subject: "Product Manager: user interviews", body: body("I ran 12 user interviews to own product and feature lifecycles end-to-end."), resumeQuote: "Ran 12 user interviews", companyQuote: "voice AI agents for Indian businesses" };
+    expect(checkDraft(d, { resume, company, roles: ["Product Manager"] }).filter((p) => p.startsWith("the body reuses the posting's own words"))).toEqual([]);
+  });
+});
