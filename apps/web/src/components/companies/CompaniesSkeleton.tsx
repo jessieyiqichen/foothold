@@ -1,0 +1,43 @@
+import { PageHeader } from "@/components/ui/PageHeader";
+import { companiesIntro, COMPANIES_COPY } from "@/lib/companies/copy";
+
+const ROWS = 6;
+
+/** Grey blocks in the shape of the company rows (the name and its sentence on the left; the count, the date and the
+ *  tags on the right), so a slow answer reads as loading, not stuck (speed work, 2026-11-30). Square, no frame and no
+ *  shadow: nothing here can be pressed (docs/design-system.md). The words are for screen readers. */
+export function CompanyRowsSkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col">
+      <p className="sr-only" role="status">{COMPANIES_COPY.loading}</p>
+      <ul aria-hidden className="flex flex-col">
+        {Array.from({ length: ROWS }, (_, i) => (
+          <li key={i} className="flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10">
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="h-5 w-40 animate-pulse bg-wash motion-reduce:animate-none" />
+              <span className="h-4 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="h-4 w-28 animate-pulse bg-wash motion-reduce:animate-none" />
+              <span className="h-3 w-20 animate-pulse bg-wash motion-reduce:animate-none" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The whole Companies page while the signed-in first page is on its way: the same header the page shows, a block
+ *  where the search and filters go, then the rows, so nothing jumps when the list arrives. */
+export function CompaniesPageSkeleton() {
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(true)} back={null} />
+      <span aria-hidden className="h-10 w-full animate-pulse bg-wash motion-reduce:animate-none" />
+      <span aria-hidden className="h-10 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
+      <span aria-hidden className="h-8 w-full border-b-2 border-ink" />
+      <CompanyRowsSkeleton />
+    </div>
+  );
+}

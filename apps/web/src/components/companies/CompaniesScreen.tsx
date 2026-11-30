@@ -16,6 +16,9 @@ import type { CompanyFilters, CompanyRow } from "@/lib/companies/types";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
 import { useCompanies } from "./useCompanies";
+import { CompanyRowsSkeleton } from "./CompaniesSkeleton";
+import { firstFilters, type CompaniesStart } from "@/lib/companies/initial";
+import { DEFAULT_COMPANY_FILTERS } from "@/lib/public/snapshot";
 import { PRESSABLE, PRESSABLE_LINK } from "@/components/ui/styles";
 
 const FIELD = "min-h-10 border-2 border-ink bg-surface px-2 text-secondary text-ink focus-visible:outline-3 focus-visible:outline-focus";
@@ -25,17 +28,25 @@ const SORT_LABEL: Record<CompanySort, string> = { recent: COMPANIES_COPY.recent,
  *  hiring now, and the order; signed in, it starts in the order that fits the person. Each row opens the company page. */
 /** `publicStart`: set by the server when it saw a signed-out visitor (speed work, 2026-11-30): the list starts at once
  *  instead of waiting for Clerk, from the server's cached first page when it has one. */
-export function CompaniesScreen({ publicStart = null }: { publicStart?: { rows: unknown[] | null } | null } = {}) {
-  const { isLoaded, userId, withDb } = useSessionDb();
-  const initial = useMemo(() => (publicStart?.rows ? readCompaniesPage(publicStart.rows) : null), [publicStart]);
-  const [filters, setFilters] = useState<Omit<CompanyFilters, "sort">>({ query: "", stage: "", backer: "", hiring: true });
+/** `signedInStart`: the signed-in person's own first page, read on the server (lib/companies/initial.ts); `fresh`: it
+ *  came with this navigation, so the browser's first read is skipped (a reused answer on Back is shown, then read again). */
+export function CompaniesScreen({ publicStart = null, signedInStart = null, fresh = false }: { publicStart?: { rows: unknown[] | null } | null; signedInStart?: CompaniesStart | null; fresh?: boolean } = {}) {
+  const { isLoaded, userId: clerkUser, withDb } = useSessionDb();
+  // While Clerk loads, the server's read says who is signed in, so the list is not shown as "refreshing" meanwhile
+  const userId = clerkUser ?? (isLoaded ? null : signedInStart?.userId ?? null);
+  const fromPublic = useMemo(() => (publicStart?.rows ? readCompaniesPage(publicStart.rows) : null), [publicStart]);
+  const initial = signedInStart?.page ?? fromPublic;
+  const initialFor = signedInStart ? (fresh ? firstFilters : null) : fromPublic ? DEFAULT_COMPANY_FILTERS : null;
+  const [filters, setFilters] = useState<Omit<CompanyFilters, "sort">>(() => ({
+    query: DEFAULT_COMPANY_FILTERS.query, stage: DEFAULT_COMPANY_FILTERS.stage, backer: DEFAULT_COMPANY_FILTERS.backer, hiring: DEFAULT_COMPANY_FILTERS.hiring,
+  }));
   const [typed, setTyped] = useState("");
   // Signed in, the list starts in the order that fits the person; a choice they make stands. Fit needs a resume, so a
   // signed-out visitor gets the newest roles first
   const [chosen, setChosen] = useState<CompanySort | null>(null);
   const wanted = chosen ?? (userId ? "fit" : "recent");
   const sort: CompanySort = wanted === "fit" && !userId ? "recent" : wanted;
-  const { state, more, refreshing, retry, showMore } = useCompanies({ ...filters, sort }, withDb, isLoaded || publicStart !== null, initial);
+  const { state, more, refreshing, retry, showMore } = useCompanies({ ...filters, sort }, withDb, isLoaded || publicStart !== null, initial, initialFor);
 
   useEffect(() => {
     const t = setTimeout(() => setFilters((f) => (f.query === typed ? f : { ...f, query: typed })), SEARCH_DEBOUNCE_MS);
@@ -70,7 +81,7 @@ export function CompaniesScreen({ publicStart = null }: { publicStart?: { rows: 
           </select>
         </label>
       </div>
-      {state.kind === "loading" && <p className="font-mono text-note text-muted">{COMPANIES_COPY.loading}</p>}
+      {state.kind === "loading" && <CompanyRowsSkeleton />}
       {state.kind === "failed" && (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="font-bold text-danger">{state.message}</p>
