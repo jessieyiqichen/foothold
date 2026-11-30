@@ -10,8 +10,10 @@ import { publicRolesArgs, PUBLIC_ROLES_RPC, rpcWithRetry, STATS_RPC, type Public
 
 /** How long a cached view is served before it is read again in the background. */
 export const SNAPSHOT_SECONDS = 300;
-/** The longest a page waits for a cache that has to be filled; past it the page reads the data itself. */
-export const SNAPSHOT_DEADLINE_MS = 1500;
+/** The longest a page waits for a cache that has to be filled; past it the page reads the data itself. A kept view
+ *  (fresh or stale) answers in milliseconds, so this only matters on a true miss (after a deploy or an eviction), where
+ *  waiting longer only delays the page's own read (measured 2026-11-30: 1,500 ms made a miss slower than before). */
+export const SNAPSHOT_DEADLINE_MS = 300;
 
 /** What Companies shows a signed-out visitor before they touch anything (CompaniesScreen's starting state). */
 export const DEFAULT_COMPANY_FILTERS: CompanyFilters = { query: "", stage: "", backer: "", hiring: true, sort: "recent" };
