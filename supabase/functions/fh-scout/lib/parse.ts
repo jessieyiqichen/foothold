@@ -51,11 +51,36 @@ export function parseYcCompanies(raw: unknown): Company[] {
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#x27": "'", "#x2F": "/", "#39": "'" };
 /** HN comment HTML to plain text: paragraphs become line breaks, links keep their text, entities are decoded. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<p>/gi, "\n").replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
+  return stripTags(html.replace(/<p>/gi, "\n").replace(/<br\s*\/?>/gi, "\n"))
     .replace(/&(#x27|#x2F|#39|amp|lt|gt|quot);/g, (_, e) => ENTITIES[e] ?? "")
-    .replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+    .replace(/[ \t]+/g, " ")
+    // A run of white space that holds a line break becomes one line break; other runs stay. Same result as
+    // /\s*\n\s*/g, which took time growing with the square of a long run without a line break (50,000 \r: 4 s).
+    .replace(/\s+/g, (run) => (run.includes("\n") ? "\n" : run))
+    .trim();
+}
+
+/** Removes every "<...>" with at least one character inside, from a < to the next >: the result of
+ *  replace(/<[^>]+>/g, ""), which took time growing with the square of the input on many < with no > after them
+ *  (50,000 "<": 3.7 s). Each character is looked at a bounded number of times. The jobs worker has the same function
+ *  (fh-jobs/lib/parse.ts); each worker keeps its own copy so it deploys alone. */
+function stripTags(s: string): string {
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const lt = s.indexOf("<", from);
+    if (lt < 0) break;
+    const gt = s.indexOf(">", lt + 1);
+    if (gt < 0) break; // no > after this <, so none after any later < either
+    if (gt === lt + 1) { // "<>" is not a tag: keep it, and look again after the <
+      out += s.slice(from, lt + 1);
+      from = lt + 1;
+      continue;
+    }
+    out += s.slice(from, lt);
+    from = gt + 1;
+  }
+  return out + s.slice(from);
 }
 
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
@@ -73,7 +98,7 @@ export function parseHeader(text: string): { companyName: string; title: string 
 }
 
 const LOOSE_NAME_MAX = 60;
-/** A first line without "|": "DuckDuckGo - we are looking…", "Acme is hiring a…", "telli (YF F24) - …". The company
+/** A first line without "|": "DuckDuckGo - we are looking...", "Acme is hiring a...", "telli (YF F24) - ...". The company
  *  is what comes before " is hiring", " - " or " (". Null when that part is empty, too long, or has no letter. */
 function looseHeader(first: string): { companyName: string; title: null; location: null } | null {
   const cut = first.search(/\s+(is|are)\s+hiring\b|\s+[-\u2013\u2014]\s+|\s*\(/i);
