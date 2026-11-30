@@ -28,3 +28,42 @@ type Loaded = { kind: "loading" } | { kind: "failed"; message: string } | { kind
 export function rolesMayStart(state: Loaded, signedIn: string | null, owner: string | null, firstVisit: boolean): boolean {
   return state.kind === "ready" && state.profile !== null && signedIn !== null && signedIn === owner && !firstVisit;
 }
+
+/** The layout's read: never throws and never waits past `limitMs`, so a missing setting, a Clerk error or a slow
+ *  database only means the browser reads the profile itself, as before (review, 2026-11-30). */
+export async function readInitialProfileSafely(
+  ask: () => Promise<{ db: Db; userId: string } | null>,
+  limitMs: number,
+): Promise<InitialProfile | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      console.error(`Foothold: the server's profile read took over ${limitMs} ms; the browser reads it instead`);
+      resolve(null);
+    }, limitMs);
+  });
+  const read = (async () => {
+    try {
+      const asked = await ask();
+      return asked ? await readInitialProfile(asked.db, asked.userId) : null;
+    } catch (cause) {
+      console.error(`Foothold: the server could not read the profile: ${cause instanceof Error ? cause.message : String(cause)}`);
+      return null;
+    }
+  })();
+  try {
+    return await Promise.race([read, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What the signed-in Jobs page shows. Nothing but the loading line until Clerk names the person (the roles request
+ *  needs their session, and the first visit needs to know who it is), so a new person never sees "add your resume"
+ *  before being sent to /start (review, 2026-11-30). */
+export function jobsView(state: Loaded, signedIn: string | null, owner: string | null, firstVisit: boolean): "loading" | "failed" | "no-resume" | "roles" {
+  if (state.kind === "failed") return "failed";
+  if (rolesMayStart(state, signedIn, owner, firstVisit)) return "roles";
+  if (state.kind === "ready" && state.profile === null && signedIn !== null && signedIn === owner && !firstVisit) return "no-resume";
+  return "loading";
+}

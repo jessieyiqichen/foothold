@@ -18,7 +18,7 @@ export type ProfileState =
 type Change = (db: Db, userId: string, loaded: Profile) => Promise<Result<Profile>>;
 
 /** The profile as the database holds it, read once the person is known and again whenever asked. With `initial`, the
- *  server's read for this person, it starts ready and is not read again until asked; `owner` says whose it is. */
+ *  server's read for this person, it starts ready, and the browser's read replaces it; `owner` says whose it is. */
 function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: WithDb, initial?: InitialProfile | null) {
   const fromServer = startsFromServer(initial, userId);
   const [state, setState] = useState<ProfileState>(() => (fromServer && initial ? { kind: "ready", profile: initial.profile } : { kind: "loading" }));
@@ -27,19 +27,19 @@ function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: With
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!isLoaded || !userId) return;
-    // The server already read this person's row; read again only when asked, or for someone else
-    if (attempt === 0 && owner === userId && initial?.userId === userId) return;
+    // Read in the browser even when the server already read it: the server's copy can be old (Next reuses a page's
+    // server answer on Back), and a newer row then replaces it (review, 2026-11-30). Nothing waits for this read.
     let live = true;
     withDb(PROFILE_COPY.loadFailed, (db) => loadProfile(db, userId)).then((result) => {
       if (!live) return;
       setOwner(userId);
-      setState(result.ok ? { kind: "ready", profile: result.value } : { kind: "failed", message: result.message });
+      // A failed first read keeps the server's copy on screen rather than replacing a good profile with an error
+      setState((shown) => (result.ok ? { kind: "ready", profile: result.value }
+        : attempt === 0 && shown.kind === "ready" ? shown : { kind: "failed", message: result.message }));
     });
     return () => {
       live = false;
     };
-    // `owner` and `initial` decide only whether the first read is needed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId, attempt, withDb]);
 
   /** Reads again without clearing the screen. */

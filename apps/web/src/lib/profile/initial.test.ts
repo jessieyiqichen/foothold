@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { effectiveHideYears } from "../roles/signalFilters";
-import { rolesArgs, type RoleFilters } from "../roles/filters";
-import { readInitialProfile, rolesMayStart, startsFromServer } from "./initial";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { jobsView, readInitialProfile, readInitialProfileSafely, rolesMayStart, startsFromServer } from "./initial";
 import { loadProfile } from "./store";
 import type { Profile } from "./types";
 
@@ -39,17 +37,6 @@ describe("readInitialProfile (the server's read, before the page)", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await readInitialProfile(dbAnswering({ data: null, error: { message: "timeout" } }), "user_a")).toBeNull();
     log.mockRestore();
-  });
-});
-
-describe("same roles from the server's profile as from the browser's", () => {
-  const filters = { families: null, levels: null, days: 60, query: "", place: "", sort: "fit", hideYears: null } as unknown as RoleFilters;
-
-  it.each([[["entry"]], [["senior"]], [[]]])("sends the same arguments for levels %j", (levels) => {
-    const fromServer = profile({ levels: levels as Profile["levels"] });
-    const fromBrowser = profile({ levels: levels as Profile["levels"] });
-    expect(rolesArgs(filters, 0, fromServer.levels)).toEqual(rolesArgs(filters, 0, fromBrowser.levels));
-    expect("p_hide_years" in rolesArgs(filters, 0, fromServer.levels)).toBe(effectiveHideYears(filters, levels));
   });
 });
 
@@ -95,5 +82,64 @@ describe("rolesMayStart", () => {
   it("does not start without a profile, or while it loads", () => {
     expect(rolesMayStart({ kind: "ready", profile: null }, "user_a", "user_a", false)).toBe(false);
     expect(rolesMayStart({ kind: "loading" }, "user_a", "user_a", false)).toBe(false);
+  });
+});
+
+describe("readInitialProfileSafely (the layout's read, which must never break the page)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("hands over the profile when the read works", async () => {
+    const asked = async () => ({ db: dbAnswering({ data: row, error: null }), userId: "user_a" });
+    expect((await readInitialProfileSafely(asked, 3000))?.userId).toBe("user_a");
+  });
+
+  it("hands over nothing for a signed-out request", async () => {
+    expect(await readInitialProfileSafely(async () => null, 3000)).toBeNull();
+  });
+
+  it("hands over nothing, and logs, when getting the database throws", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await readInitialProfileSafely(async () => { throw new Error("no settings"); }, 3000)).toBeNull();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it("gives up after the time limit, so a slow database never holds the page", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const pending = readInitialProfileSafely(() => new Promise(() => {}), 3000);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await pending).toBeNull();
+    log.mockRestore();
+  });
+});
+
+describe("jobsView (what the signed-in Jobs page shows)", () => {
+  const ready = (p: Profile | null) => ({ kind: "ready" as const, profile: p });
+
+  it("shows the loading line until Clerk names the person, even with no profile (no 'add your resume' flash)", () => {
+    expect(jobsView(ready(null), null, "user_a", false)).toBe("loading");
+    expect(jobsView(ready(profile()), null, "user_a", false)).toBe("loading");
+  });
+
+  it("shows the loading line while a first visit is sent to /start", () => {
+    expect(jobsView(ready(null), "user_a", "user_a", true)).toBe("loading");
+    expect(jobsView(ready(profile()), "user_a", "user_a", true)).toBe("loading");
+  });
+
+  it("shows the roles once Clerk names the profile's owner", () => {
+    expect(jobsView(ready(profile()), "user_a", "user_a", false)).toBe("roles");
+  });
+
+  it("asks for a resume only when the owner truly has none and no first visit is pending", () => {
+    expect(jobsView(ready(null), "user_a", "user_a", false)).toBe("no-resume");
+  });
+
+  it("never shows another person's profile", () => {
+    expect(jobsView(ready(profile()), "user_b", "user_a", false)).toBe("loading");
+  });
+
+  it("passes a failure through", () => {
+    expect(jobsView({ kind: "failed", message: "x" }, "user_a", null, false)).toBe("failed");
   });
 });

@@ -2,7 +2,7 @@
 
 import { useSession } from "@clerk/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { createBrowserDb } from "@/lib/db/client";
 import { fail, type Result } from "@/lib/profile/types";
 
@@ -14,8 +14,10 @@ export type WithDb = <T>(message: string, run: (db: SupabaseClient) => Promise<R
 export function useSessionDb(): { isLoaded: boolean; userId: string | null; withDb: WithDb } {
   const { isLoaded, session } = useSession();
   // The client asks for a token on each request, so it reads the current session rather than the one it started with
+  // A layout effect, so it is set before any child's effect asks for data in the commit where Clerk turns ready
+  // (review, 2026-11-30: Jobs' roles now go out in that same commit)
   const sessionRef = useRef(session);
-  useEffect(() => {
+  useLayoutEffect(() => {
     sessionRef.current = session;
   }, [session]);
 

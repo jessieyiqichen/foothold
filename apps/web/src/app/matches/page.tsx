@@ -6,8 +6,6 @@ import { AppShell } from "@/components/ui/AppShell";
 import { MATCHES_COPY } from "@/lib/matches/copy";
 import { cachedJobsSnapshot, cachedWithin } from "@/lib/public/cached";
 import { isDefaultView } from "@/lib/public/snapshot";
-import { serverDbForRequest } from "@/lib/db/server";
-import { readInitialProfile } from "@/lib/profile/initial";
 
 export const metadata: Metadata = { title: "Jobs · Foothold" };
 
@@ -21,7 +19,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
   return (
     <AppShell>
       <Suspense fallback={<p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}>
-        {userId ? <SignedInJobs /> : <SignedOutJobs searchParams={searchParams} />}
+        {userId ? <MatchesScreen /> : <SignedOutJobs searchParams={searchParams} />}
       </Suspense>
     </AppShell>
   );
@@ -33,11 +31,3 @@ async function SignedOutJobs({ searchParams }: Pick<PageProps<"/matches">, "sear
   return <MatchesScreen publicStart={{ roles: snapshot?.roles ?? null, stats: snapshot?.stats ?? null }} />;
 }
 
-/** The signed-in person's profile is read here, as them, while the browser loads Clerk, so the roles go out as soon as
- *  Clerk is ready instead of after a second read (speed work, 2026-11-30). A failed read hands nothing over and the
- *  browser reads the profile itself, as before. */
-async function SignedInJobs() {
-  const asked = await serverDbForRequest();
-  const initialProfile = asked ? await readInitialProfile(asked.db, asked.userId) : null;
-  return <MatchesScreen initialProfile={initialProfile} />;
-}
