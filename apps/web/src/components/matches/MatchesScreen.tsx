@@ -94,7 +94,7 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
           {ready.page.matches.length === 0 && mode === "public" && (
             <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
-          <ul className="flex flex-col">{ready.page.matches.map((match) => <MatchRow key={match.id} match={match} personal={mode === "mine"} />)}</ul>
+          <ul className="flex flex-col">{ready.page.matches.map((match) => <MatchRow key={match.id} match={match} />)}</ul>
           {hasMore({ asked: ready.asked, total: ready.page.total }) && (
             <div className="flex flex-col items-start gap-2 pt-2">
               {more === "failed" && <p role="alert" className="font-bold text-danger">{MATCHES_COPY.moreFailed}</p>}

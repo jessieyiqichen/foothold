@@ -16,8 +16,6 @@ export const MATCHES_COPY = {
   noResume: "Add your resume first, your matches are found from it",
   toProfile: "Add your resume",
 
-  why: "Why this is here",
-  noShared: "It is the kind of work you picked",
   posting: "Posting",
   newTab: "(opens in a new tab)",
   showingMore: "Loading more…",

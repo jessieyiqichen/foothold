@@ -4,16 +4,16 @@ import { familyLabel, levelLabel, MATCHES_COPY, placesLine, postedLine } from "@
 import { familyTileClass, LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import type { Match } from "@/lib/matches/types";
 import { SignalLine } from "@/components/roles/SignalLine";
-import { LINK, PRESSABLE, PRESSABLE_KEYS, PRESSABLE_LINK, TAG_FACT } from "@/components/ui/styles";
+import { LINK, PRESSABLE, PRESSABLE_KEYS, PRESSABLE_LINK } from "@/components/ui/styles";
 
 const TITLE = `break-words ${PRESSABLE_LINK}`;
-const SKILL = TAG_FACT;
 
 /** One role, straight and dense like a ranking row on Builder's Board: no tape, no tilt. The title, in the grotesk,
  *  opens the company's page with this role chosen (user, 2026-11-21); the posting itself is a quiet link in the meta line. One mono meta line;
- *  the family and level as two small flat tiles; the shared skills, the reason it is listed, as quiet chips. */
-/** `personal` false for a signed-out visitor: there is no "why this is here" without a resume. */
-export function MatchRow({ match, personal = true }: { match: Match; personal?: boolean }) {
+ *  the family and level as two small flat tiles. */
+/** The shared skills ("Why this is here") are not on the row any more (user, 2026-11-30, option B, after the TA found
+ *  the row's labels hard to read): the row shows the kind of work and the level; why a role fits is on its page. */
+export function MatchRow({ match }: { match: Match }) {
   const details = [match.companyName, placesLine(match.locations), postedLine(match.postedAt)].filter(Boolean).join(" · ");
   return (
     <li className={`${PRESSABLE} flex min-w-0 flex-col gap-1.5 border-b border-hairline py-3.5 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:gap-x-10`}>
@@ -42,17 +42,6 @@ export function MatchRow({ match, personal = true }: { match: Match; personal?: 
           <span className={familyTileClass(match.family)}>{familyLabel(match.family)}</span>
           <span className={LEVEL_TILE_CLASS}>{levelLabel(match.level)}</span>
         </p>
-        {personal && <div className="flex flex-wrap items-center gap-1.5">
-          {/* Said once to a screen reader, as the list's name */}
-          <span aria-hidden="true" className="font-mono text-note text-muted">{MATCHES_COPY.why}</span>
-          {match.shared.length === 0 ? (
-            <span className="font-mono text-note text-ink">{MATCHES_COPY.noShared}</span>
-          ) : (
-            <ul aria-label={MATCHES_COPY.why} className="flex flex-wrap gap-1.5">
-              {match.shared.map((skill) => <li key={skill} className={SKILL}>{skill}</li>)}
-            </ul>
-          )}
-      </div>}
       </div>
     </li>
   );
