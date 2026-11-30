@@ -3,12 +3,13 @@
 //                  (packages/core/src/roles.ts), or from none. When a call finds fewer than it asked for, nothing is
 //                  left: it then recounts how many postings carry each skill tag (fh_tag_counts), which the match
 //                  query uses to make rare tags worth more. A call with nothing to label reads once and writes
-//                  nothing: the function has no key of its own, so a stranger's call must cost next to nothing.
+//                  nothing. Every call needs the worker key (header x-fh-worker-key, ../_shared/workerKey.ts).
 //                  After a re-tag, the lead recounts by running fh_refresh_tag_counts() in the database.
 // It writes with the project's secret key, which Supabase gives the function on its own servers.
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { pickLimit, reachedEnd, readPostings, shouldRecount, withRoles } from "./lib/batch.ts";
+import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 import { familyOf, levelOf, ROLES_VERSION } from "../../../packages/core/src/roles.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
@@ -41,11 +42,13 @@ async function runRoles(db: SupabaseClient, limit: number) {
 
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
+  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+  // Only a caller with the worker key (header x-fh-worker-key, checked against the Vault): 401 and nothing done otherwise.
+  if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
   let body: { limit?: unknown };
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   if (typeof body !== "object" || body === null) return json({ ok: false, error: "body must be a JSON object" }, 400);
 
-  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   const started = new Date();
   let out: Record<string, unknown> = {};
   let written = 0;

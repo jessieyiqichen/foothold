@@ -1,15 +1,17 @@
 // Foothold Scout. Supabase Cron calls it with {"source":"yc"} weekly and {"source":"hn"} daily; it can also be called
 // by hand. It reads one source, keeps every valid row, writes them keyed on (source, source_id), links HN postings to
 // YC companies of the same name, and records the run. It writes with the project's secret key, which Supabase gives
-// the function on its own servers: it is never in code. It has no key of its own, so anyone can call it: the request
-// chooses only the source, from two names, and carries no number to cap; a call that writes nothing leaves no fh_runs
-// row, and a failure tells the caller only that it failed (../_shared/reply.ts).
+// the function on its own servers: it is never in code. Every call must carry the worker key (header x-fh-worker-key,
+// checked against the Vault; ../_shared/workerKey.ts) or it is refused with 401 before anything is fetched or written.
+// The request chooses only the source, from two names, and carries no number to cap; a call that writes nothing leaves
+// no fh_runs row, and a failure tells the caller only that it failed (../_shared/reply.ts).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fetchHnThread, fetchYc, latestHiringThreadId } from "./lib/fetch.ts";
 import { parseHnThread, parseYcCompanies } from "./lib/parse.ts";
 import { linkPostings, upsertCompanies, upsertPostings } from "./store.ts";
 import { reply } from "../_shared/reply.ts";
+import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -32,10 +34,11 @@ Deno.serve(async (req) => {
     console.error(JSON.stringify({ ok: false, error: "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing" }));
     return json({ ok: false }, 500);
   }
+  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+  if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
   const source = await readSource(req);
   if (!source) return json({ ok: false, error: 'body must be {"source":"yc"} or {"source":"hn"}' }, 400);
 
-  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   const started = new Date();
   let written = 0;
   let linked = 0;

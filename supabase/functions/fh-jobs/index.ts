@@ -12,8 +12,9 @@
 //                                  A repeat with nothing to link writes nothing, not even a run row
 // Only company lists come from the VC boards; the roles always come from the company's own board.
 // It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
-// own, so anyone can call it: every limit is capped (lib/request.ts), a call that writes nothing leaves no fh_runs
-// row, and a failure tells the caller only that it failed (../_shared/reply.ts).
+// own, so every call must carry the worker key (header x-fh-worker-key, checked against the Vault; ../_shared/workerKey.ts)
+// or it is refused with 401 and nothing is read or written. Every limit is capped (lib/request.ts), a call that writes
+// nothing leaves no fh_runs row, and a failure tells the caller only that it failed (../_shared/reply.ts).
 
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import {
@@ -23,6 +24,7 @@ import { runHnCompanies, runPeople } from "./hn.ts";
 import { settleLimited } from "./lib/pool.ts";
 import { pickLimit, readTask } from "./lib/request.ts";
 import { reply } from "../_shared/reply.ts";
+import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 import { labelled, listedCount, planRefresh, type StoredRole } from "./lib/refresh.ts";
 import { SKILLS_VERSION } from "../../../packages/core/src/skills.ts";
 import { tagsOf } from "../../../packages/core/src/tags.ts";
@@ -250,13 +252,14 @@ async function runTag(db: SupabaseClient, limit: number) {
 
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
+  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
+  if (!(await callerAllowed(req.headers, viaDatabase(db)))) return json(DENIED.body, DENIED.status);
   let body: unknown;
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   const task = readTask(body);
   if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people" or "hn-companies"' }, 400);
   const args = body as { board?: unknown; limit?: unknown };
 
-  const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
   const started = new Date();
   let out: Record<string, unknown> = {};
   let written = 0; // rows this call wrote or changed; a call that wrote none leaves no run row
