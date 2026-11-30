@@ -73,6 +73,31 @@ functions, with emails taken out of quotes.
 `signals` shape (keys absent when unknown):
 `{"years":{"min":4,"required":true,"quote":"..."},"salary":{"min":120000,"max":160000,"currency":"USD","period":"year","ote":false,"quote":"..."},"visa":{"value":"sponsors","quote":"..."},"equity":{"quote":"..."},"k401":{"quote":"..."}}`
 
+## Requirements (v3, 2026-11-29): sponsorship, OPT/CPT, citizenship or clearance, relocation
+
+For Clera-style Requirements filters and the role page's fit checklist. The user agreed these definitions one at a time
+on 2026-11-29, each with real posting sentences:
+
+| Signal | yes | no | unclear | not_stated |
+|---|---|---|---|---|
+| `sponsorship` | Sponsors, including conditionally ("may sponsor", "for exceptional candidates", "decisions made individually") | Will not sponsor; H-1B transfers only, no new petitions; "authorized to work without sponsorship now or in the future" | The post says something the rules cannot settle (a clash, a bare "Visa sponsorship" heading, a refusal with an exception, transfers alone) | Silence |
+| `opt_cpt` | Explicitly accepts or supports OPT, STEM OPT or CPT | Explicitly lists OPT/CPT among statuses it cannot support | As above | Silence, or only "no sponsorship now or in the future" (never inferred); CPT as a medical code or certificate never counts |
+| `citizenship` | US citizens, green-card holders or US persons only; ITAR or export control; a US clearance held or obtainable | Explicitly not required, or the post sponsors visas (`basis: "sponsorship"`, quoting that sentence) | As above | Silence; a clearance only preferred; a named foreign clearance |
+| `relocation` | Support offered, including "for qualifying employees" | Explicitly none | As above | Silence; "must be willing to relocate" |
+
+Shape, inside each role's `signals`: `"requirements": {"sponsorship": {"value": "yes", "quote": "..."}, "opt_cpt": {...},
+"citizenship": {"value": "no", "quote": "...", "basis": "sponsorship"}, "relocation": {...}}`. `requirements` is absent when
+the posting has not been read at version 3 (no row, an older row, or a row written empty by the safety check); when
+present, all four keys are there; yes, no and unclear carry a quote, not_stated does not. `visa` is derived from these
+(sponsors = sponsorship yes; citizens_only = citizenship yes; no_sponsorship = sponsorship no and citizenship not yes).
+
+Filters (all default null; each hides only roles whose post explicitly contradicts it, so not_stated and unclear stay
+in): `p_hide_no_sponsor`, `p_opt_cpt`, `p_no_citizenship`, `p_relocation`, `p_max_years` (1, 3, 5 or 9: hides required
+years above N). Counts for those five come from `fh_requirement_facets` (called when the Requirements menu opens), not
+from `fh_roles_facets`, which keeps its old plan (220 ms against 240 ms, measured 2026-11-29). `fh_roles_loosen` returns,
+for each active filter, the role count with only that filter removed (called when matches are zero or few; 332 ms warm
+in a measured case). Measured precision: `evals/signals/precision-v3.md`.
+
 ## Measuring
 
 `evals/signals/`: 120 open job-board postings (stratified, `sample-ids.txt`) plus the 40 in `evals/new-grad/`. The
