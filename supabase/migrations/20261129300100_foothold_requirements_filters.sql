@@ -5,7 +5,8 @@
 --
 -- New parameters on fh_roles, fh_roles_facets and fh_public_roles, appended last, all default null (= off):
 --   p_hide_no_sponsor boolean, p_opt_cpt boolean, p_no_citizenship boolean, p_relocation boolean, p_max_years integer.
--- Each one that is true hides only roles whose post explicitly contradicts it; not stated and not-yet-read rows stay:
+-- Each one that is true hides only roles whose post explicitly contradicts it; unclear, not stated and not-yet-read
+-- rows stay:
 --   p_hide_no_sponsor hides sponsorship = 'no'; p_opt_cpt hides opt_cpt = 'no'; p_no_citizenship hides citizenship =
 --   'yes'; p_relocation hides relocation = 'no'; p_max_years (1, 3, 5 or 9 only; any other value matches nothing, like a
 --   wrong id elsewhere) hides years_required and years_min > p_max_years. fh_signals_filter cleans them, one place.

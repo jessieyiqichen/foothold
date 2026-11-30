@@ -4,7 +4,7 @@
 // is not stated; equal-opportunity lines never count; no for an explicit statement that it is not required. (The
 // other way to no, sponsorship yes, is in requirements.ts.) No Deno or Node imports.
 
-import { clausesOf, EEO, isQuestion, joinReadings, plain, type Reading } from "./reqwords.ts";
+import { clausesOf, EEO, isQuestion, joinReadings, labelAnswer, plain, type Reading } from "./reqwords.ts";
 
 const CITIZEN_SRC = String.raw`(?:\b(?:U\.?S\.?|United States|American) (?:citizens?|citizenship|persons?|nationals?)\b|green[- ]card holders?|(?:lawful )?permanent residents?)`;
 const ONLY_SRC = String.raw`\b(?:only|must|required?|requires|requirement|mandatory|need to be|eligib\w*|restricted to|limited to)\b`;
@@ -39,5 +39,7 @@ function clauseReading(c: string): Reading | null {
 /** What one sentence says about a citizenship or clearance requirement; null when it says nothing. */
 export function citizenshipIn(sentence: string): Reading | null {
   if (EEO.test(sentence) || isQuestion(sentence)) return null;
+  const answered = labelAnswer(sentence, (label) => /citizen|clearance/i.test(label));
+  if (answered !== null) return answered;
   return joinReadings(clausesOf(plain(sentence)).map(clauseReading));
 }

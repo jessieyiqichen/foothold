@@ -5,7 +5,7 @@
 // work-authorization words: medical billing ("ICD-10, CPT, HCPCS"), "CPT coding" and phlebotomy certificates never
 // count. No Deno or Node imports.
 
-import { clausesOf, EEO, isImmigrationDuty, isQuestion, joinReadings, NEGATIVE, plain, type Reading } from "./reqwords.ts";
+import { clausesOf, EEO, isImmigrationDuty, isQuestion, joinReadings, labelAnswer, NEGATIVE, plain, type Reading } from "./reqwords.ts";
 
 /** Case-sensitive: "opt in" is not OPT, nor is "OPT-IN" */
 const OPT = /\b(?:STEM[- ])?OPT\b(?![- ](?:IN|OUT|in|out)\b)/;
@@ -44,6 +44,8 @@ export function optCptIn(sentence: string, prevRefuses: boolean): Reading | null
   if (EEO.test(sentence) || isQuestion(sentence) || isImmigrationDuty(sentence)) return null;
   const t = plain(sentence);
   if (!namesOptCpt(t)) return null;
+  const answered = labelAnswer(t, namesOptCpt);
+  if (answered !== null) return answered;
   const naming = clausesOf(t).filter(namesOptCpt);
   const readings = (naming.length > 0 ? naming : [t]).map(clauseReading);
   const joined = joinReadings(readings);

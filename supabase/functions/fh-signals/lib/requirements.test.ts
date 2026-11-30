@@ -49,13 +49,13 @@ describe("sponsorship", () => {
   it("transfers named without a refusal cannot be told by the rules: pending", () => {
     const t = "We can support H1B transfers.";
     const s = extractSignals(t);
-    expect(s.requirements.sponsorship).toBeNull();
+    expect(s.requirements.sponsorship).toEqual({ value: "unclear", quote: t });
     expect(s.pending).toEqual([{ kind: "sponsorship", sentence: t }]);
   });
-  it("'may be considered' beside a separate 'we do not sponsor' goes to the model and stores nothing", () => {
+  it("'may be considered' beside a separate 'we do not sponsor' goes to the model, stored as unclear with the first sentence", () => {
     const t = "Sponsorship may be considered for senior hires. We do not sponsor visas.";
     const s = extractSignals(t);
-    expect(s.requirements.sponsorship).toBeNull();
+    expect(s.requirements.sponsorship).toEqual({ value: "unclear", quote: "Sponsorship may be considered for senior hires." });
     expect(s.visa).toBeNull();
     expect(s.pending).toEqual([
       { kind: "sponsorship", sentence: "Sponsorship may be considered for senior hires." },
@@ -139,11 +139,11 @@ describe("citizenship", () => {
     const t = "We build tools. We may sponsor visas for this role.";
     expect(req(t).citizenship).toEqual({ value: "no", quote: "We may sponsor visas for this role.", basis: "sponsorship" });
   });
-  it("citizens only beside sponsorship yes clashes: both go to the model and nothing is stored", () => {
+  it("citizens only beside sponsorship yes clashes: both go to the model, both stored as unclear", () => {
     const t = "Must be a US citizen. We sponsor H-1B visas.";
     const s = extractSignals(t);
-    expect(s.requirements.sponsorship).toBeNull();
-    expect(s.requirements.citizenship).toBeNull();
+    expect(s.requirements.sponsorship).toEqual({ value: "unclear", quote: "We sponsor H-1B visas." });
+    expect(s.requirements.citizenship).toEqual({ value: "unclear", quote: "Must be a US citizen.", basis: "stated" });
     expect(s.visa).toBeNull();
     expect(s.pending).toEqual([{ kind: "sponsorship", sentence: "We sponsor H-1B visas." }, { kind: "citizenship", sentence: "Must be a US citizen." }]);
   });
@@ -310,7 +310,7 @@ describe("v3 hand-check fixes (synthetic)", () => {
   it("'US citizen / visa only' is not citizens only: the model decides", () => {
     const t = "Visa: US citizen / visa only";
     const s = extractSignals(t);
-    expect(s.requirements.citizenship).toBeNull();
+    expect(s.requirements.citizenship).toEqual({ value: "unclear", quote: t, basis: "stated" });
     expect(s.pending).toContainEqual({ kind: "citizenship", sentence: t });
   });
   it("a named foreign clearance is not the US signal; US and unqualified clearances still are", () => {
@@ -326,5 +326,40 @@ describe("v3 hand-check fixes (synthetic)", () => {
       "Candidates must be eligible for work authorization through a sponsorship path that Acme is able to support.",
       "Sponsorship decisions are made individually.",
     ]) expect(value(t, "sponsorship"), t).toBe("yes");
+  });
+});
+
+// Reviewer's findings, 2026-11-29 (all SYNTHETIC strings, shaped like the reviewer's examples)
+describe("label then answer decides the value", () => {
+  it("a trailing No / None / N/A / Not available / Not offered / Unavailable is no, for every kind", () => {
+    for (const t of ["Visa sponsorship: No", "Visa Sponsorship: None", "H-1B sponsorship: No", "Visa sponsorship (No)", "Visa sponsorship: N/A",
+      "Visa sponsorship - Not offered", "Visa sponsorship: Not available", "Visa sponsorship – Unavailable"]) {
+      expect(req(t).sponsorship, t).toEqual({ value: "no", quote: t });
+    }
+    for (const t of ["Relocation assistance: No", "Relocation support: None", "Relocation: N/A"]) expect(req(t).relocation, t).toEqual({ value: "no", quote: t });
+    expect(req("US Citizenship required: No").citizenship).toEqual({ value: "no", quote: "US Citizenship required: No", basis: "stated" });
+    expect(req("OPT/CPT accepted: No").opt_cpt).toEqual({ value: "no", quote: "OPT/CPT accepted: No" });
+  });
+  it("a trailing Yes / Available / Offered is yes", () => {
+    expect(req("Visa sponsorship: Yes").sponsorship).toEqual({ value: "yes", quote: "Visa sponsorship: Yes" });
+    expect(req("Relocation assistance: Available").relocation).toEqual({ value: "yes", quote: "Relocation assistance: Available" });
+    expect(req("US Citizenship required: Yes").citizenship).toMatchObject({ value: "yes", basis: "stated" });
+    expect(req("OPT/CPT accepted: Yes").opt_cpt).toEqual({ value: "yes", quote: "OPT/CPT accepted: Yes" });
+  });
+  it("a refusal after the topic is no", () => {
+    expect(value("Visa sponsorship is unfortunately not something we can offer.", "sponsorship")).toBe("no");
+    expect(value("Relocation assistance is sadly not something we provide.", "relocation")).toBe("no");
+    expect(value("We sponsor visas for people who do not yet have work authorization.", "sponsorship")).toBe("yes");
+  });
+  it("a refusal with an exception cannot be told by the rules: unclear, sent to the model", () => {
+    const t = "We do not sponsor visas except for exceptional candidates.";
+    const s = extractSignals(t);
+    expect(s.requirements.sponsorship).toEqual({ value: "unclear", quote: t });
+    expect(s.visa).toBeNull();
+    expect(s.pending).toEqual([{ kind: "sponsorship", sentence: t }]);
+  });
+  it("unclear contributes nothing to visa", () => {
+    expect(extractSignals("We can support H1B transfers.").visa).toBeNull();
+    expect(extractSignals("We can support H1B transfers. Must be a US citizen.").visa).toEqual({ value: "citizens_only", quote: "Must be a US citizen." });
   });
 });

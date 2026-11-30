@@ -3,7 +3,7 @@
 // no; an explicit refusal ("not eligible for visa sponsorship", "authorized to work without sponsorship now or in the
 // future") is no; silence is not stated. No Deno or Node imports.
 
-import { clausesOf, EEO, isImmigrationDuty, isQuestion, joinReadings, NEGATIVE, plain, type Reading } from "./reqwords.ts";
+import { clausesOf, EEO, isImmigrationDuty, isQuestion, joinReadings, labelAnswer, NEGATIVE, plain, type Reading } from "./reqwords.ts";
 
 const SPONSOR_WORD = /sponsor|\bH-?1-?B\b|\bPERM\b|green card (?:process|application|sponsorship)|\bvisa (?:support|assistance)\b/i;
 /** Sponsorship that is not a visa: company-sponsored health cover, sponsored events, event sponsorships */
@@ -13,7 +13,10 @@ const TOPIC = String.raw`(?:sponsor|\bH-?1-?B\b|\bvisas?\b|\bPERM\b|green cards?
 /** A refusal close before the topic ("unable to provide visa sponsorship"), not one about something else earlier in a
  *  long sentence ("we can't guarantee any outcome, we've sponsored teammates") */
 const NEAR_NEGATIVE = new RegExp(`${NEGATIVE.source}[^.;]{0,40}${TOPIC}`, "i");
-const NEGATIVE_AFTER = /sponsor\w*[^.]{0,40}\b(?:not (?:available|offered|provided|possible)|unavailable|is not|isn(?:'|’)t)\b/i;
+const NEGATIVE_AFTER = /sponsor\w*[^.]{0,40}\b(?:not (?:available|offered|provided|possible)|unavailable|is not|isn(?:'|’)t)\b|sponsor\w*\s+(?:is|are|will be|would be)\s+(?:\w+\s+){0,2}not\b/i;
+/** A refusal with an exception ("do not sponsor visas except for exceptional candidates"): the rules cannot tell */
+const EXCEPTION = /\bexcept\b|\bunless\b|\bother than\b|\bexceptions?\b/i;
+const LABEL_TOPIC = (label: string) => /sponsor|\bvisas?\b|\bH-?1-?B\b/i.test(label);
 /** A hedge: "accommodations for visa sponsorship may not be within our capability" */
 const HEDGE = /sponsor\w*[^.;]{0,30}\b(?:may|might) not\b/i;
 /** Something sponsored besides transfers: a visa, a green card, sponsorship itself */
@@ -38,7 +41,7 @@ const TRANSFER = /\btransfers?\b/i;
 function clauseReading(c: string): Reading | null {
   if (!SPONSOR_WORD.test(c)) return null;
   if (HEDGE.test(c)) return "unsure";
-  if (NEAR_NEGATIVE.test(c) || NEGATIVE_AFTER.test(c)) return "no";
+  if (NEAR_NEGATIVE.test(c) || NEGATIVE_AFTER.test(c)) return EXCEPTION.test(c) ? "unsure" : "no";
   if (CANDIDATE_NEEDS.test(c)) return null;
   return POSITIVE.test(c) || CONDITIONAL.test(c) ? "yes" : null;
 }
@@ -61,6 +64,8 @@ export function sponsorshipIn(sentence: string): Reading | null {
   if (EEO.test(sentence) || isQuestion(sentence) || WHETHER.test(sentence)) return null;
   const t = plain(sentence).trim();
   if (isImmigrationDuty(t)) return null;
+  const answered = labelAnswer(t, LABEL_TOPIC);
+  if (answered !== null) return answered;
   if (FUTURE_AUTH.test(t) && NEEDS.test(t) && NEGATIVE.test(t)) return "no";
   if (!aboutVisas(t)) return null;
   if (LABEL.test(t) && !STATES.test(t)) return LABEL_NOUN.test(t) ? null : "unsure";

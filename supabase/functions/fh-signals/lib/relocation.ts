@@ -3,14 +3,14 @@
 // to provide visa sponsorship or relocation"); "must be willing to relocate" or "open to relocating" without support
 // is not stated. No Deno or Node imports.
 
-import { clausesOf, isQuestion, joinReadings, type Reading } from "./reqwords.ts";
+import { clausesOf, isQuestion, joinReadings, labelAnswer, type Reading } from "./reqwords.ts";
 
 const RELOC = /\breloc\w*/i;
 const OFFER_NOUN = /\breloc\w*\s+(?:\w+\s+)?(?:assist\w*|support\w*|packages?|stipends?|bonus(?:es)?|benefits?|reimburs\w*|allowances?|budgets?|expenses?|costs?|coverage|help|funds?)\b/i;
 const OFFER_VERB = /\b(?:offer\w*|provid\w*|cover\w*|pay\w*|includ\w*|reimburs\w*|support\w*|help\w* with|assist\w* with)\b[^.;]{0,40}\breloc\w*|\breloc\w*[^.;]{0,30}\b(?:available|offered|provided|covered|paid|included|supported|reimbursed)\b/i;
 /** The clause describes the job's own work on relocation (an HR or moving role), not an offer to the candidate */
 const TASK = /^(?:manag|coordinat|administ|overs[e]{1,2}|process|handl|plan|organi[sz]|facilitat|lead|own|run|execut|partner|work with)\w*\b|\breloc\w* services\b/i;
-const NEG_RELOC = /\b(?:no|not|unable|cannot|can(?:'|’)t|won(?:'|’)t|will not|don(?:'|’)t|do not|does not|doesn(?:'|’)t|isn(?:'|’)t|is not|are not|aren(?:'|’)t|without)\b[^.;]{0,60}\breloc\w*|\breloc\w*[^.;]{0,40}\b(?:not (?:available|offered|provided|possible|supported|covered|included|eligible)|unavailable)\b/i;
+const NEG_RELOC = /\b(?:no|not|unable|cannot|can(?:'|’)t|won(?:'|’)t|will not|don(?:'|’)t|do not|does not|doesn(?:'|’)t|isn(?:'|’)t|is not|are not|aren(?:'|’)t|without)\b[^.;]{0,60}\breloc\w*|\breloc\w*[^.;]{0,40}\b(?:not (?:available|offered|provided|possible|supported|covered|included|eligible)|unavailable)\b|\breloc\w*\s+(?:\w+\s+)?(?:is|are|will be)\s+(?:\w+\s+){0,2}not\b/i;
 /** The candidate's move, not the employer's help: "willing to relocate", "no relocation required" */
 const CANDIDATE_SIDE = /\b(?:need|needs|have|has|required?|requirement|necessary|expected|willing|open|able|ready|must|asked)\b[^.;]{0,15}\breloc\w*|\breloc\w*\s+(?:is\s+)?(?:not\s+)?(?:required|necessary|needed|expected|mandatory)\b/i;
 
@@ -25,5 +25,7 @@ function clauseReading(c: string): Reading | null {
 /** What one sentence says about relocation support; null when it says nothing. */
 export function relocationIn(sentence: string): Reading | null {
   if (isQuestion(sentence) || !RELOC.test(sentence)) return null;
+  const answered = labelAnswer(sentence, (label) => RELOC.test(label));
+  if (answered !== null) return answered;
   return joinReadings(clausesOf(sentence).map(clauseReading));
 }

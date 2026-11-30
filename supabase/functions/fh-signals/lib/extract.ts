@@ -30,7 +30,7 @@ export type { FlagValue, ReqPending, Requirements, SalaryValue, VisaValue, Years
 export function extractSignals(text: string): Signals {
   const segments = segmentsOf(typeof text === "string" ? text : "");
   const years = yearsOf(segments);
-  const req = requirementsOf(segments);
+  const req = requirementsOf(segments, typeof text === "string" ? text : "");
   return {
     years: years.years,
     salary: salaryOf(segments),

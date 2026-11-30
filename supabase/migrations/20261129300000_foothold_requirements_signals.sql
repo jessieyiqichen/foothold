@@ -3,9 +3,12 @@
 -- (20261129300100_foothold_requirements_filters.sql) adds the filters to the roles lists and their counts; apply this
 -- file first. Two files rather than one only to keep each under 400 lines.
 --
--- What: four signals read from fh_postings.text, each yes / no / not stated (null here) with the sentence it comes
--- from, copied character for character, 1 to 400 characters; rules first, the model (fh-signals' model task) only for
--- sentences the rules cannot settle, as visa in v2. SIGNALS_VERSION becomes 3, so the rules task reads every open
+-- What: four signals read from fh_postings.text, each yes / no / unclear / not stated (null here) with the sentence it
+-- comes from, copied character for character, 1 to 400 characters; rules first, the model (fh-signals' model task)
+-- only for sentences the rules cannot settle, as visa in v2. unclear (the user's decision, 2026-11-29): the post says
+-- something the rules cannot settle, or its sentences disagree; the rules store unclear with the first such sentence
+-- and send them to the model, which sets yes or no, keeps unclear, or finds nothing there (not stated). The filters
+-- treat unclear like not stated: only an explicit contradiction hides a role. SIGNALS_VERSION becomes 3, so the rules task reads every open
 -- posting again once the new worker is deployed.
 -- Why: students on F-1 visas, and anyone who cannot move without help, need to know what a role asks of them before
 -- they spend time on it.
@@ -28,10 +31,15 @@
 -- citizens_only <=> citizenship yes (stated); no_sponsorship <=> sponsorship no and citizenship not yes.
 --
 -- Shape added to fh_signals_json (agreed with the lead and web-ui; every caller of fh_signals_json gets it):
---   "requirements": {"sponsorship": {"value": "yes"|"no"|"not_stated", "quote": "..."}, "opt_cpt": {...},
+--   "requirements": {"sponsorship": {"value": "yes"|"no"|"unclear"|"not_stated", "quote": "..."}, "opt_cpt": {...},
 --                    "citizenship": {"value": ..., "quote": "...", "basis": "stated"|"sponsorship"}, "relocation": {...}}
--- absent when the posting has no row or its row is older than version 3 (not read yet); when present all four keys are
--- there; quote (and basis) exactly when value is yes or no; public callers (p_strip_emails) strip emails from quotes.
+-- absent when the posting has no row, its row is older than version 3 (not read yet), or its row was written empty by
+-- fh_set_signals' safety path (`emptied`: a quote was not in the text, so nothing was read; showing "not stated" there
+-- would be a claim the post never made); when present all four keys are there; quote exactly when value is yes, no
+-- or unclear (basis with citizenship then); public callers (p_strip_emails) strip emails from quotes.
+--
+-- Apply this file BEFORE deploying the v3 worker: the v2 fh_set_signals would stamp the worker's rows version 3 while
+-- dropping the requirement keys it does not know, so they would read as "not stated".
 --
 -- Security: no policy, grant or owner changes. fh_set_signals stays a service-role-only definer function with the same
 -- refusal rules; fh_signals_json stays executable by authenticated only, and the public definer functions call it.
@@ -40,18 +48,20 @@
 
 -- 1. The columns ----------------------------------------------------------------------------------------------------
 
--- 'yes' or 'no', null = not stated; a value never without its quote. A v2 row (version 2) has them all null, which the
--- reads show as "not read yet". Adding nullable columns with no default rewrites nothing.
+-- 'yes', 'no' or 'unclear', null = not stated; a value never without its quote. A v2 row (version 2) has them all null,
+-- which the reads show as "not read yet". emptied: the row was written empty by fh_set_signals' safety path. Adding
+-- nullable columns, and a not-null column with a constant default, rewrites nothing.
 alter table public.fh_posting_signals
-  add column sponsorship text check (sponsorship in ('yes', 'no')),
+  add column sponsorship text check (sponsorship in ('yes', 'no', 'unclear')),
   add column sponsorship_quote text check (char_length(sponsorship_quote) between 1 and 400),
-  add column opt_cpt text check (opt_cpt in ('yes', 'no')),
+  add column opt_cpt text check (opt_cpt in ('yes', 'no', 'unclear')),
   add column opt_cpt_quote text check (char_length(opt_cpt_quote) between 1 and 400),
-  add column citizenship text check (citizenship in ('yes', 'no')),
+  add column citizenship text check (citizenship in ('yes', 'no', 'unclear')),
   add column citizenship_quote text check (char_length(citizenship_quote) between 1 and 400),
   add column citizenship_basis text check (citizenship_basis in ('stated', 'sponsorship')),
-  add column relocation text check (relocation in ('yes', 'no')),
+  add column relocation text check (relocation in ('yes', 'no', 'unclear')),
   add column relocation_quote text check (char_length(relocation_quote) between 1 and 400),
+  add column emptied boolean not null default false,
   add constraint fh_posting_signals_sponsorship_quoted check ((sponsorship is null) = (sponsorship_quote is null)),
   add constraint fh_posting_signals_opt_cpt_quoted check ((opt_cpt is null) = (opt_cpt_quote is null)),
   add constraint fh_posting_signals_citizenship_quoted check (
@@ -75,6 +85,7 @@ alter table public.fh_posting_signals
 -- {kind: 'years', sentence, value: 0..40}, {kind: 'sponsorship' | 'opt_cpt' | 'citizenship' | 'relocation', sentence},
 -- and v2's {kind: 'visa', sentence}, still accepted so the v2 worker deployed until the lead deploys v3 is not refused
 -- in between (the v3 worker never writes it). Anything the table's checks refuse fails the whole call.
+-- A row written empty has emptied = true (fh_signals_json then shows no requirements); any other write sets it false.
 -- Returns {"written", "emptied", "skipped"}. Every write sets model_tries back to 0. Only the worker calls it.
 create or replace function public.fh_set_signals(version integer, rows jsonb)
 returns jsonb
@@ -124,7 +135,7 @@ language sql volatile security definer set search_path = '' as $$
       salary_min, salary_max, salary_currency, salary_period, salary_ote, salary_quote,
       visa, visa_quote, equity, equity_quote, k401, k401_quote,
       sponsorship, sponsorship_quote, opt_cpt, opt_cpt_quote, citizenship, citizenship_quote, citizenship_basis,
-      relocation, relocation_quote, pending, settled_by, extracted_at, checked_at)
+      relocation, relocation_quote, emptied, pending, settled_by, extracted_at, checked_at)
     select c.posting_id, fh_set_signals.version, c.text_md5,
            case when c.ok then c.years_min end, case when c.ok then c.years_required end, case when c.ok then c.years_quote end,
            case when c.ok then c.salary_min end, case when c.ok then c.salary_max end, case when c.ok then c.salary_currency end,
@@ -135,7 +146,7 @@ language sql volatile security definer set search_path = '' as $$
            case when c.ok then c.sponsorship end, case when c.ok then c.sponsorship_quote end,
            case when c.ok then c.opt_cpt end, case when c.ok then c.opt_cpt_quote end,
            case when c.ok then c.citizenship end, case when c.ok then c.citizenship_quote end, case when c.ok then c.citizenship_basis end,
-           case when c.ok then c.relocation end, case when c.ok then c.relocation_quote end,
+           case when c.ok then c.relocation end, case when c.ok then c.relocation_quote end, not coalesce(c.ok, false),
            case when c.ok then c.pending end, case when c.ok then c.settled_by else 'rules' end, now(), now()
     from checked c
     on conflict (posting_id) do update set
@@ -148,7 +159,7 @@ language sql volatile security definer set search_path = '' as $$
       sponsorship = excluded.sponsorship, sponsorship_quote = excluded.sponsorship_quote,
       opt_cpt = excluded.opt_cpt, opt_cpt_quote = excluded.opt_cpt_quote,
       citizenship = excluded.citizenship, citizenship_quote = excluded.citizenship_quote, citizenship_basis = excluded.citizenship_basis,
-      relocation = excluded.relocation, relocation_quote = excluded.relocation_quote,
+      relocation = excluded.relocation, relocation_quote = excluded.relocation_quote, emptied = excluded.emptied,
       pending = excluded.pending, settled_by = excluded.settled_by,
       extracted_at = excluded.extracted_at, checked_at = excluded.checked_at, model_tries = 0
     where t.version <= excluded.version
@@ -165,9 +176,10 @@ grant execute on function public.fh_set_signals(integer, jsonb) to service_role;
 
 -- 3. What every role carries ---------------------------------------------------------------------------------------
 
--- As before, plus "requirements" (shape in the header) when the row is version 3 or later. Same signature, so every
--- caller (fh_roles, fh_public_roles, fh_company, fh_public_company and the rest) returns it without being replaced.
--- jsonb_strip_nulls drops each quote and basis that is null (not stated) and the whole key for older rows.
+-- As before, plus "requirements" (shape in the header) when the row is version 3 or later and not written empty. Same
+-- signature, so every caller (fh_roles, fh_public_roles, fh_company, fh_public_company and the rest) returns it
+-- without being replaced. jsonb_strip_nulls drops each quote and basis that is null (not stated) and the whole key for
+-- older or emptied rows (and for a posting with no row, where s.emptied is null).
 create or replace function public.fh_signals_json(s public.fh_posting_signals, p_strip_emails boolean default false)
 returns jsonb
 language sql immutable set search_path = '' as $$
@@ -180,7 +192,7 @@ language sql immutable set search_path = '' as $$
     'visa', case when s.visa is not null then jsonb_build_object('value', s.visa, 'quote', q.visa) end,
     'equity', case when s.equity then jsonb_build_object('quote', q.equity) end,
     'k401', case when s.k401 then jsonb_build_object('quote', q.k401) end,
-    'requirements', case when s.version >= 3 then jsonb_build_object(
+    'requirements', case when s.version >= 3 and not s.emptied then jsonb_build_object(
       'sponsorship', jsonb_build_object('value', coalesce(s.sponsorship, 'not_stated'), 'quote', q.sponsorship),
       'opt_cpt', jsonb_build_object('value', coalesce(s.opt_cpt, 'not_stated'), 'quote', q.opt_cpt),
       'citizenship', jsonb_build_object('value', coalesce(s.citizenship, 'not_stated'), 'quote', q.citizenship,

@@ -4,7 +4,7 @@
 // reply, the token count, and the decisions applied. The call itself is in ../index.ts. No Deno or Node imports.
 
 import type { Pending, Signals } from "./extract.ts";
-import { type ReqKind, requirementsAfter, type ReqValue, visaOfRequirements } from "./requirements.ts";
+import { requirementsAfter, visaOfRequirements } from "./requirements.ts";
 
 export const SIGNALS_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${SIGNALS_MODEL}:generateContent`;
@@ -187,13 +187,11 @@ function yearsAfter(current: Signals["years"], decisions: readonly Decision[]): 
   return current;
 }
 
-/** The requirements after the model: each kind that had pending sentences takes the yes/no answers about them. */
+/** The requirements after the model: each kind that had pending sentences takes the model's labels about them. */
 function requirementsAfterModel(row: Signals, decisions: readonly Decision[]): Signals["requirements"] {
-  const asked = new Set(row.pending.flatMap((p) => (p.kind === "years" ? [] : [p.kind])));
-  const said = decisions.flatMap((d) =>
-    d.pending.kind !== "years" && (d.label === "yes" || d.label === "no")
-      ? [{ kind: d.pending.kind as ReqKind, value: d.label as ReqValue, quote: d.pending.sentence }] : []);
-  return requirementsAfter(row.requirements, asked, said);
+  const pending = row.pending.flatMap((p) => (p.kind === "years" ? [] : [{ kind: p.kind, sentence: p.sentence }]));
+  const said = decisions.flatMap((d) => (d.pending.kind === "years" ? [] : [{ kind: d.pending.kind, label: d.label, quote: d.pending.sentence }]));
+  return requirementsAfter(row.requirements, pending, said);
 }
 
 /** A posting's signals once the model's decisions are applied: pending is cleared (a sentence the model left

@@ -137,7 +137,7 @@ describe("applyDecisions", () => {
     expect(applyDecisions(req, [{ pending: p, label: "preferred" }]).signals.years).toEqual(req.years);
     expect(applyDecisions(req, [{ pending: p, label: "not_experience" }]).signals.years).toEqual(req.years);
   });
-  it("a sponsorship conflict is settled when the decisions agree, and left empty when they do not; visa follows", () => {
+  it("a sponsorship conflict is settled when the decisions agree, and stays unclear when they do not; visa follows", () => {
     const a = visa("We sponsor H-1B visas for all engineers.");
     const b = visa("We do not sponsor visas for this role.");
     const row: Signals = { ...empty, pending: [a, b] };
@@ -145,7 +145,7 @@ describe("applyDecisions", () => {
     expect(agreed.requirements.sponsorship).toEqual({ value: "no", quote: b.sentence });
     expect(agreed.visa).toEqual({ value: "no_sponsorship", quote: b.sentence });
     const split = applyDecisions(row, [{ pending: a, label: "yes" }, { pending: b, label: "no" }]).signals;
-    expect(split.requirements.sponsorship).toBeNull();
+    expect(split.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
     expect(split.visa).toBeNull();
   });
   it("sponsorship yes from the model makes citizenship no with basis sponsorship, unless citizenship is stated", () => {
@@ -154,7 +154,7 @@ describe("applyDecisions", () => {
     expect(out.requirements.citizenship).toEqual({ value: "no", quote: a.sentence, basis: "sponsorship" });
     expect(out.visa).toEqual({ value: "sponsors", quote: a.sentence });
   });
-  it("a citizens-only / sponsors clash: the model's answers settle it, and both yes stores neither", () => {
+  it("a citizens-only / sponsors clash: the model's answers settle it, and both yes leaves both unclear", () => {
     const sp = visa("We sponsor H-1B visas.");
     const cit = ask("citizenship", "Must be a US citizen.");
     const row: Signals = { ...empty, pending: [sp, cit] };
@@ -162,9 +162,20 @@ describe("applyDecisions", () => {
     expect(settled.requirements.citizenship).toEqual({ value: "yes", quote: cit.sentence, basis: "stated" });
     expect(settled.visa).toEqual({ value: "citizens_only", quote: cit.sentence });
     const both = applyDecisions(row, [{ pending: sp, label: "yes" }, { pending: cit, label: "yes" }]).signals;
-    expect(both.requirements.sponsorship).toBeNull();
-    expect(both.requirements.citizenship).toBeNull();
+    expect(both.requirements.sponsorship).toEqual({ value: "unclear", quote: sp.sentence });
+    expect(both.requirements.citizenship).toEqual({ value: "unclear", quote: cit.sentence, basis: "stated" });
     expect(both.visa).toBeNull();
+  });
+  it("the model keeps unclear, turns all-none into not stated, and settles yes or no (user's decision, 2026-11-29)", () => {
+    const a = visa("We do not sponsor visas except for exceptional candidates.");
+    const row: Signals = { ...empty, requirements: { ...none, sponsorship: { value: "unclear", quote: a.sentence } }, pending: [a] };
+    expect(applyDecisions(row, [{ pending: a, label: "unclear" }]).signals.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
+    expect(applyDecisions(row, []).signals.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
+    expect(applyDecisions(row, [{ pending: a, label: "none" }]).signals.requirements.sponsorship).toBeNull();
+    expect(applyDecisions(row, [{ pending: a, label: "yes" }]).signals.requirements.sponsorship).toEqual({ value: "yes", quote: a.sentence });
+    const no = applyDecisions(row, [{ pending: a, label: "no" }]).signals;
+    expect(no.requirements.sponsorship).toEqual({ value: "no", quote: a.sentence });
+    expect(no.visa).toEqual({ value: "no_sponsorship", quote: a.sentence });
   });
   it("a kind the row is not waiting on keeps its value; opt_cpt and relocation take the model's answers", () => {
     const o = ask("opt_cpt", "Students on F-1 OPT: please note your end date.");

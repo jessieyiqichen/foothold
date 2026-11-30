@@ -84,7 +84,7 @@ describe("the four requirements as columns (synthetic text)", () => {
   it("writes value, quote and basis together", () => {
     expect(row).toMatchObject({
       sponsorship: "yes", sponsorship_quote: "We may sponsor visas.", citizenship: "no", citizenship_quote: "We may sponsor visas.", citizenship_basis: "sponsorship",
-      relocation: "yes", relocation_quote: "Relocation stipend provided.", opt_cpt: null, opt_cpt_quote: null, visa: "sponsors",
+      relocation: "yes", relocation_quote: "Relocation stipend provided.", opt_cpt: "unclear", opt_cpt_quote: "We accept candidates on CPT or OPT/STEM OPT.", visa: "sponsors",
     });
     expect(row.pending).toEqual([
       { kind: "opt_cpt", sentence: "We accept candidates on CPT or OPT/STEM OPT." },

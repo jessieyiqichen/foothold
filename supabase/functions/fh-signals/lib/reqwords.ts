@@ -31,6 +31,18 @@ const DUTY_VERB = /^(?:manag|own|coordinat|handl|track|prepar|overs[e]{1,2}|admi
 const CASEWORK = /\bimmigration\b|\bcasework\b|\bcase management\b|\bpetitions?\b|\bfilings?\b|\bglobal mobility\b|\bcounsel\b/i;
 export const isImmigrationDuty = (s: string): boolean => DUTY_VERB.test(s.trim()) && CASEWORK.test(s);
 
+/** A label then its answer: "Visa sponsorship: No", "Relocation support (None)", "Visa sponsorship - Not offered",
+ *  "US Citizenship required: Yes". The answer decides, whatever words the label holds (reviewer, 2026-11-29). */
+const LABEL_ANSWER = /^(.{1,80}?)\s*(?::|\s[-–—]\s|\()\s*(no|none|n\/a|not available|not offered|not provided|unavailable|yes|available|offered|provided)\s*\)?\s*\.?\s*$/i;
+const YES_ANSWER = /^(?:yes|available|offered|provided)$/i;
+
+/** The answer after a label about `topic`, or null when the sentence is not a label and an answer. */
+export function labelAnswer(sentence: string, topic: (label: string) => boolean): Reading | null {
+  const m = LABEL_ANSWER.exec(sentence.trim());
+  if (!m || !topic(m[1])) return null;
+  return YES_ANSWER.test(m[2]) ? "yes" : "no";
+}
+
 const CLAUSE_CUT = /;\s+|,\s*(?=(?:but|however|though|although|while)\b)|\s+(?=but\s)|\s+[–—]\s+/i;
 
 /** A sentence cut into clauses where it turns ("..., but ...", "; "), for reading only. */

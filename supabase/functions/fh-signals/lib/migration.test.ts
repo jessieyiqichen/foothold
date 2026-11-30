@@ -105,7 +105,7 @@ describe("fh_strip_emails", () => {
 // (filters). Written, not applied: these tests read the files only.
 describe("the requirements migrations", () => {
   const listOf = (m: RegExpExecArray | null) => m?.[1].match(/'([a-z_]+)'/g)?.map((x) => x.slice(1, -1));
-  it("allow exactly yes and no for each of the four, and exactly the citizenship bases", () => {
+  it("allow exactly yes, no and unclear for each of the four, and exactly the citizenship bases", () => {
     for (const k of REQ_KINDS) expect(listOf(new RegExp(`add column ${k} text check \\(${k} in \\(([^)]*)\\)\\)`).exec(reqTable)), k).toEqual([...REQ_VALUES]);
     expect(listOf(/add column citizenship_basis text check \(citizenship_basis in \(([^)]*)\)\)/.exec(reqTable))).toEqual([...CITIZENSHIP_BASES]);
   });
@@ -138,7 +138,7 @@ describe("the requirements migrations", () => {
     expect(reqTable).toContain("grant execute on function public.fh_set_signals(integer, jsonb) to service_role;");
   });
   it("add requirements to fh_signals_json from the current version on, all four keys, emails stripped", () => {
-    expect(reqTable).toContain(`'requirements', case when s.version >= ${SIGNALS_VERSION} then jsonb_build_object(`);
+    expect(reqTable).toContain(`'requirements', case when s.version >= ${SIGNALS_VERSION} and not s.emptied then jsonb_build_object(`);
     for (const k of REQ_KINDS) {
       expect(reqTable).toContain(`'${k}', jsonb_build_object('value', coalesce(s.${k}, 'not_stated'), 'quote', q.${k}`);
       expect(reqTable).toContain(`case when p_strip_emails then public.fh_strip_emails(s.${k}_quote) else s.${k}_quote end as ${k}`);
@@ -147,6 +147,15 @@ describe("the requirements migrations", () => {
     expect(reqTable).toContain("create or replace function public.fh_signals_json(s public.fh_posting_signals, p_strip_emails boolean default false)");
     expect(reqTable).toContain("revoke all on function public.fh_signals_json(public.fh_posting_signals, boolean) from public, anon, authenticated, service_role;");
     expect(reqTable).toContain("grant execute on function public.fh_signals_json(public.fh_posting_signals, boolean) to authenticated;");
+  });
+  it("mark a row written empty, so its requirements are never shown as not stated", () => {
+    expect(reqTable).toContain("add column emptied boolean not null default false,");
+    expect(reqTable).toContain("relocation, relocation_quote, emptied, pending, settled_by, extracted_at, checked_at)");
+    expect(reqTable).toContain("case when c.ok then c.relocation_quote end, not coalesce(c.ok, false),");
+    expect(reqTable).toContain("emptied = excluded.emptied");
+  });
+  it("say in the header to apply it before deploying the v3 worker", () => {
+    expect(reqTable).toContain("Apply this file BEFORE deploying the v3 worker");
   });
   it("never touch a policy or a table grant", () => {
     for (const sql of [reqTable, reqFilters, reqFacets]) {
