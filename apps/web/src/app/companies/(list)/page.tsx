@@ -6,10 +6,7 @@ import { cachedCompaniesSnapshot, cachedWithin } from "@/lib/public/cached";
 import { CompaniesPageSkeleton } from "@/components/companies/CompaniesSkeleton";
 import { SignedInCompanies } from "@/components/companies/SignedInCompanies";
 import { serverDbForRequest } from "@/lib/db/server";
-import { readFirstPageSafely } from "@/lib/companies/initial";
-
-/** Longest the server waits for a signed-in person's first page before leaving the read to the browser. */
-const FIRST_PAGE_LIMIT_MS = 3000;
+import { FIRST_PAGE_LIMIT_MS, readFirstPageSafely } from "@/lib/companies/initial";
 
 export const metadata: Metadata = { title: "Companies · Foothold" };
 
