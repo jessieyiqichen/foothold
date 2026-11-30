@@ -22,7 +22,10 @@ export function TodayScreen() {
   const profile = useProfile();
   const firstVisit = useFirstVisitGate(profile.state, profile.userId);
   const ready = profile.state.kind === "ready" && !firstVisit;
-  const { state, busy, error, retry, choose, undoLast, undoMessage, dismissUndo, fiveMore, canShowMore } = useTodayList(profile.withDb, ready);
+  // The cards are asked for as soon as Clerk knows who is signed in, alongside the profile, not after it: fh_today reads
+  // the caller's profile itself. They show only once the profile is in and the first visit is done, as before; a first
+  // visit then throws one answer away (speed work, 2026-11-29: this took one round trip off the page)
+  const { state, busy, error, retry, choose, undoLast, undoMessage, dismissUndo, fiveMore, canShowMore } = useTodayList(profile.withDb, profile.userId !== null);
 
   if (profile.state.kind === "failed") return <Failed message={profile.state.message} onRetry={profile.retry} />;
   if (!ready || state.kind === "loading") return <p className="font-mono text-note text-muted">{CARDS_COPY.loading}</p>;
