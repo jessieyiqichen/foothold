@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clearedSignals, DEFAULT_SIGNAL_FILTERS, effectiveHideYears, parseSignalFilters, salaryChoiceLabel, salaryTrigger, signalArgs,
-  signalChips, signalNarrowing, visaTrigger, withHideYears, writeSignalFilters, type SignalFilters,
+  signalChips, signalNarrowing, withHideYears, writeSignalFilters, type SignalFilters,
 } from "./signalFilters";
 
 const parse = (query: string) => parseSignalFilters(new URLSearchParams(query));
@@ -99,9 +99,6 @@ describe("signalChips", () => {
 
 describe("what the triggers and the phone button say", () => {
   it("names the visa and salary choice on their triggers", () => {
-    expect(visaTrigger(null)).toBe("Visa");
-    expect(visaTrigger("sponsors")).toBe("Sponsors visas");
-    expect(visaTrigger("not_citizens_only")).toBe("Hide citizens-only");
     expect(salaryTrigger(null)).toBe("Minimum salary");
     expect(salaryTrigger(200000)).toBe("$200k+");
     expect(salaryChoiceLabel(null)).toBe("Any");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeChips, applyChange, clearAll, DEFAULT_FILTERS, effectiveFamilies, effectiveLevels, filtersToQuery, isFiltering,
-  parseFilters, rolesArgs, facetsArgs, triggerLabel, postedTrigger, placeTrigger, narrowingCount, type RoleFilters,
+  parseFilters, rolesArgs, facetsArgs, narrowingCount, type RoleFilters,
 } from "./filters";
 
 const PROFILE = { families: ["product", "research"] as const, levels: ["intern", "entry"] as const };
@@ -65,12 +65,7 @@ describe("effective picks: the profile's until the person changes them here", ()
   });
 });
 
-describe("triggerLabel and isFiltering: what a dropdown's trigger shows", () => {
-  it("names the filter and how many are picked", () => {
-    expect(triggerLabel("Level", 3)).toBe("Level · 3");
-    expect(triggerLabel("Level", 0)).toBe("Level");
-  });
-
+describe("isFiltering: when a dropdown's trigger is pressed", () => {
   it("is pressed when the filter narrows anything", () => {
     expect(isFiltering(DEFAULT_FILTERS, profile)).toEqual({ families: true, levels: true, days: true, place: false, years: true, visa: false, salary: false, equity: false, k401: false });
     expect(isFiltering({ ...DEFAULT_FILTERS, families: [], levels: [], days: null }, { families: [], levels: [] }))
@@ -124,11 +119,6 @@ describe("activeChips: only what the person changed here, each with a way to tak
 
 describe("what the triggers and the phone button say", () => {
   it("names the age and the place on their triggers", () => {
-    expect(postedTrigger(60)).toBe("Last 60 days");
-    expect(postedTrigger(null)).toBe("Posted");
-    expect(placeTrigger("remote")).toBe("Remote");
-    expect(placeTrigger("San Francisco Bay Area")).toBe("San Francisco Ba…");
-    expect(placeTrigger("")).toBe("Location");
   });
 
   it("counts every narrowing filter for the phone's Filters button, the profile's included", () => {

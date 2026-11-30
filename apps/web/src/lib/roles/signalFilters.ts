@@ -75,7 +75,6 @@ export const clearedSignals = (levels: readonly string[]): SignalFilters =>
 export const salaryChoiceLabel = (n: SalaryChoice): string => (n === null ? ROLES_COPY.any : `$${n / 1000}k`);
 export const visaChoiceLabel = (v: VisaFilter | null): string =>
   v === null ? ROLES_COPY.any : v === "sponsors" ? ROLES_COPY.visaSponsors : ROLES_COPY.visaNoCitizens;
-export const visaTrigger = (v: VisaFilter | null): string => (v === null ? ROLES_COPY.visa : visaChoiceLabel(v));
 export const salaryTrigger = (n: SalaryChoice): string => (n === null ? ROLES_COPY.minSalary : `${salaryChoiceLabel(n)}+`);
 
 export interface SignalChip<T> { key: string; label: string; without: T }

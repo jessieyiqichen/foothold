@@ -72,8 +72,6 @@ export function filtersToQuery(filters: RoleFilters): string {
 export const effectiveFamilies = (filters: RoleFilters, profile: ProfilePicks): Family[] => [...(filters.families ?? profile.families)];
 export const effectiveLevels = (filters: RoleFilters, profile: ProfilePicks): Level[] => [...(filters.levels ?? profile.levels)];
 
-export const triggerLabel = (name: string, picked: number): string => (picked > 0 ? `${name} · ${picked}` : name);
-
 export function isFiltering(filters: RoleFilters, profile: ProfilePicks) {
   return {
     families: effectiveFamilies(filters, profile).length > 0,
@@ -130,16 +128,6 @@ export function activeChips(filters: RoleFilters, profile: ProfilePicks): Chip[]
   return [...chips, ...signalChips(filters)];
 }
 
-const PLACE_TRIGGER_MAX = 16;
-/** The Posted trigger names the age it keeps ("Last 60 days"), or just "Posted" when it keeps any age. */
-export const postedTrigger = (days: DayChoice): string => (days === null ? "Posted" : daysLabel(days));
-/** The Location trigger names the place, cut short, or just "Location" when there is none. */
-export function placeTrigger(place: string): string {
-  const t = place.trim();
-  if (!t) return "Location";
-  if (isRemote(t)) return "Remote";
-  return t.length > PLACE_TRIGGER_MAX ? `${t.slice(0, PLACE_TRIGGER_MAX)}…` : t;
-}
 
 /** Every filter that narrows the list, the profile's picks included: the number on the phone's Filters button. */
 export function narrowingCount(filters: RoleFilters, profile: ProfilePicks): number {
