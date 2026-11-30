@@ -49,20 +49,26 @@ export const publicRolesArgs = (filters: RoleFilters, offset: number) =>
 /** A page of roles for a signed-out visitor, read and checked as on the signed-in list. A public row has no skills or
  *  score (those need a resume), so it is read with none. */
 export function loadPublicRoles(db: PublicDb, filters: RoleFilters, offset: number): Promise<Result<MatchesPage>> {
-  return ask(db, PUBLIC_ROLES_RPC, publicRolesArgs(filters, offset), (data) => {
-    if (!Array.isArray(data)) return null;
-    const page = readMatches(data.map((row) => (isRecord(row) ? { ...row, shared: [], score: 0 } : row)));
-    if (page && page.dropped > 0) console.error(`Foothold: left out ${page.dropped} rows from ${PUBLIC_ROLES_RPC} that could not be read`);
-    return page;
-  }, PUBLIC_COPY.loadFailed);
+  return ask(db, PUBLIC_ROLES_RPC, publicRolesArgs(filters, offset), readPublicRoles, PUBLIC_COPY.loadFailed);
+}
+
+/** fh_public_roles' answer as a page, checked row by row; null when it is not a list. Also reads the cached first page. */
+export function readPublicRoles(data: unknown): MatchesPage | null {
+  if (!Array.isArray(data)) return null;
+  const page = readMatches(data.map((row) => (isRecord(row) ? { ...row, shared: [], score: 0 } : row)));
+  if (page && page.dropped > 0) console.error(`Foothold: left out ${page.dropped} rows from ${PUBLIC_ROLES_RPC} that could not be read`);
+  return page;
 }
 
 /** The numbers strip: open roles, roles added this week, companies hiring. */
 export function loadStats(db: PublicDb): Promise<Result<Stats>> {
-  return ask(db, STATS_RPC, {}, (data) => {
-    const row = Array.isArray(data) ? data[0] : data;
-    if (!isRecord(row)) return null;
-    const [openRoles, addedWeek, hiringCompanies] = [count(row.open_roles), count(row.added_week), count(row.hiring_companies)];
-    return openRoles === null || addedWeek === null || hiringCompanies === null ? null : { openRoles, addedWeek, hiringCompanies };
-  }, PUBLIC_COPY.statsFailed);
+  return ask(db, STATS_RPC, {}, readStats, PUBLIC_COPY.statsFailed);
+}
+
+/** fh_public_stats' answer, or null when any number is missing or not a whole number. Also reads the cached numbers. */
+export function readStats(data: unknown): Stats | null {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!isRecord(row)) return null;
+  const [openRoles, addedWeek, hiringCompanies] = [count(row.open_roles), count(row.added_week), count(row.hiring_companies)];
+  return openRoles === null || addedWeek === null || hiringCompanies === null ? null : { openRoles, addedWeek, hiringCompanies };
 }

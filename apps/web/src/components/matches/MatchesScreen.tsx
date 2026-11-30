@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptySheet } from "@/components/ui/EmptySheet";
 import { FlashNumber } from "@/components/ui/FlashNumber";
@@ -17,6 +17,9 @@ import { loadRequirementFacets } from "@/lib/roles/remote";
 import type { ProfilePicks } from "@/lib/roles/filters";
 import { useSessionDb } from "@/components/auth/useSessionDb";
 import { NumbersStrip } from "@/components/public/NumbersStrip";
+import { readPublicRoles, readStats } from "@/lib/public/remote";
+import { showPublic, type PublicStart } from "@/lib/public/start";
+import type { MatchesPage } from "@/lib/matches/types";
 import { JobsBanner } from "@/components/public/SignInPrompt";
 import { PUBLIC_COPY } from "@/lib/public/copy";
 import { SORTS, type Sort } from "@/lib/roles/constants";
@@ -60,10 +63,12 @@ function ResultLine({ total, sort, onSort }: { total: number | null; sort: Sort 
 /** The roles for a person with a resume: the toolbar, the active filters, the count and sort, the rows and Show more.
  *  Kind of work and level start from the profile; changing them here does not change it. While new rows are on their
  *  way the old ones stay, dimmed, so nothing jumps. On a landing page (`landing`) one filter is locked and hidden. */
-function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePicks & { updatedAt: string }; mode?: "mine" | "public"; landing?: LandingPage } & Pick<ReturnType<typeof useProfile>, "withDb">) {
+function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { profile: ProfilePicks & { updatedAt: string }; mode?: "mine" | "public"; landing?: LandingPage; initial?: MatchesPage | null } & Pick<ReturnType<typeof useProfile>, "withDb">) {
   const preset = landing?.preset;
   const { filters, query, setFilters } = useRoleFilters(preset);
-  const { state, facets, more, refreshing, retry, showMore } = useRoles(filters, `${query}|${profile.updatedAt}`, withDb, mode, profile.levels);
+  // The server's cached first page fits only the page with no filter
+  const start = query === "" && !landing ? initial : null;
+  const { state, facets, more, refreshing, retry, showMore } = useRoles(filters, `${query}|${profile.updatedAt}`, withDb, mode, profile.levels, start);
   const ready = state.kind === "ready" ? state : null;
   // Counts for Work rights and Experience, asked only when one opens; fh_requirement_facets needs a signed-in person
   const requirementCounts = useCallback(
@@ -105,10 +110,12 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
 /** All roles (`/matches`): every role that fits, with the filters in a toolbar. Someone the first visit still has a
  *  question for is sent there (`/start`) instead. With `landing`, one of the internship, new-grad and remote pages:
  *  the same list, its own title and line, one filter locked. */
-export function MatchesScreen({ landing: id }: { landing?: LandingId } = {}) {
+/** `publicStart`: set by the server when it saw a signed-out visitor, so the signed-out page starts at once instead of
+ *  waiting for Clerk (speed work, 2026-11-30), with the cached first views when the request had no filter. */
+export function MatchesScreen({ landing: id, publicStart = null }: { landing?: LandingId; publicStart?: PublicStart | null } = {}) {
   const { isLoaded, userId: signedIn } = useSessionDb();
   const landing = id ? landingById(id) : undefined;
-  if (isLoaded && !signedIn) return <PublicJobs landing={landing} />;
+  if (showPublic({ isLoaded, signedIn: !!signedIn, serverSignedOut: publicStart !== null })) return <PublicJobs landing={landing} start={publicStart} />;
   return <MyJobs landing={landing} />;
 }
 
@@ -125,14 +132,16 @@ const NO_PICKS = { families: [], levels: [], updatedAt: "public" };
 /** Jobs for a signed-out visitor (user, 2026-11-21): the live numbers, what signing in adds, then every role, newest
  *  first, with the same filters. Each title opens its company's page. A landing page leaves the numbers out: they
  *  count every role and would read as the page's own count. */
-function PublicJobs({ landing }: { landing?: LandingPage }) {
+function PublicJobs({ landing, start }: { landing?: LandingPage; start: PublicStart | null }) {
   const { withDb } = useSessionDb();
+  const stats = useMemo(() => (start?.stats ? readStats(start.stats) : null), [start]);
+  const roles = useMemo(() => (start?.roles ? readPublicRoles(start.roles) : null), [start]);
   return (
     <div className="flex w-full flex-col gap-4">
       <Header landing={landing} signedIn={false} />
-      {!landing && <NumbersStrip withDb={withDb} />}
+      {!landing && <NumbersStrip withDb={withDb} initial={stats} />}
       <JobsBanner />
-      <Roles profile={NO_PICKS} withDb={withDb} mode="public" landing={landing} />
+      <Roles profile={NO_PICKS} withDb={withDb} mode="public" landing={landing} initial={roles} />
     </div>
   );
 }
