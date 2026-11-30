@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { SALARY_CHOICES, type SalaryChoice, type VisaFilter } from "@/lib/roles/constants";
+import { SALARY_CHOICES, type SalaryChoice } from "@/lib/roles/constants";
 import { ROLES_COPY } from "@/lib/roles/copy";
-import { salaryChoiceLabel, visaChoiceLabel } from "@/lib/roles/signalFilters";
+import { salaryChoiceLabel } from "@/lib/roles/signalFilters";
 import { BOX, Foot, ROW } from "./FilterPanels";
 import { TRIGGER } from "./FilterMenu";
 
@@ -39,12 +39,7 @@ function RadioPanel<T extends string | number | null>({ legend, name, options, l
   );
 }
 
-const VISA_OPTIONS: readonly (VisaFilter | null)[] = [null, "sponsors", "not_citizens_only"];
 const SALARY_OPTIONS: readonly SalaryChoice[] = [null, ...SALARY_CHOICES];
-
-export function VisaPanel(props: { name: string; value: VisaFilter | null; live?: boolean; onApply: (visa: VisaFilter | null) => void }) {
-  return <RadioPanel legend={ROLES_COPY.visa} options={VISA_OPTIONS} label={visaChoiceLabel} {...props} />;
-}
 
 export function SalaryPanel(props: { name: string; value: SalaryChoice; live?: boolean; onApply: (salary: SalaryChoice) => void }) {
   return <RadioPanel legend={ROLES_COPY.minSalary} hint={ROLES_COPY.salaryHint} options={SALARY_OPTIONS} label={salaryChoiceLabel} {...props} />;

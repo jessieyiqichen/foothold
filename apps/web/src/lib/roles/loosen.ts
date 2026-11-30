@@ -4,6 +4,7 @@
 // the total there would be without it. Pure.
 import { effectiveFamilies, effectiveLevels, type ProfilePicks, type RoleFilters } from "./filters";
 import { ROLES_COPY } from "./copy";
+import { experienceTrigger } from "./requirementFilters";
 import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
 
 /** Below this many roles the page explains why; zero included. */
@@ -37,11 +38,11 @@ export const LOOSEN_COPY = {
     no_citizenship: "Citizens or security clearance only",
     opt_cpt: "No OPT or CPT",
     relocation: "No relocation support",
-    max_years: "More years than you set",
   },
   keys: {
     family: "Any kind of work", level: "Any level", days: "Any time", place: "Anywhere", min_salary: "Any salary",
-    hide_years: "Show roles needing years", equity: "Include roles without equity", k401: "Include roles without 401(k)", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
+    hide_years: "Show roles needing years", no_sponsor: "Include roles that won't sponsor", opt_cpt: "Include roles ruling out OPT or CPT",
+    relocation: "Include roles with no relocation support", max_years: "Any experience", equity: "Include roles without equity", k401: "Include roles without 401(k)", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
   },
 } as const;
 
@@ -75,12 +76,13 @@ function labelOf(filter: LoosenFilter, filters: RoleFilters, profile: ProfilePic
     case "min_salary": return triggerText(salaryFloorTrigger(filters.minSalary));
     case "equity": return ROLES_COPY.equity;
     case "k401": return ROLES_COPY.k401;
+    case "max_years": return triggerText(experienceTrigger(filters.maxYears));
     case "visa": return filters.visa === "sponsors" ? LOOSEN_COPY.labels.notSponsoring : LOOSEN_COPY.labels.citizensOnly;
     default: return LOOSEN_COPY.labels[filter];
   }
 }
 
-/** What dropping one filter means for the filters, and the key's words; null for a filter this page cannot change yet. */
+/** What dropping one filter means for the filters, and the key's words; null for a filter this page cannot change. */
 function dropOf(filter: LoosenFilter, filters: RoleFilters): { label: string; without: RoleFilters } | null {
   const keys = LOOSEN_COPY.keys;
   switch (filter) {
@@ -92,6 +94,11 @@ function dropOf(filter: LoosenFilter, filters: RoleFilters): { label: string; wi
     case "hide_years": return { label: keys.hide_years, without: { ...filters, hideYears: false } };
     case "equity": return { label: keys.equity, without: { ...filters, equity: false } };
     case "k401": return { label: keys.k401, without: { ...filters, k401: false } };
+    case "no_sponsor": return { label: keys.no_sponsor, without: { ...filters, noSponsor: false } };
+    case "opt_cpt": return { label: keys.opt_cpt, without: { ...filters, optCpt: false } };
+    case "no_citizenship": return { label: keys.visaCitizens, without: { ...filters, noCitizenship: false } };
+    case "relocation": return { label: keys.relocation, without: { ...filters, relocation: false } };
+    case "max_years": return { label: keys.max_years, without: { ...filters, maxYears: null } };
     case "visa": return { label: filters.visa === "sponsors" ? keys.visaSponsors : keys.visaCitizens, without: { ...filters, visa: null } };
     default: return null;
   }

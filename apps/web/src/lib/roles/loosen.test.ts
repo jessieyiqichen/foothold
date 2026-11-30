@@ -62,10 +62,26 @@ describe("loosenReport: what holds roles back, yours and the companies', and one
     expect(loosenReport([{ filter: "place", n: 3 }], 3, { ...DEFAULT_FILTERS, place: "Austin" }, picks)).toEqual({ yours: [], company: [], gains: [] });
   });
 
-  it("names a filter the page cannot change yet, but offers no key for it", () => {
-    const report2 = loosenReport([{ filter: "opt_cpt", n: 40 }], 3, filters, picks);
-    expect(report2.company).toEqual([{ filter: "opt_cpt", label: LOOSEN_COPY.labels.opt_cpt, heldBack: 37 }]);
-    expect(report2.gains).toEqual([]);
+  it("offers a key for each requirement filter now that Work rights and Experience can change them", () => {
+    const asks: RoleFilters = { ...DEFAULT_FILTERS, noSponsor: true, optCpt: true, noCitizenship: true, relocation: true, maxYears: 3 };
+    const rows = [
+      { filter: "no_sponsor" as const, n: 13 }, { filter: "opt_cpt" as const, n: 40 }, { filter: "no_citizenship" as const, n: 12 },
+      { filter: "relocation" as const, n: 4 }, { filter: "max_years" as const, n: 30 },
+    ];
+    const report2 = loosenReport(rows, 3, asks, picks);
+    expect(report2.company).toContainEqual({ filter: "opt_cpt", label: LOOSEN_COPY.labels.opt_cpt, heldBack: 37 });
+    expect(report2.yours).toEqual([{ filter: "max_years", label: "Experience: Up to 3 years", heldBack: 27 }]);
+    expect(report2.gains.map((gain) => [gain.filter, gain.label, gain.gain])).toEqual([
+      ["opt_cpt", "Include roles ruling out OPT or CPT", 37], ["max_years", "Any experience", 27],
+      ["no_sponsor", "Include roles that won't sponsor", 10], ["no_citizenship", "Include citizens-only roles", 9],
+      ["relocation", "Include roles with no relocation support", 1],
+    ]);
+    const without = Object.fromEntries(report2.gains.map((gain) => [gain.filter, gain.without]));
+    expect(without.opt_cpt).toEqual({ ...asks, optCpt: false });
+    expect(without.max_years).toEqual({ ...asks, maxYears: null });
+    expect(without.no_sponsor).toEqual({ ...asks, noSponsor: false });
+    expect(without.no_citizenship).toEqual({ ...asks, noCitizenship: false });
+    expect(without.relocation).toEqual({ ...asks, relocation: false });
   });
 
   it("knows the fourteen filters of the final interface: no_sponsor on the company side, equity and 401(k) on the person's", () => {
@@ -75,9 +91,9 @@ describe("loosenReport: what holds roles back, yours and the companies', and one
     const report2 = loosenReport(rows, 5, withPerks, picks);
     expect(report2.company).toEqual([{ filter: "no_sponsor", label: LOOSEN_COPY.labels.no_sponsor, heldBack: 15 }]);
     expect(report2.yours.map((reason) => reason.filter)).toEqual(["equity", "k401"]);
-    expect(report2.gains.map((gain) => [gain.filter, gain.gain])).toEqual([["equity", 25], ["k401", 7]]);
+    expect(report2.gains.map((gain) => [gain.filter, gain.gain])).toEqual([["equity", 25], ["no_sponsor", 15], ["k401", 7]]);
     expect(report2.gains[0]?.without.equity).toBe(false);
-    expect(report2.gains[1]?.without.k401).toBe(false);
+    expect(report2.gains[2]?.without.k401).toBe(false);
   });
 
   it("says the visa filter for sponsorship as such", () => {

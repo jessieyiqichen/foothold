@@ -7,9 +7,14 @@ import {
   clearedSignals, DEFAULT_SIGNAL_FILTERS, effectiveHideYears, parseSignalFilters, signalArgs, signalChips, signalNarrowing, writeSignalFilters,
   type SignalFilters,
 } from "./signalFilters";
+import {
+  DEFAULT_REQUIREMENT_FILTERS, parseRequirementFilters, requirementArgs, requirementChips, requirementNarrowing, workRightsOn, writeRequirementFilters,
+  type RequirementFilters,
+} from "./requirementFilters";
 
-/** The search, the profile-led filters, and what the posting's own text says (signalFilters.ts). */
-export interface RoleFilters extends SignalFilters {
+/** The search, the profile-led filters, what the posting's own text says (signalFilters.ts) and what each company asks
+ *  for (requirementFilters.ts). */
+export interface RoleFilters extends SignalFilters, RequirementFilters {
   query: string;
   /** null: as on the profile. */
   families: Family[] | null;
@@ -26,7 +31,7 @@ export interface ProfilePicks {
   levels: readonly Level[];
 }
 
-export const DEFAULT_FILTERS: RoleFilters = { query: "", families: null, levels: null, days: DEFAULT_DAYS, place: "", sort: "fit", ...DEFAULT_SIGNAL_FILTERS };
+export const DEFAULT_FILTERS: RoleFilters = { query: "", families: null, levels: null, days: DEFAULT_DAYS, place: "", sort: "fit", ...DEFAULT_SIGNAL_FILTERS, ...DEFAULT_REQUIREMENT_FILTERS };
 
 const KEYS = { query: "q", families: "kind", levels: "level", days: "posted", place: "place", sort: "sort" } as const;
 const text = (value: string | null) => (value ?? "").trim().slice(0, MAX_TEXT);
@@ -45,6 +50,7 @@ function parseDays(raw: string | null): DayChoice {
 
 export function parseFilters(params: URLSearchParams): RoleFilters {
   const sort = params.get(KEYS.sort);
+  const signals = parseSignalFilters(params);
   return {
     query: text(params.get(KEYS.query)),
     families: pickList(params.get(KEYS.families), FAMILIES),
@@ -52,7 +58,10 @@ export function parseFilters(params: URLSearchParams): RoleFilters {
     days: parseDays(params.get(KEYS.days)),
     place: text(params.get(KEYS.place)),
     sort: (SORTS as readonly string[]).includes(sort ?? "") ? (sort as Sort) : "fit",
-    ...parseSignalFilters(params),
+    ...signals,
+    // The old Visa dropdown's "Hide citizens-only" is the citizenship box now (parseRequirementFilters)
+    visa: signals.visa === "sponsors" ? "sponsors" : null,
+    ...parseRequirementFilters(params),
   };
 }
 
@@ -66,6 +75,7 @@ export function filtersToQuery(filters: RoleFilters): string {
   if (filters.place) params.set(KEYS.place, filters.place);
   if (filters.sort !== "fit") params.set(KEYS.sort, filters.sort);
   writeSignalFilters(params, filters);
+  writeRequirementFilters(params, filters);
   return params.toString().replace(/%2C/g, ",");
 }
 
@@ -83,6 +93,8 @@ export function isFiltering(filters: RoleFilters, profile: ProfilePicks) {
     salary: filters.minSalary !== null,
     equity: filters.equity,
     k401: filters.k401,
+    workRights: workRightsOn(filters),
+    experience: filters.maxYears !== null,
   };
 }
 
@@ -125,7 +137,7 @@ export function activeChips(filters: RoleFilters, profile: ProfilePicks): Chip[]
   }
   if (filters.days !== null && filters.days !== DEFAULT_DAYS) chips.push({ key: "posted", label: daysLabel(filters.days), without: { ...filters, days: DEFAULT_DAYS } });
   if (filters.place) chips.push({ key: "place", label: isRemote(filters.place) ? "Remote" : `Place: ${filters.place}`, without: { ...filters, place: "" } });
-  return [...chips, ...signalChips(filters)];
+  return [...chips, ...signalChips(filters), ...requirementChips(filters)];
 }
 
 
@@ -133,7 +145,7 @@ export function activeChips(filters: RoleFilters, profile: ProfilePicks): Chip[]
 export function narrowingCount(filters: RoleFilters, profile: ProfilePicks): number {
   const on = isFiltering(filters, profile);
   return effectiveFamilies(filters, profile).length + effectiveLevels(filters, profile).length + (on.days ? 1 : 0) + (on.place ? 1 : 0)
-    + signalNarrowing(filters, profile.levels);
+    + signalNarrowing(filters, profile.levels) + requirementNarrowing(filters);
 }
 
 const placeArg = (place: string): string | null => (place.trim() ? (isRemote(place) ? REMOTE_PLACE : place.trim()) : null);
@@ -145,6 +157,7 @@ export function facetsArgs(filters: RoleFilters, levels: readonly string[] = NO_
     p_families: filters.families, p_levels: filters.levels, p_days: filters.days,
     p_query: filters.query.trim() || null, p_place: placeArg(filters.place),
     ...signalArgs(filters, levels),
+    ...requirementArgs(filters),
   };
 }
 

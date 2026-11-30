@@ -5,9 +5,10 @@ import { inputClass } from "@/components/ui/Field";
 import { MAX_TEXT, SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
 import { filtersButton, ROLES_COPY } from "@/lib/roles/copy";
 import { effectiveFamilies, effectiveLevels, isFiltering } from "@/lib/roles/filters";
-import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, visaTrigger } from "@/lib/roles/triggers";
+import { experienceTrigger, workRightsTrigger } from "@/lib/roles/requirementFilters";
+import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger } from "@/lib/roles/triggers";
 import { hiddenControls, lockedNarrowing } from "@/lib/roles/landing";
-import { kindPanel, levelPanel, placePanel, postedPanel, postingToggles, salaryPanel, visaPanel, type ControlsProps } from "./FilterControls";
+import { experiencePanel, kindPanel, levelPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
 import { FilterMenu } from "./FilterMenu";
 import { FilterSheet } from "./FilterSheet";
 import { ToggleKeys } from "./SignalPanels";
@@ -40,7 +41,7 @@ function SearchBox({ filters, onChange }: Pick<ControlsProps, "filters" | "onCha
 }
 
 /** The search box on its own row, full width; under it the four filters as dropdowns and, on a second row, what the
- *  posting says (visa, minimum salary, and the three on-off keys) (from 640px), or one Filters button that opens a
+ *  posting says (work rights, experience, minimum salary, and the three on-off keys) (from 640px), or one Filters button that opens a
  *  sheet (on a phone). Quieter than the rest of the page: thin edges, keys only on the triggers, no tape. Every
  *  trigger names its filter and its current value, prefilled from the profile ("Kind Product +1", "Salary Any"). */
 export function RolesToolbar({ total, ...props }: ControlsProps & { total: number | null }) {
@@ -66,8 +67,11 @@ export function RolesToolbar({ total, ...props }: ControlsProps & { total: numbe
         </FilterMenu>}
       </div>
       <div role="group" aria-label={ROLES_COPY.postingSays} className="hidden flex-wrap items-center gap-2 sm:flex">
-        <FilterMenu trigger={visaTrigger(filters.visa)} pressed={on.visa}>
-          {(close) => visaPanel(props, false, close, "roles-visa")}
+        <FilterMenu trigger={workRightsTrigger(filters)} pressed={on.workRights}>
+          {(close) => workRightsPanel(props, false, close)}
+        </FilterMenu>
+        <FilterMenu trigger={experienceTrigger(filters.maxYears)} pressed={on.experience}>
+          {(close) => experiencePanel(props, false, close, "roles-experience")}
         </FilterMenu>
         <FilterMenu trigger={salaryFloorTrigger(filters.minSalary)} pressed={on.salary}>
           {(close) => salaryPanel(props, false, close, "roles-salary")}

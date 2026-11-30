@@ -2,9 +2,9 @@
 // (Clera study, lesson 11, user 2026-11-29). Kind of work and level start from the profile, so the button shows what
 // was prefilled. Pure.
 import { FAMILIES, LEVELS, type Family, type Level } from "../profile/roles";
-import { REMOTE_PLACE, type DayChoice, type SalaryChoice, type VisaFilter } from "./constants";
+import { REMOTE_PLACE, type DayChoice, type SalaryChoice } from "./constants";
 import { daysLabel } from "./filters";
-import { salaryChoiceLabel, visaChoiceLabel } from "./signalFilters";
+import { salaryChoiceLabel } from "./signalFilters";
 
 export interface Trigger {
   name: string;
@@ -34,7 +34,6 @@ export function placeTrigger(place: string): Trigger {
   return { name: "Location", value };
 }
 
-export const visaTrigger = (visa: VisaFilter | null): Trigger => ({ name: "Visa", value: visaChoiceLabel(visa) });
 export const salaryFloorTrigger = (n: SalaryChoice): Trigger => ({ name: "Salary", value: n === null ? ANY : `${salaryChoiceLabel(n)}+` });
 
 /** The button's accessible name: the filter, then its value. */

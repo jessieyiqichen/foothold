@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptySheet } from "@/components/ui/EmptySheet";
 import { FlashNumber } from "@/components/ui/FlashNumber";
@@ -12,6 +13,7 @@ import { useFirstVisitGate } from "@/components/start/useFirstVisitGate";
 import { useProfile } from "@/components/profile/useProfile";
 import { jobsIntro, MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
 import { hasMore } from "@/lib/matches/remote";
+import { loadRequirementFacets } from "@/lib/roles/remote";
 import type { ProfilePicks } from "@/lib/roles/filters";
 import { useSessionDb } from "@/components/auth/useSessionDb";
 import { NumbersStrip } from "@/components/public/NumbersStrip";
@@ -63,7 +65,12 @@ function Roles({ profile, withDb, mode = "mine", landing }: { profile: ProfilePi
   const { filters, query, setFilters } = useRoleFilters(preset);
   const { state, facets, more, refreshing, retry, showMore } = useRoles(filters, `${query}|${profile.updatedAt}`, withDb, mode, profile.levels);
   const ready = state.kind === "ready" ? state : null;
-  const controls = { filters, profile, facets, onChange: setFilters, preset };
+  // Counts for Work rights and Experience, asked only when one opens; fh_requirement_facets needs a signed-in person
+  const requirementCounts = useCallback(
+    () => withDb(MATCHES_COPY.loadFailed, (db) => loadRequirementFacets(db, filters, profile.levels)).then((result) => (result.ok ? result.value : null)),
+    [withDb, filters, profile.levels],
+  );
+  const controls = { filters, profile, facets, onChange: setFilters, preset, requirementCounts: mode === "mine" ? requirementCounts : undefined };
   return (
     <>
       <RolesToolbar {...controls} total={ready ? ready.page.total : null} />
