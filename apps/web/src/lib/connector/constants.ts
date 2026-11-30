@@ -14,7 +14,7 @@ export const DRAFT_CONFLICT = "user_id,company_id";
 export const DAILY_DRAFT_LIMIT = 10;
 /** Tries on an account's first day (the profile's first 24 hours): fh_take_draft_run says the same
  *  (20261201100000_foothold_budget_guard.sql). */
-export const FIRST_DAY_DRAFT_LIMIT = 4;
+export const FIRST_DAY_DRAFT_LIMIT = 6;
 /** The most resume text passed to the model: generateDraft's own limit, so the two never disagree. */
 export const RESUME_CAP = RESUME_MAX;
 /** The card's roles are the company's fresh ones, as on the card itself. */

@@ -7,25 +7,46 @@
 -- caps, but nobody else could use either feature that day.
 --
 -- The fix (option A of the review, with a reserve): an account is new for the first 24 hours of its profile
--- (fh_profiles.created_at; a profile is needed for either, and deleting and adding the resume again only makes it new
--- again). A new account gets fewer tries a day, and all new accounts together may use only part of the day's total,
--- so accounts older than a day always keep the rest:
+-- (fh_profiles.created_at, now always the database's clock: section 0). A profile is needed for either, and deleting
+-- and adding the resume again only makes it new again. A new account gets fewer tries a day, and all new accounts
+-- together may use only part of the day's total, so accounts older than a day always keep the rest. A run whose
+-- person has since deleted their profile still counts as a new account's (review, 2026-12-01: otherwise deleting the
+-- resume would hand the share back):
 --
 --                     per person   first day   everyone   new accounts together   kept for older accounts
---   drafts                 10           4          200              150                       50
+--   drafts                 10           6          200              150                       50
 --   alumni searches        10           2           15               10                        5
 --
--- Why these numbers: today's fair visitors are all new accounts; 4 drafts lets one write a first message, try another
--- angle and a follow-up; 2 searches show the alumni feature twice. Using up the new accounts' share now takes 38
--- accounts for drafts and 5 for alumni, and it never touches the 50 drafts and 5 searches held for older accounts
--- (the user's own demo among them). apps/web/src/lib/connector/constants.ts and apps/web/src/lib/alumni/copy.ts state
+-- Why these numbers: today's fair visitors are all new accounts; 6 tries cover an intro suggestion on the profile
+-- (lib/pitch takes a try too), a first message, another angle, a follow-up and two retries when the model is busy (a
+-- try is taken before the model answers; review, 2026-12-01). 2 searches show the alumni feature twice; alumni was 15
+-- a day for everyone before this (Brave's credit), so at a busy fair it runs out after about five new visitors either
+-- way. Using up the new accounts' share takes 25 accounts for drafts and 5 for alumni, and it never touches the 50
+-- drafts and 5 searches held for older accounts (the user's own demo among them, as long as its profile is over a day
+-- old: deleting and adding its resume today would make it new). apps/web/src/lib/connector/constants.ts and apps/web/src/lib/alumni/copy.ts state
 -- the same per-person numbers on the page; change both together.
 --
 -- Counting: each check runs under the same advisory locks as before, in the same order (the person's, then the fixed
 -- one for everyone), and the new-accounts count is taken under the everyone lock, so concurrent calls cannot both pass
 -- it. "New" is read at the moment of the call: an account that turns a day old moves to the older accounts' side.
 
--- 1. Drafts (and follow-ups, which take the same tries) ------------------------------------------------------------------
+-- 0. A profile's created_at is the database's clock -----------------------------------------------------------------------
+-- The profile's insert grant covers every column and only its update trigger kept created_at (20261111180000), so a
+-- person could send an old created_at and never count as new (review, 2026-12-01). On insert by a signed-in person it
+-- is now always now(); the table's owner (a migration, the rehearsal below) may still set it.
+create function public.fh_profiles_created() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user in ('authenticated', 'anon') then
+    new.created_at = now();
+  end if;
+  return new;
+end $$;
+create trigger fh_profiles_created before insert on public.fh_profiles
+  for each row execute function public.fh_profiles_created();
+revoke all on function public.fh_profiles_created() from public, anon, authenticated;
+
+-- 1. Drafts (and follow-ups and intro suggestions, which take the same tries) ---------------------------------------
 -- Copied from 20261116200000_foothold_drafts.sql, with c_first_day, c_new_accounts and the two new checks added.
 create or replace function public.fh_take_draft_run(p_company bigint) returns boolean
 language plpgsql security definer set search_path = '' as $$
@@ -33,7 +54,7 @@ declare
   -- Tries per person per UTC day; apps/web/src/lib/connector/constants.ts says the same number on the page
   c_per_person constant integer := 10;
   -- Tries on an account's first day (DAILY_DRAFT_LIMIT and FIRST_DAY_DRAFT_LIMIT on the page)
-  c_first_day constant integer := 4;
+  c_first_day constant integer := 6;
   -- Tries for everyone together per UTC day (lead's call, 2026-11-16), a ceiling on the shared model quota
   c_everyone constant integer := 200;
   -- Of those, what accounts in their first day may use together; the rest is kept for older accounts
@@ -63,8 +84,8 @@ begin
   end if;
   if v_new and (
     select count(*) from public.fh_draft_runs r
-    join public.fh_profiles p on p.user_id = r.user_id
-    where r.at >= v_day and p.created_at > now() - c_new_for
+    left join public.fh_profiles p on p.user_id = r.user_id
+    where r.at >= v_day and (p.user_id is null or p.created_at > now() - c_new_for)
   ) >= c_new_accounts then
     return false;
   end if;
@@ -113,8 +134,8 @@ begin
   end if;
   if v_new and (
     select count(*) from public.fh_alumni_runs r
-    join public.fh_profiles p on p.user_id = r.user_id
-    where r.at >= v_day and p.created_at > now() - c_new_for
+    left join public.fh_profiles p on p.user_id = r.user_id
+    where r.at >= v_day and (p.user_id is null or p.created_at > now() - c_new_for)
   ) >= c_new_accounts then
     return false;
   end if;
@@ -124,39 +145,61 @@ end $$;
 revoke all on function public.fh_take_alumni_run(bigint) from public, anon, authenticated, service_role;
 grant execute on function public.fh_take_alumni_run(bigint) to authenticated;
 
--- 3. Rehearsal, rolled back (run by the lead in the SQL editor after applying; it changes nothing) ----------------------
--- Two made-up people: rehearsal_new (profile made now) and rehearsal_old (profile made two days ago). Expected:
---   new: tries 1 to 4 true, the 5th false; alumni 1 and 2 true, the 3rd false.
---   old: tries 1 to 10 true, the 11th false; alumni 1 to 10 true (if fewer than 5 of today's 15 were used before).
---   new accounts together: with 150 of today's drafts already taken by new accounts, a new one is refused and an old
---   one is not (the second block).
--- The rehearsal people have no real Clerk ids, and everything below is inside one transaction that is rolled back.
+-- 3. Rehearsal (run by the lead in the SQL editor after applying; it changes nothing) -----------------------------------
+-- One DO block that ends in an exception on purpose: every insert and every try in it is rolled back, and the
+-- exception's message is the result, so the SQL editor shows it (it shows only the last statement's output). Made-up
+-- people with no real Clerk ids. It assumes fewer than 30 real draft tries and at most 8 real alumni searches by new
+-- accounts (13 in all) so far today, since the everyone caps and the new accounts' share count real rows too; read the
+-- counts at the start of the result against that.
+-- Expected message:
+--   REHEARSAL (rolled back) today_drafts=N today_alumni=M | new drafts: t t t t t t f | new alumni: t t f |
+--   old drafts: t t t t t t t t t t f | forged created_at kept as new: t | share used: new f, old t |
+--   deleted profile still counted: f
 --
--- begin;
---   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at)
---     values ('rehearsal_new', 'Rehearsal resume.', 1, now()), ('rehearsal_old', 'Rehearsal resume.', 1, now() - interval '2 days');
+-- do $$
+-- declare
+--   r text := '';
+--   i integer;
+-- begin
+--   r := 'today_drafts=' || (select count(*) from public.fh_draft_runs where at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc')
+--     || ' today_alumni=' || (select count(*) from public.fh_alumni_runs where at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc');
+--   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at) values
+--     ('rehearsal_new', 'Rehearsal resume.', 1, now()), ('rehearsal_old', 'Rehearsal resume.', 1, now() - interval '2 days'),
+--     ('rehearsal_new2', 'Rehearsal resume.', 1, now()), ('rehearsal_old2', 'Rehearsal resume.', 1, now() - interval '2 days');
 --   set local role authenticated;
---   set local request.jwt.claims = '{"sub": "rehearsal_new", "role": "authenticated"}';
---   select n, public.fh_take_draft_run(null) as draft from generate_series(1, 5) n;                -- t t t t f
---   select n, public.fh_take_alumni_run(null) as alumni from generate_series(1, 3) n;              -- t t f
---   set local request.jwt.claims = '{"sub": "rehearsal_old", "role": "authenticated"}';
---   select n, public.fh_take_draft_run(null) as draft from generate_series(1, 11) n;               -- t x10, then f
--- rollback;
---
--- begin;
+--   -- A new account: 6 tries, then refused; 2 searches, then refused
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_new", "role": "authenticated"}', true);
+--   r := r || ' | new drafts:';
+--   for i in 1..7 loop r := r || ' ' || left(public.fh_take_draft_run(null)::text, 1); end loop;
+--   r := r || ' | new alumni:';
+--   for i in 1..3 loop r := r || ' ' || left(public.fh_take_alumni_run(null)::text, 1); end loop;
+--   -- An account over a day old: 10 tries, then refused
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_old", "role": "authenticated"}', true);
+--   r := r || ' | old drafts:';
+--   for i in 1..11 loop r := r || ' ' || left(public.fh_take_draft_run(null)::text, 1); end loop;
+--   -- A signed-in person sending an old created_at is still new
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_forged", "role": "authenticated"}', true);
+--   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at) values ('rehearsal_forged', 'x', 1, '2020-01-01');
+--   r := r || ' | forged created_at kept as new: ' || left(((select created_at from public.fh_profiles where user_id = 'rehearsal_forged') > now() - interval '1 minute')::text, 1);
+--   -- New accounts' share used up (150 runs by 25 other new accounts, inserted as the owner): a new one refused, an old one not
+--   reset role;
 --   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at)
---     values ('rehearsal_new', 'Rehearsal resume.', 1, now()), ('rehearsal_old', 'Rehearsal resume.', 1, now() - interval '2 days');
---   -- 150 of today's tries by 38 other new accounts (as the owner: fh_draft_runs takes no direct insert from authenticated)
---   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at)
---     select 'rehearsal_crowd_' || g, 'Rehearsal resume.', 1, now() from generate_series(1, 38) g;
+--     select 'rehearsal_crowd_' || g, 'Rehearsal resume.', 1, now() from generate_series(1, 25) g;
 --   insert into public.fh_draft_runs (user_id, company_id, at)
---     select 'rehearsal_crowd_' || (1 + (g - 1) / 4), null, now() from generate_series(1, 150) g;
+--     select 'rehearsal_crowd_' || (1 + (g - 1) / 6), null, now() from generate_series(1, 144) g;
 --   set local role authenticated;
---   set local request.jwt.claims = '{"sub": "rehearsal_new", "role": "authenticated"}';
---   select public.fh_take_draft_run(null);                                                         -- f (new accounts' share used)
---   set local request.jwt.claims = '{"sub": "rehearsal_old", "role": "authenticated"}';
---   select public.fh_take_draft_run(null);                                                         -- t (kept for older accounts)
--- rollback;
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_new2", "role": "authenticated"}', true);
+--   r := r || ' | share used: new ' || left(public.fh_take_draft_run(null)::text, 1);
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_old2", "role": "authenticated"}', true);
+--   r := r || ', old ' || left(public.fh_take_draft_run(null)::text, 1);
+--   -- A crowd account deletes its profile: its runs still count, so the share stays used
+--   reset role;
+--   delete from public.fh_profiles where user_id = 'rehearsal_crowd_1';
+--   set local role authenticated;
+--   perform set_config('request.jwt.claims', '{"sub": "rehearsal_new2", "role": "authenticated"}', true);
+--   r := r || ' | deleted profile still counted: ' || left(public.fh_take_draft_run(null)::text, 1);
+--   raise exception 'REHEARSAL (rolled back) %', r;
+-- end $$;
 --
--- Note: both blocks assume today's real use is small (the everyone caps of 200 and 15 count real rows too). Run them
--- where that holds, or read a false in the "old" lines against today's real count first.
+-- The share line: new accounts' runs before it are rehearsal_new's 6 and the crowd's 144, so 150, the share; the new
+-- account is refused there, and the old account passes as long as today's total is under 200.

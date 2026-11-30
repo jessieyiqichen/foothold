@@ -19,7 +19,7 @@ describe("draft lines", () => {
     expect(DRAFT_COPY.limit).not.toMatch(/drafts written/);
     expect(DRAFT_COPY.limit).toContain("midnight UTC");
     // A new account's first day has fewer, so a batch of new accounts cannot use up everyone's (budget guard, 2026-12-01)
-    expect(FIRST_DAY_DRAFT_LIMIT).toBe(4);
+    expect(FIRST_DAY_DRAFT_LIMIT).toBe(6);
     expect(DRAFT_COPY.limit).toContain(`${FIRST_DAY_DRAFT_LIMIT} on your first day`);
     expect(DRAFT_COPY.limit).not.toContain("tomorrow");
   });
