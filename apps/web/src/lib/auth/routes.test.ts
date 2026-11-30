@@ -19,13 +19,13 @@ describe("isPublicPath: which pages a signed-out visitor may open", () => {
     }
   });
 
-  // Internship, new-grad and remote pages on Jobs (user, 2026-11-22): only these three exact paths; /jobs itself is
-  // Nudge's old page and stays closed
-  it("opens the three Jobs landing pages, and nothing else under /jobs", () => {
-    for (const path of ["/jobs/internships", "/jobs/new-grad", "/jobs/remote"]) {
+  // Internship, new-grad and remote pages on Jobs (user, 2026-11-22): only these three exact paths. /jobs itself only
+  // redirects to Jobs now (user, 2026-11-30), so it is open too, exactly, for a signed-out visitor to land on Jobs
+  it("opens /jobs and the three Jobs landing pages, and nothing else under /jobs", () => {
+    for (const path of ["/jobs", "/jobs/internships", "/jobs/new-grad", "/jobs/remote"]) {
       expect(isPublicPath(path), path).toBe(true);
     }
-    for (const path of ["/jobs", "/jobs/", "/jobs/other", "/jobs/internships-x", "/jobs/internships/1", "/jobs/remote/x", "/jobsremote", "/jobs/remote/", "/Jobs/remote", "/jobs/%72emote"]) {
+    for (const path of ["/jobs/", "/jobs/other", "/jobs/internships-x", "/jobs/internships/1", "/jobs/remote/x", "/jobsremote", "/jobs/remote/", "/Jobs/remote", "/jobs/%72emote"]) {
       expect(isPublicPath(path), path).toBe(false);
     }
   });

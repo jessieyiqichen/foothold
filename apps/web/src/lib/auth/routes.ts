@@ -17,8 +17,9 @@ export const PUBLIC_HOME_PATH = MATCHES_PATH;
 
 export function isPublicPath(pathname: string): boolean {
   // "/" exactly, so app/page.tsx can send a signed-out visitor to Jobs (review, 2026-11-22: the proxy sent them to sign in)
-  // The three Jobs landing pages exactly (user, 2026-11-22): /jobs itself is Nudge's old page and stays closed
-  if (pathname === "/" || LANDING_PATHS.includes(pathname)) return true;
+  // The three Jobs landing pages exactly (user, 2026-11-22), and /jobs exactly, which only redirects to Jobs now
+  // (user, 2026-11-30: the old Nudge page is gone)
+  if (pathname === "/" || pathname === "/jobs" || LANDING_PATHS.includes(pathname)) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 

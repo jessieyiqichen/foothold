@@ -1,16 +1,9 @@
-import type { Metadata } from "next";
-import { DataSync } from "@/components/auth/DataSync";
-import { JobsScreen } from "@/components/jobs/JobsScreen";
-import { AppShell } from "@/components/ui/AppShell";
+import { redirect } from "next/navigation";
+import { MATCHES_PATH } from "@/lib/matches/constants";
 
-export const metadata: Metadata = { title: "Jobs · Nudge" };
-
+/** The old Assignment 5 job search lived here ("Jobs · Nudge"). Foothold's Jobs is /matches, so /jobs sends a visitor
+ *  there (user, 2026-11-30: redirect, not delete). The landing pages under it (/jobs/internships, /jobs/new-grad,
+ *  /jobs/remote) are Foothold's and stay. */
 export default function JobsPage() {
-  return (
-    <AppShell>
-      {/* The goals store, which this Assignment 5 page reads; not in the root layout, so Foothold's pages skip it */}
-      <DataSync />
-      <JobsScreen />
-    </AppShell>
-  );
+  redirect(MATCHES_PATH);
 }
