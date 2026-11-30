@@ -9,6 +9,7 @@ import { draftText, isEdited } from "@/lib/connector/client";
 import { hasConsent, rememberConsent } from "@/lib/connector/consent";
 import { CONSENT_LINES, DRAFT_COPY } from "@/lib/connector/copy";
 import { canWrite, type Shown } from "@/lib/connector/draftView";
+import { SENT_COPY } from "@/lib/tracker/sent";
 import { Part } from "./CardParts";
 import { useDraft } from "./useDraft";
 
@@ -17,7 +18,7 @@ import { useDraft } from "./useDraft";
  *  new one replaces their changes; while it is written, and if it is refused, their text stays. A saved draft that
  *  couldn't load says so. Before a person's first draft, a dialog says what is sent to Google Gemini and asks them to
  *  agree; a line under the button always says it. Foothold never sends anything; the line under it says so. */
-export function DraftPanel({ companyId, userId, withDb, roleId = null, note, title = DRAFT_COPY.heading, onDraft }: { companyId: number; userId: string | null; withDb: WithDb; roleId?: number | null; note?: string; title?: string; onDraft?: (saved: boolean) => void }) {
+export function DraftPanel({ companyId, userId, withDb, roleId = null, note, title = DRAFT_COPY.heading, onDraft, onSent }: { companyId: number; userId: string | null; withDb: WithDb; roleId?: number | null; note?: string; title?: string; onDraft?: (saved: boolean) => void; onSent?: () => void }) {
   const { view, write, edit, remember } = useDraft(companyId, withDb, roleId);
   // Tells the page whether a draft is saved, so its key can say "Open your draft" before the panel shows
   useEffect(() => {
@@ -44,7 +45,7 @@ export function DraftPanel({ companyId, userId, withDb, roleId = null, note, tit
   return (
     <Part id={id} title={title}>
       {note && <p className="font-mono text-note text-muted">{note}</p>}
-      {draft && shown && <DraftEditor shown={shown} onChange={edit} onCopied={remember} id={id} />}
+      {draft && shown && <DraftEditor shown={shown} onChange={edit} onCopied={remember} id={id} onSent={onSent} />}
       {loadFailed && <p role="alert" className="text-secondary font-bold text-danger">{DRAFT_COPY.loadFailed}</p>}
       <p role="status" className="font-mono text-note text-ink">{writing ? DRAFT_COPY.writing : ""}</p>
       {error && <p role="alert" className="text-secondary font-bold text-danger">{error}</p>}
@@ -82,16 +83,21 @@ interface DraftEditorProps {
   /** After a copy: keeps how the person changed the draft, for the next one; false when it could not. */
   onCopied: () => Promise<boolean>;
   id: string;
+  /** Given while the company is not reached out yet: after a copy, "Copied. Sent it?" with Mark reached out and Not
+   *  yet, since a copied message is not a sent one (docs/tracker.md). */
+  onSent?: () => void;
 }
 
 /** The draft as text the person edits and copies. Edits stay on the page; copying a changed draft keeps the change. */
-function DraftEditor({ shown, onChange, onCopied, id }: DraftEditorProps) {
+function DraftEditor({ shown, onChange, onCopied, id, onSent }: DraftEditorProps) {
   const [copied, setCopied] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(draftText(shown));
-      setCopied(DRAFT_COPY.copied);
+      setCopied(onSent ? SENT_COPY.question : DRAFT_COPY.copied);
+      setAsking(Boolean(onSent));
       if (!(await onCopied())) setCopied(DRAFT_COPY.editNotKept);
     } catch (cause) {
       console.error("Foothold drafts: the clipboard refused", cause);
@@ -110,6 +116,12 @@ function DraftEditor({ shown, onChange, onCopied, id }: DraftEditorProps) {
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" onClick={copy}>{DRAFT_COPY.copy}</Button>
         <p role="status" className="font-mono text-note text-ink">{copied ?? ""}</p>
+        {asking && onSent && (
+          <>
+            <Button variant="secondary" onClick={() => { setAsking(false); setCopied(SENT_COPY.marked); onSent(); }}>{SENT_COPY.yes}</Button>
+            <Button variant="ghost" onClick={() => { setAsking(false); setCopied(DRAFT_COPY.copied); }}>{SENT_COPY.no}</Button>
+          </>
+        )}
       </div>
     </div>
   );
