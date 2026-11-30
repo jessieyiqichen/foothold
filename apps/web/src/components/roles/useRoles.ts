@@ -10,6 +10,7 @@ import type { Facets } from "@/lib/roles/facets";
 import type { RoleFilters } from "@/lib/roles/filters";
 import { loadFacets, loadRoles } from "@/lib/roles/remote";
 import { loadPublicRoles } from "@/lib/public/remote";
+import { consumeServed } from "@/lib/public/snapshot";
 
 export type RolesState =
   | { kind: "loading" }
@@ -38,10 +39,7 @@ export function useRoles(filters: RoleFilters, version: string, withDb: WithDb, 
 
   useEffect(() => {
     let live = true;
-    if (served.current) {
-      served.current = false;
-      return;
-    }
+    if (consumeServed(served)) return;
     withDb(MATCHES_COPY.loadFailed, (db) => load(db, filters, 0)).then((result) => {
       if (!live) return;
       setMore(null);

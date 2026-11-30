@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { PUBLIC_COPY } from "@/lib/public/copy";
 import { loadStats, type Stats } from "@/lib/public/remote";
+import { consumeServed } from "@/lib/public/snapshot";
 
 /** The live numbers on the signed-out Jobs page (borrowed from fastaijobs, user 2026-11-21): open roles, added this
  *  week, companies hiring. If they don't load, a quiet line says so and the list below still shows. */
 export function NumbersStrip({ withDb, initial = null }: { withDb: WithDb; initial?: Stats | null }) {
   const [stats, setStats] = useState<Stats | "failed" | null>(initial);
+  // The server's cached numbers (lib/public/cached.ts) count only when the strip first shows; a later page with a filter
+  // brings none, and must not make the strip read them again (review, 2026-11-30)
+  const served = useRef(initial !== null);
   useEffect(() => {
-    // The server's cached numbers (lib/public/cached.ts) need no read of their own
-    if (initial) return;
+    if (consumeServed(served)) return;
     let live = true;
     withDb(PUBLIC_COPY.statsFailed, loadStats).then((r) => {
       if (live) setStats(r.ok ? r.value : "failed");
@@ -19,7 +22,7 @@ export function NumbersStrip({ withDb, initial = null }: { withDb: WithDb; initi
     return () => {
       live = false;
     };
-  }, [withDb, initial]);
+  }, [withDb]);
 
   if (stats === "failed") return <p className="font-mono text-note text-muted">{PUBLIC_COPY.statsFailed}</p>;
   const cells: [number | null, string, string][] = [

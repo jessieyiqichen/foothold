@@ -4,9 +4,8 @@ import { auth } from "@clerk/nextjs/server";
 import { MatchesScreen } from "@/components/matches/MatchesScreen";
 import { AppShell } from "@/components/ui/AppShell";
 import { MATCHES_COPY } from "@/lib/matches/copy";
-import { cachedJobsSnapshot } from "@/lib/public/cached";
-import { isDefaultView, SNAPSHOT_DEADLINE_MS, withDeadline } from "@/lib/public/snapshot";
-import type { PublicStart } from "@/lib/public/start";
+import { cachedJobsSnapshot, cachedWithin } from "@/lib/public/cached";
+import { isDefaultView } from "@/lib/public/snapshot";
 
 export const metadata: Metadata = { title: "Jobs · Foothold" };
 
@@ -17,16 +16,17 @@ export const metadata: Metadata = { title: "Jobs · Foothold" };
  *  numbers (lib/public/cached.ts). */
 export default async function MatchesPage({ searchParams }: PageProps<"/matches">) {
   const { userId } = await auth();
-  let publicStart: PublicStart | null = null;
-  if (!userId) {
-    const snapshot = isDefaultView(await searchParams) ? await withDeadline(cachedJobsSnapshot(), SNAPSHOT_DEADLINE_MS) : null;
-    publicStart = { roles: snapshot?.roles ?? null, stats: snapshot?.stats ?? null };
-  }
   return (
     <AppShell>
       <Suspense fallback={<p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}>
-        <MatchesScreen publicStart={publicStart} />
+        {userId ? <MatchesScreen /> : <SignedOutJobs searchParams={searchParams} />}
       </Suspense>
     </AppShell>
   );
+}
+
+/** Inside the Suspense boundary, so a cache that has to be filled never holds back the shell (review, 2026-11-30). */
+async function SignedOutJobs({ searchParams }: Pick<PageProps<"/matches">, "searchParams">) {
+  const snapshot = isDefaultView(await searchParams) ? await cachedWithin(cachedJobsSnapshot, "Jobs page") : null;
+  return <MatchesScreen publicStart={{ roles: snapshot?.roles ?? null, stats: snapshot?.stats ?? null }} />;
 }

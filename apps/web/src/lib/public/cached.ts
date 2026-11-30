@@ -4,7 +4,8 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
-import { loadCompaniesSnapshot, loadJobsSnapshot, SNAPSHOT_SECONDS } from "./snapshot";
+import { after } from "next/server";
+import { loadCompaniesSnapshot, loadJobsSnapshot, SNAPSHOT_DEADLINE_MS, SNAPSHOT_SECONDS, withDeadline } from "./snapshot";
 
 const TAG = "public-default-views";
 
@@ -18,3 +19,12 @@ function anonDb() {
 export const cachedJobsSnapshot = unstable_cache(() => loadJobsSnapshot(anonDb()), ["public-jobs-default-v1"], { revalidate: SNAPSHOT_SECONDS, tags: [TAG] });
 
 export const cachedCompaniesSnapshot = unstable_cache(() => loadCompaniesSnapshot(anonDb()), ["public-companies-default-v1"], { revalidate: SNAPSHOT_SECONDS, tags: [TAG] });
+
+/** A cached view if it is ready within SNAPSHOT_DEADLINE_MS, else null (the page then reads it itself). `after()` keeps
+ *  the server working until the read ends, so a slow first read still fills the cache for the next visitor (review,
+ *  2026-11-30: without it the function could stop before the write). */
+export function cachedWithin<T>(read: () => Promise<T>, label: string): Promise<T | null> {
+  const work = read();
+  after(() => work.then(() => undefined, () => undefined));
+  return withDeadline(work, SNAPSHOT_DEADLINE_MS, label);
+}

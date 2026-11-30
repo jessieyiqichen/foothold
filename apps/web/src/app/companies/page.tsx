@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { CompaniesScreen } from "@/components/companies/CompaniesScreen";
 import { AppShell } from "@/components/ui/AppShell";
-import { cachedCompaniesSnapshot } from "@/lib/public/cached";
-import { SNAPSHOT_DEADLINE_MS, withDeadline } from "@/lib/public/snapshot";
+import { COMPANIES_COPY } from "@/lib/companies/copy";
+import { cachedCompaniesSnapshot, cachedWithin } from "@/lib/public/cached";
 
 export const metadata: Metadata = { title: "Companies · Foothold" };
 
@@ -12,10 +13,18 @@ export const metadata: Metadata = { title: "Companies · Foothold" };
  *  here live in the page, not the URL, so every visit starts unfiltered). */
 export default async function CompaniesPage() {
   const { userId } = await auth();
-  const publicStart = userId ? null : { rows: await withDeadline(cachedCompaniesSnapshot(), SNAPSHOT_DEADLINE_MS) };
   return (
     <AppShell>
-      <CompaniesScreen publicStart={publicStart} />
+      {userId ? <CompaniesScreen /> : (
+        <Suspense fallback={<p className="font-mono text-note text-muted">{COMPANIES_COPY.loading}</p>}>
+          <SignedOutCompanies />
+        </Suspense>
+      )}
     </AppShell>
   );
+}
+
+/** Inside the Suspense boundary, so a cache that has to be filled never holds back the shell (review, 2026-11-30). */
+async function SignedOutCompanies() {
+  return <CompaniesScreen publicStart={{ rows: await cachedWithin(cachedCompaniesSnapshot, "Companies page") }} />;
 }

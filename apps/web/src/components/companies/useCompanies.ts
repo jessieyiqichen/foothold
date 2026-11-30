@@ -5,6 +5,7 @@ import type { WithDb } from "@/components/auth/useSessionDb";
 import { COMPANIES_PAGE_SIZE } from "@/lib/companies/constants";
 import { COMPANIES_COPY } from "@/lib/companies/copy";
 import { loadCompanies } from "@/lib/companies/remote";
+import { consumeServed } from "@/lib/public/snapshot";
 import type { CompaniesPage, CompanyFilters } from "@/lib/companies/types";
 
 export type CompaniesState = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "ready"; page: CompaniesPage; asked: number };
@@ -23,11 +24,7 @@ export function useCompanies(filters: CompanyFilters, withDb: WithDb, enabled: b
   const latest = useRef(0);
 
   useEffect(() => {
-    if (!enabled) return;
-    if (served.current) {
-      served.current = false;
-      return;
-    }
+    if (!enabled || consumeServed(served)) return;
     const mine = ++latest.current;
     withDb(COMPANIES_COPY.loadFailed, (db) => loadCompanies(db, filters, 0)).then((r) => {
       if (mine !== latest.current) return;
