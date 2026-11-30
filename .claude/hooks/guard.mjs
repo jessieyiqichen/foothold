@@ -17,10 +17,18 @@ const ADD_REASON =
 const FILE_TOOLS = { Read: "file_path", Edit: "file_path", Write: "file_path", MultiEdit: "file_path", NotebookEdit: "notebook_path" };
 
 /** ".env", ".env.local", "dir/.env.production" as a path token. Not "process.env" or "environment". */
-const ENV_TOKEN = /(^|[\s"'`=(;|&<>/])\.env(\.[A-Za-z0-9_-]+)?($|[\s"'`);|&<>])/m;
+const ENV_TOKEN = /(^|[\s"'`=(;|&<>/{,])\.env(\.[A-Za-z0-9_-]+)?($|[\s"'`);|&<>{},])/m;
+/** A shell or file glob that could expand to an env file: ".e*", ".en?", ".env*", ".env.*", ".e[n]v", ".env{,.local}", ".{env,x}" (security pass, 2026-12-01). */
+const ENV_GLOB = /(^|[\s"'`=(;|&<>/{,])\.e(n(v(\.[A-Za-z0-9_-]*)?)?)?[*?[{]|(^|[\s"'`=(;|&<>/])\.\{[^}]*\benv/m;
+
+/** Grep and Glob: the fields that name where to look (never Grep's search pattern, which may say "process.env"). */
+const SEARCH_TOOLS = { Grep: ["path", "glob"], Glob: ["pattern", "path"] };
 
 export const isEnvPath = (filePath) =>
   typeof filePath === "string" && /^\.env(\.[A-Za-z0-9_-]+)?$/.test(path.basename(filePath));
+
+/** A path or glob that names or could match an env file. */
+const reachesEnv = (value) => typeof value === "string" && (isEnvPath(value) || ENV_TOKEN.test(value) || ENV_GLOB.test(value));
 
 /** The arguments of each `git add` in a command line, split on shell separators. */
 function gitAddArgs(command) {
@@ -57,23 +65,34 @@ export function decide(toolName, toolInput, root, isDir = isDirectory) {
   const input = toolInput ?? {};
   const field = FILE_TOOLS[toolName];
   if (field) return isEnvPath(input[field]) ? { allow: false, reason: ENV_REASON } : { allow: true, reason: "" };
+  const searchFields = SEARCH_TOOLS[toolName];
+  if (searchFields) return searchFields.some((f) => reachesEnv(input[f])) ? { allow: false, reason: ENV_REASON } : { allow: true, reason: "" };
   if (toolName === "Bash") {
     const command = typeof input.command === "string" ? input.command : "";
-    if (ENV_TOKEN.test(command)) return { allow: false, reason: ENV_REASON };
+    if (ENV_TOKEN.test(command) || ENV_GLOB.test(command)) return { allow: false, reason: ENV_REASON };
     if (stagesTooMuch(command, root, isDir)) return { allow: false, reason: ADD_REASON };
   }
   return { allow: true, reason: "" };
 }
 
+/** The hook event, or null when it is not a JSON object: an event the hook cannot read is refused, never allowed
+ *  (security pass, 2026-12-01: it used to let the call through). */
+export function parseEvent(raw) {
+  try {
+    const event = JSON.parse(raw);
+    return event && typeof event === "object" && !Array.isArray(event) ? event : null;
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
   let raw = "";
   for await (const chunk of process.stdin) raw += chunk;
-  let event;
-  try {
-    event = JSON.parse(raw);
-  } catch (error) {
-    console.error("guard hook: could not parse the event, allowing the call", error);
-    return;
+  const event = parseEvent(raw);
+  if (event === null) {
+    console.error("Blocked by the Foothold hook: it could not read this call, so it refuses it rather than guess.");
+    process.exit(2);
   }
   const root = process.env.CLAUDE_PROJECT_DIR || event.cwd || process.cwd();
   const verdict = decide(event.tool_name, event.tool_input, root);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, isEnvPath, stagesTooMuch } from "./guard.mjs";
+import { decide, isEnvPath, parseEvent, stagesTooMuch } from "./guard.mjs";
 
 const ROOT = "/repo";
 const dirs = new Set(["docs", "supabase/functions/fh-jobs", "src"]);
@@ -21,11 +21,33 @@ describe("env files", () => {
     expect(bash("grep -c GEMINI .env.local")).toBe(false);
     expect(bash("source ./.env && npm test")).toBe(false);
   });
+  it("refuses shell globs that would reach an env file (security pass, 2026-12-01)", () => {
+    expect(bash("cat .e*")).toBe(false);
+    expect(bash("cat .env*")).toBe(false);
+    expect(bash("head apps/web/.en?.local")).toBe(false);
+    expect(bash("cp .e[n]v.local /tmp/x")).toBe(false);
+    expect(bash("cat apps/web/.env.loc*")).toBe(false);
+    expect(bash("cat .env{,.local}")).toBe(false);
+    expect(bash("cat .{env,x}")).toBe(false);
+    expect(decide("Grep", { pattern: "KEY", glob: "{.env,x}" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Glob", { pattern: "**/{.env,.envrc}" }, ROOT, isDir).allow).toBe(false);
+  });
+  it("refuses Grep and Glob aimed at env files (security pass, 2026-12-01)", () => {
+    expect(decide("Grep", { pattern: "KEY", path: ".env.local" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Grep", { pattern: "KEY", glob: ".env*" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Grep", { pattern: "KEY", path: "apps/web", glob: "**/.env.*" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Glob", { pattern: "**/.env*" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Glob", { pattern: ".e*" }, ROOT, isDir).allow).toBe(false);
+    expect(decide("Grep", { pattern: "process.env", path: "apps/web/src" }, ROOT, isDir).allow).toBe(true);
+    expect(decide("Glob", { pattern: "**/*.ts" }, ROOT, isDir).allow).toBe(true);
+  });
   it("lets through things that only look similar", () => {
     expect(isEnvPath("src/lib/env.ts")).toBe(false);
     expect(bash("node -e 'console.log(process.env.HOME)'")).toBe(true);
     expect(bash("npm run dev -- --environment test")).toBe(true);
     expect(decide("Edit", { file_path: "README.md" }, ROOT, isDir).allow).toBe(true);
+    expect(bash("ls -la .eslintrc.json .editorconfig")).toBe(true);
+    expect(bash("git log --oneline -3")).toBe(true);
   });
 });
 
@@ -43,5 +65,14 @@ describe("staging", () => {
       "git commit -m 'docs: add a thing'", "git commit --amend -m x", "git status --short", "echo add -A"]) {
       expect(bash(c), c).toBe(true);
     }
+  });
+});
+
+describe("an event the hook cannot read", () => {
+  it("is refused, not allowed (security pass, 2026-12-01: the hook used to fail open)", () => {
+    expect(parseEvent("not json")).toBeNull();
+    expect(parseEvent("")).toBeNull();
+    expect(parseEvent("[]")).toBeNull();
+    expect(parseEvent('{"tool_name":"Read","tool_input":{"file_path":"a"}}')).toEqual({ tool_name: "Read", tool_input: { file_path: "a" } });
   });
 });
