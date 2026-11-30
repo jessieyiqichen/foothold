@@ -22,7 +22,8 @@ describe("the kept Companies counts", () => {
   });
 
   it("are what the list now reads, and the list no longer counts postings itself", () => {
-    const list = hiring.slice(hiring.indexOf("create or replace function public.fh_companies_list"));
+    // The statement itself, under section 4, not the rollback note in the header that names it
+    const list = hiring.slice(hiring.indexOf("create or replace function public.fh_companies_list", hiring.indexOf("-- 4. The list")));
     expect(list).toContain("from public.fh_company_hiring h");
     expect(list).not.toContain("from public.fh_postings");
   });
