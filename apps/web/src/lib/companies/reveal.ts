@@ -1,4 +1,4 @@
-// How the signed-in Companies list waits for the server's first page (speed work, 2026-12-01). Waiting through a
+// How the signed-in Companies list waits for the server's first page (speed work, 2026-11-30). Waiting through a
 // Suspense boundary (use()) after a click held the rows back until React's next reveal: measured live, the rows came
 // on a roughly 300 ms beat after the skeleton, about 150 ms after the data on average. After a click the screen now
 // shows its own skeleton and the rows the moment the promise resolves. A full page load still hydrates the React way,

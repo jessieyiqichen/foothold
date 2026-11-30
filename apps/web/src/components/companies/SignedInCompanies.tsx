@@ -11,19 +11,28 @@ import { CompaniesScreen } from "./CompaniesScreen";
 const SEEN = new WeakSet<object>();
 
 const noSubscribe = () => () => {};
+const onClient = () => true;
+const onServer = () => false;
 
 /** Signed in: the first page the server read as this person (`start`, a promise, so the page shell is never held for
  *  it). After a click it waits in an effect, not through Suspense, so the rows show the moment they arrive rather than
  *  on React's next reveal (lib/companies/reveal.ts); hydrating a full page load reads it with use(), as before. */
 export function SignedInCompanies({ start }: { start: Promise<CompaniesStart | null> }) {
   // False while hydrating a server-rendered page, true from then on and on every client navigation
-  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const hydrated = useSyncExternalStore(noSubscribe, onClient, onServer);
   const [arrived, setArrived] = useState<{ value: CompaniesStart | null } | null>(null);
   useEffect(() => {
     let live = true;
-    start.then((value) => {
-      if (live) setArrived({ value });
-    });
+    // A cut-off answer (the connection dropped) is no read: the screen then reads the list itself, rather than leaving
+    // the skeleton up for good (review, 2026-11-30)
+    start.then(
+      (value) => {
+        if (live) setArrived({ value });
+      },
+      () => {
+        if (live) setArrived({ value: null });
+      },
+    );
     return () => {
       live = false;
     };
