@@ -9,57 +9,57 @@ Quotes not found word for word in their text: 0.
 **1** · opt · `ashby:firecrawl:f5366bbb-1f86-4274-a898-651e8f4a6b72` · Creator Program Manager (UGC)
 - salary: 169000-205000 USD year ote=false | "Salary Range: $169,000–$205,000 USD/year (SF) / $138,000–$149,000 CAD/year (Toronto)" | check: 
 - equity | "Equity Range: Competitive equity." | check: 
-- opt_cpt: yes | "In the US, we also support H-1B transfers, F-1 OPT and STEM OPT, TN (Canada and Mexico), and E-3 (Australia)." | check: 
+- opt_cpt: yes | "In the US, we also support H-1B transfers, F-1 OPT and STEM OPT, TN (Canada and Mexico), and E-3 (Australia)." | check: ok
 - pending: years (3) | "Experience: 3+ years running UGC, creator, or influencer programs" | check: 
-- pending: sponsorship | "In the US, we also support H-1B transfers, F-1 OPT and STEM OPT, TN (Canada and Mexico), and E-3 (Australia)." | check: 
-- pending: sponsorship | "We're not able to sponsor new H-1B visas for candidates outside the US." | check: 
-- pending: sponsorship | "For Canada, we'll consider work permit sponsorship case by case through our Toronto Hub." | check: 
+- pending: sponsorship | "In the US, we also support H-1B transfers, F-1 OPT and STEM OPT, TN (Canada and Mexico), and E-3 (Australia)." | check: pending (model)
+- pending: sponsorship | "We're not able to sponsor new H-1B visas for candidates outside the US." | check: pending (model)
+- pending: sponsorship | "For Canada, we'll consider work permit sponsorship case by case through our Toronto Hub." | check: pending (model)
 
 **2** · opt · `greenhouse:yugabyte:4712032006` · Enterprise Account Executive, Midwest
 - salary: 300000-360000 USD year ote=true | "The cash compensation for this role is market-competitive, with an OTE of $300,000-$360,000 made up of base and uncapped commission." | check: 
 - equity | "Our packages also include equity and benefits including competitive health plans, retirement plans, and unlimited paid time off (PTO)." | check: 
-- opt_cpt: yes | "We’re happy to consider candidates who need an H-1B transfer or extension, as well as candidates in the U.S. on F-1 status (including CPT or OPT) who would need to change to H-1B status." | check: 
-- pending: sponsorship | "Regarding visa sponsorship: Due to recent changes in U.S. immigration policy, we’re currently unable to sponsor new H-1B visas for candidates outside the United States." | check: 
-- pending: sponsorship | "We’re happy to consider candidates who need an H-1B transfer or extension, as well as candidates in the U.S. on F-1 status (including CPT or OPT) who would need to change to H-1B status." | check: 
+- opt_cpt: yes | "We’re happy to consider candidates who need an H-1B transfer or extension, as well as candidates in the U.S. on F-1 status (including CPT or OPT) who would need to change to H-1B status." | check: ok
+- pending: sponsorship | "Regarding visa sponsorship: Due to recent changes in U.S. immigration policy, we’re currently unable to sponsor new H-1B visas for candidates outside the United States." | check: pending (model)
+- pending: sponsorship | "We’re happy to consider candidates who need an H-1B transfer or extension, as well as candidates in the U.S. on F-1 status (including CPT or OPT) who would need to change to H-1B status." | check: pending (model)
 
 **3** · opt · `ashby:thinkingmachines:9f346787-6193-4045-937f-4354d39c2a74` · People Operations
 - salary: 275000-325000 USD year ote=false | "Compensation: Depending on background, skills and experience, the expected annual salary range for this position is $275,000 - $325,000 USD." | check: 
 - visa: sponsors | "Visa sponsorship: We sponsor visas." | check: 
-- sponsorship: yes | "Visa sponsorship: We sponsor visas." | check: 
-- citizenship: no basis=sponsorship | "Visa sponsorship: We sponsor visas." | check: 
-- relocation: yes | "Benefits: Thinking Machines offers generous health, dental, and vision benefits, unlimited PTO, paid parental leave, and relocation support as needed." | check: 
+- sponsorship: yes | "Visa sponsorship: We sponsor visas." | check: ok
+- citizenship: no basis=sponsorship | "Visa sponsorship: We sponsor visas." | check: ok
+- relocation: yes | "Benefits: Thinking Machines offers generous health, dental, and vision benefits, unlimited PTO, paid parental leave, and relocation support as needed." | check: ok
 
 **4** · opt · `ashby:sprig:b3f2e1e4-8cb4-49a5-aabf-40501c89c41d` · Customer Success Engineer
 - years: 2 required | heading: none | "2-4+ years of experience as customer support engineer" | check: 
 - salary: 120000-150000 USD year ote=false | "The base salary range for this full-time position is $120,000 - $150,000 + Equity + Benefits." | check: 
 - equity | "Competitive Employee Equity" | check: 
 - k401 | "401K Program" | check: 
-- opt_cpt: yes | "Sprig Technologies Inc. requires that candidates on F-1 student visas have at least two years of remaining Optional Practical Training (OPT) at the time of hire." | check: 
+- opt_cpt: yes | "Sprig Technologies Inc. requires that candidates on F-1 student visas have at least two years of remaining Optional Practical Training (OPT) at the time of hire." | check: ok
 
 **5** · opt · `greenhouse:agency:4864011101` · AI Training Generalist (No Prior Experience Needed) - Freelance AI Trainer Project
 - salary: 20-20 USD hour ote=false | "We offer a pay of $20 per hour." | check: 
 - visa: no_sponsorship | "Important Note: Meridial Marketplace powered by Invisible Technologies does not sponsor or support any visa or work authorization status for contractors engaged on any project opportunity, including but not limited to F-…" | check: 
-- sponsorship: no | "Important Note: Meridial Marketplace powered by Invisible Technologies does not sponsor or support any visa or work authorization status for contractors engaged on any project opportunity, including but not limited to F-…" | check: 
-- opt_cpt: no | "Important Note: Meridial Marketplace powered by Invisible Technologies does not sponsor or support any visa or work authorization status for contractors engaged on any project opportunity, including but not limited to F-…" | check: 
+- sponsorship: no | "Important Note: Meridial Marketplace powered by Invisible Technologies does not sponsor or support any visa or work authorization status for contractors engaged on any project opportunity, including but not limited to F-…" | check: ok
+- opt_cpt: no | "Important Note: Meridial Marketplace powered by Invisible Technologies does not sponsor or support any visa or work authorization status for contractors engaged on any project opportunity, including but not limited to F-…" | check: ok
 
 **6** · opt · `greenhouse:distrokid:4323002009` · Growth Product Manager (Senior to Staff)
 - years: 7 required | heading: required | "7+ years in product, including 5+ years working directly in growth" | check: 
 - salary: 100000-110000 GBP year ote=false | "SENIOR LEVEL: £100,000–£110,000" | check: 
 - visa: no_sponsorship | "Sponsorship: Not available." | check: 
 - k401 | "Retirement plans (401k, SIPP, RRSP, etc.), Health insurance, Generous paid time off, Parental leave, Home office allowance, Flexible work schedules, Paid and discounted subscriptions, Regular engagement activities" | check: 
-- sponsorship: no | "Sponsorship: Not available." | check: 
-- opt_cpt: no | "We cannot sponsor visas, work permits, or extensions in any country, including OPT/CPT, PGWP, Graduate Route, or similar programs." | check: 
+- sponsorship: no | "Sponsorship: Not available." | check: ok
+- opt_cpt: no | "We cannot sponsor visas, work permits, or extensions in any country, including OPT/CPT, PGWP, Graduate Route, or similar programs." | check: ok
 
 **7** · opt · `ashby:illumio:c7efc869-b5da-48ca-a6ce-defc15525a34` · Technical Program Manager Intern
 - visa: no_sponsorship | "Illumio does not provide immigration sponsorship for internship positions; however, candidates who are independently eligible for employment authorization, including eligible F-1 students who obtain appropriate CPT or OP…" | check: 
-- sponsorship: no | "Illumio does not provide immigration sponsorship for internship positions; however, candidates who are independently eligible for employment authorization, including eligible F-1 students who obtain appropriate CPT or OP…" | check: 
-- opt_cpt: yes | "Illumio does not provide immigration sponsorship for internship positions; however, candidates who are independently eligible for employment authorization, including eligible F-1 students who obtain appropriate CPT or OP…" | check: 
+- sponsorship: no | "Illumio does not provide immigration sponsorship for internship positions; however, candidates who are independently eligible for employment authorization, including eligible F-1 students who obtain appropriate CPT or OP…" | check: ok
+- opt_cpt: yes | "Illumio does not provide immigration sponsorship for internship positions; however, candidates who are independently eligible for employment authorization, including eligible F-1 students who obtain appropriate CPT or OP…" | check: ok
 
 **8** · opt · `ashby:delinea:c3fe6861-88d6-4d2e-b313-535a8e3158e0` · Staff or Principal Product Security Engineer
 - years: 12 required | heading: required | "Twelve (12) years of professional work experience in Cybersecurity with a minimum of seven years in a Product Security role that includes Security Architecture, Threat Modeling, Secure Design, AppSec tooling, Cloud Secur…" | check: 
 - visa: no_sponsorship | "For this Job, Delinea is not considering candidates that need any type of US work authorization now or in the future." | check: 
-- sponsorship: no | "For this Job, Delinea is not considering candidates that need any type of US work authorization now or in the future." | check: 
-- opt_cpt: no | "This includes, but is not limited to: F1-OPT, F1-CPT, H-1B, TN, L-1, J1, etc." | check: 
+- sponsorship: no | "For this Job, Delinea is not considering candidates that need any type of US work authorization now or in the future." | check: ok
+- opt_cpt: no | "This includes, but is not limited to: F1-OPT, F1-CPT, H-1B, TN, L-1, J1, etc." | check: ok
 
 **9** · opt · `ashby:neko-health:1d166714-0cff-425f-a96f-f263b72b4548` · Medical Assistant
 - years: 3 required | heading: required | "3+ years of clinical experience in a patient-facing role" | check: 
@@ -68,28 +68,28 @@ Quotes not found word for word in their text: 0.
 **10** · opt · `greenhouse:beam:4753154005` · Saturday Teaching Assistant (Part Time - BEAM Gateway)
 - salary: 19-19 USD hour ote=false | "Compensation: $19/hour (Light breakfast and lunch will be provided during program days and faculty/staff orientation)" | check: 
 - visa: no_sponsorship | "We are unable to sponsor or take over sponsorship of employment visas at this time." | check: 
-- sponsorship: no | "We are unable to sponsor or take over sponsorship of employment visas at this time." | check: 
-- opt_cpt: yes | "International students able to obtain CPT or OPT are welcome to apply." | check: 
+- sponsorship: no | "We are unable to sponsor or take over sponsorship of employment visas at this time." | check: ok
+- opt_cpt: yes | "International students able to obtain CPT or OPT are welcome to apply." | check: ok
 
 **11** · opt · `greenhouse:judihealth:5072174008` · Account Manager, PBM
 - years: 5 required | heading: required | "5+ years of proven experience in PBM / health plan, benefits consulting, healthcare" | check: 
 - visa: no_sponsorship | "Visa Sponsorship: Judi Health does not provide sponsorship to any candidates." | check: 
-- sponsorship: no | "Visa Sponsorship: Judi Health does not provide sponsorship to any candidates." | check: 
-- opt_cpt: no | "This includes, but is not limited to those that require H1-B, TN, OPT, etc. Candidates must have authorization to work in the US at the time of application and throughout employment." | check: 
+- sponsorship: no | "Visa Sponsorship: Judi Health does not provide sponsorship to any candidates." | check: ok
+- opt_cpt: no | "This includes, but is not limited to those that require H1-B, TN, OPT, etc. Candidates must have authorization to work in the US at the time of application and throughout employment." | check: ok
 
 **12** · opt · `ashby:inovalon:d113bebd-fb88-420c-aebc-437003ff5cca` · Principal Sales Engineer
 - years: 8 required | heading: required | "8+ years of progressive experience in real-world data (RWD), healthcare data, or data analytics consulting." | check: 
 - visa: no_sponsorship | "This position is not eligible for immigration sponsorship (e.g. H-1B, TN, or E-3)." | check: 
-- sponsorship: no | "This position is not eligible for immigration sponsorship (e.g. H-1B, TN, or E-3)." | check: 
+- sponsorship: no | "This position is not eligible for immigration sponsorship (e.g. H-1B, TN, or E-3)." | check: ok
 
 **13** · opt · `greenhouse:sumologic:8412074` · Named Accounts Account Executive
 - salary: 141000-160000 USD year ote=false | "The expected annual base salary range for this position is $141,000 - $160,000." | check: 
 - visa: no_sponsorship | "At this time, we are not able to offer new non-immigrant visa sponsorship or OPT hiring for this position." | check: 
 - equity | "In addition to base pay, certain roles are eligible to participate in our bonus or commission plans and equity awards." | check: 
 - k401 | "We also offer a comprehensive benefits package, including medical, dental, and vision insurance, a 401(k) retirement plan, and paid time off." | check: 
-- sponsorship: no | "At this time, we are not able to offer new non-immigrant visa sponsorship or OPT hiring for this position." | check: 
+- sponsorship: no | "At this time, we are not able to offer new non-immigrant visa sponsorship or OPT hiring for this position." | check: ok
 - pending: years (5) | "Experience: 5+ years of quota-carrying B2B software/SaaS enterprise sales experience with a track record of quota over-achievement selling to technical audiences (IT Operations, Security, DevOps)." | check: 
-- pending: opt_cpt | "At this time, we are not able to offer new non-immigrant visa sponsorship or OPT hiring for this position." | check: 
+- pending: opt_cpt | "At this time, we are not able to offer new non-immigrant visa sponsorship or OPT hiring for this position." | check: pending (model)
 
 **14** · opt · `ashby:perplexity:441daa65-5fd9-499d-91ac-acecdc1952d2` · Global Mobility Lead
 - years: 6 required | heading: required | "6+ years of experience in global mobility, with real ownership of cross-border moves and immigration casework, not just vendor hand-offs." | check: 
@@ -98,12 +98,12 @@ Quotes not found word for word in their text: 0.
 **15** · opt · `greenhouse:everlaw:4713575006` · Senior Manager, User Experience Research
 - years: 8 required | heading: required | "You have at least 8 years of user research experience, with a track record of shaping product strategy for complex B2B SaaS, enterprise, data-heavy, or regulated products." | check: 
 - visa: no_sponsorship | "Please note that at this time, Everlaw is not sponsoring F-1 visas, including OPT, for this role." | check: 
-- sponsorship: no | "Please note that at this time, Everlaw is not sponsoring F-1 visas, including OPT, for this role." | check: 
-- opt_cpt: no | "Please note that at this time, Everlaw is not sponsoring F-1 visas, including OPT, for this role." | check: 
+- sponsorship: no | "Please note that at this time, Everlaw is not sponsoring F-1 visas, including OPT, for this role." | check: ok
+- opt_cpt: no | "Please note that at this time, Everlaw is not sponsoring F-1 visas, including OPT, for this role." | check: ok
 
 **16** · citizen · `lever:hermeus:1bc5c858-1b04-4093-80a0-2ba3491afc60` · Mechanical Engineering Intern - Fall 2027
 - visa: citizens_only | "The person hired will have access to information and items subject to U.S. export controls, and therefore, must either be a “U.S." | check: 
-- citizenship: yes basis=stated | "The person hired will have access to information and items subject to U.S. export controls, and therefore, must either be a “U.S." | check: 
+- citizenship: yes basis=stated | "The person hired will have access to information and items subject to U.S. export controls, and therefore, must either be a “U.S." | check: ok
 
 **17** · citizen · `greenhouse:nitricity:4750588005` · Thermal Design Engineer II / Senior Thermal Design Engineer
 - years: 2 required | heading: required | "BS in Mechanical, Chemical, or Aerospace Engineering or a related field with 2+ years of relevant experience, or MS, with a focus on fluid mechanics, heat transfer, combustion, or reacting flows." | check: 
@@ -115,16 +115,16 @@ Quotes not found word for word in their text: 0.
 - visa: no_sponsorship | "This role is not eligible for employer visa sponsorship." | check: 
 - equity | "Equity Incentive Plan" | check: 
 - k401 | "401(k) Retirement Plan" | check: 
-- sponsorship: no | "This role is not eligible for employer visa sponsorship." | check: 
+- sponsorship: no | "This role is not eligible for employer visa sponsorship." | check: ok
 
 **19** · citizen · `greenhouse:spacex:8904356002` · Automation & Controls Engineer, PCB (Starlink/Starmind)
 - years: 1 required | heading: required | "1+ years of experience with high-speed manufacturing, controls and automation, and/or programming" | check: 
 - visa: citizens_only | "To conform to U.S. Government export regulations, applicant must be a (i) U.S. citizen or national, (ii) U.S. lawful, permanent resident (aka green card holder), (iii) Refugee under 8 U.S.C. § 1157, or (iv) Asylee under …" | check: 
-- citizenship: yes basis=stated | "To conform to U.S. Government export regulations, applicant must be a (i) U.S. citizen or national, (ii) U.S. lawful, permanent resident (aka green card holder), (iii) Refugee under 8 U.S.C. § 1157, or (iv) Asylee under …" | check: 
+- citizenship: yes basis=stated | "To conform to U.S. Government export regulations, applicant must be a (i) U.S. citizen or national, (ii) U.S. lawful, permanent resident (aka green card holder), (iii) Refugee under 8 U.S.C. § 1157, or (iv) Asylee under …" | check: ok
 
 **20** · citizen · `ashby:aureliussystems:8c8f823b-e603-4b01-8a95-30166bb21560` · Electrical Engineer
 - visa: citizens_only | "U.S. person status, required for export control" | check: 
-- citizenship: yes basis=stated | "U.S. person status, required for export control" | check: 
+- citizenship: yes basis=stated | "U.S. person status, required for export control" | check: ok
 
 **21** · citizen · `ashby:headway:f2437c6e-22ab-479f-9c1d-52f61bbb6e73` · Senior Manager, Accounting
 - years: 10 required | heading: none | "10+ years of accounting and/or audit experience, including at least 5 years managing a team" | check: 
@@ -133,7 +133,7 @@ Quotes not found word for word in their text: 0.
 **22** · citizen · `ashby:goveagle:1698e3fd-1b1d-4d69-9f1e-6c34d3b3f337` · Founding Product Manager
 - visa: citizens_only | "U.S. citizen (required): this role works with customer data subject to export controls." | check: 
 - k401 | "Benefits: medical, dental, and vision insurance; 401(k); generous PTO." | check: 
-- citizenship: yes basis=stated | "U.S. citizen (required): this role works with customer data subject to export controls." | check: 
+- citizenship: yes basis=stated | "U.S. citizen (required): this role works with customer data subject to export controls." | check: ok
 - pending: years (3) | "3+ years as a product manager at a software company, ideally B2B, where you owned features from discovery through launch." | check: 
 
 **23** · citizen · `lever:finn:fc5d1573-a0ef-4152-804f-099fb622b3b8` · Internship B2B Sales (m/w/d)
@@ -146,18 +146,18 @@ Quotes not found word for word in their text: 0.
 - years: 4 required | heading: required | "4+ years of compensation experience, including job matching, leveling, and market pricing across multiple countries" | check: 
 - visa: no_sponsorship | "**We are unable to sponsor for this position" | check: 
 - equity | "Keep compensation and equity records accurate, build standard reports, and answer pay and promotion questions from leaders, HR Business Partners, and Finance." | check: 
-- sponsorship: no | "**We are unable to sponsor for this position" | check: 
+- sponsorship: no | "**We are unable to sponsor for this position" | check: ok
 
 **26** · citizen · `greenhouse:epirus:6142451004` · FPGA Engineer
 - years: 2 required | heading: required | "2+ years of technical experience" | check: 
 - visa: citizens_only | "US Citizen and/or Permanent Resident (future US Security Clearance will be required)" | check: 
-- citizenship: yes basis=stated | "US Citizen and/or Permanent Resident (future US Security Clearance will be required)" | check: 
+- citizenship: yes basis=stated | "US Citizen and/or Permanent Resident (future US Security Clearance will be required)" | check: ok
 
 **27** · citizen · `greenhouse:databricks:8899464002` · Delivery Solutions Architect - Public Sector (Federal)
 - years: 7 required | heading: none | "7+ years of experience where you have been accountable for technical project/program delivery within the domain of Data and AI and where you can contribute to technical debate and design choices with customers" | check: 
 - visa: citizens_only | "Due to federal contract requirements and client site access obligations, U.S. citizenship is required to access classified information." | check: 
 - equity | "The total compensation package for this position may also include eligibility for annual performance bonus, equity, and the benefits listed above." | check: 
-- citizenship: yes basis=stated | "Due to federal contract requirements and client site access obligations, U.S. citizenship is required to access classified information." | check: 
+- citizenship: yes basis=stated | "Due to federal contract requirements and client site access obligations, U.S. citizenship is required to access classified information." | check: ok
 
 **28** · citizen · `ashby:revel:890b7d99-292e-4586-82f5-e143767bbcbb` · Security Engineer
 - years: 7 required | heading: required | "7+ years of hands-on security engineering experience, with real depth in infrastructure security across cloud, on-prem, and physical systems" | check: 
@@ -172,7 +172,7 @@ Quotes not found word for word in their text: 0.
 - years: 4 required | heading: required | "You have 4+ years of experience in startup operations, BizOps, strategy, implementation, customer operations, product operations, consulting, banking, private equity, or founder-facing roles." | check: 
 - salary: 130000-190000 USD year ote=false | "Compensation: $130K–$190K salary, plus equity" | check: 
 - equity | "Compensation: $130K–$190K salary, plus equity" | check: 
-- pending: citizenship | "Visa: US citizen / visa only" | check: 
+- pending: citizenship | "Visa: US citizen / visa only" | check: pending (model)
 
 **31** · citizen · `greenhouse:axonius:8197333003` · Senior Technical Account Manager
 - years: 5 required | heading: required | "5+ years of customer-facing experience as a Technical Account Manager, Solutions Engineer, or Technical Delivery Consultant within the cybersecurity domain." | check: 
@@ -187,23 +187,23 @@ Quotes not found word for word in their text: 0.
 
 **34** · sponsor · `ashby:ctgt:f657c2f5-125e-42b6-a68a-646bbea3d155` · Software Engineering Intern (Summer 2027)
 - visa: sponsors | "We sponsor US visas" | check: 
-- sponsorship: yes | "We sponsor US visas" | check: 
-- citizenship: no basis=sponsorship | "We sponsor US visas" | check: 
+- sponsorship: yes | "We sponsor US visas" | check: ok
+- citizenship: no basis=sponsorship | "We sponsor US visas" | check: ok
 
 **35** · sponsor · `ashby:profound:043bb5b3-3f78-45d8-a115-fb10f4ed3b09` · Member of Technical Staff, Backend
 - years: 4 required | heading: required | "4+ years of experience" | check: 
 - salary: 175000-265000 USD year ote=false | "For this role, the expected base salary range is $175,000 to $265,000 (NYC and SF)." | check: 
 - visa: sponsors | "We are happy to support visa sponsorship for qualified international candidates." | check: 
 - equity | "Profound’s total compensation package is designed to be competitive and includes base salary, equity, and a full range of benefits and perks." | check: 
-- sponsorship: yes | "We are happy to support visa sponsorship for qualified international candidates." | check: 
-- citizenship: no basis=sponsorship | "We are happy to support visa sponsorship for qualified international candidates." | check: 
+- sponsorship: yes | "We are happy to support visa sponsorship for qualified international candidates." | check: ok
+- citizenship: no basis=sponsorship | "We are happy to support visa sponsorship for qualified international candidates." | check: ok
 
 **36** · sponsor · `ashby:junction:f54b61ac-5744-40fc-93d0-fd74e67de4b5` · Product Engineer
 - salary: 90000-130000 GBP year ote=false | "Salary: £90K - £130K + equity" | check: 
 - visa: no_sponsorship | "We do not sponsor visas right now given our stage" | check: 
 - equity | "Salary: £90K - £130K + equity" | check: 
 - k401 | "4% monthly contribution to pension/401k" | check: 
-- sponsorship: no | "We do not sponsor visas right now given our stage" | check: 
+- sponsorship: no | "We do not sponsor visas right now given our stage" | check: ok
 - pending: years (10) | "Our vision is to predict and diagnose disease 10 years earlier and 100x cheaper." | check: 
 
 **37** · sponsor · `greenhouse:recidiviz:4657637006` · Data Analyst
@@ -211,72 +211,72 @@ Quotes not found word for word in their text: 0.
 - salary: 97000-97000 USD year ote=false | "Compensation: $97,000" | check: 
 - visa: no_sponsorship | "Visa sponsorship: Not available" | check: 
 - k401 | "401(k) retirement plan with 5% company match and no vesting period" | check: 
-- sponsorship: no | "Visa sponsorship: Not available" | check: 
+- sponsorship: no | "Visa sponsorship: Not available" | check: ok
 
 **38** · sponsor · `greenhouse:mark43:6829244` · AI - Enabled Software Engineer
 - years: 5 required | heading: none | "5+ years of professional software engineering experience" | check: 
 - visa: no_sponsorship | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: 
-- sponsorship: no | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: 
+- sponsorship: no | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: ok
 
 **39** · sponsor · `ashby:welltheory:17b3bc2c-a70f-4823-9c27-69c6486a9cb2` · Head of Engineering
 - visa: no_sponsorship | "We are unable to provide visa sponsorship at this time." | check: 
-- sponsorship: no | "We are unable to provide visa sponsorship at this time." | check: 
+- sponsorship: no | "We are unable to provide visa sponsorship at this time." | check: ok
 
 **40** · sponsor · `ashby:alljoined:6042ab09-029e-492a-b903-f8fa8dbe78a7` · Shoot Your Shot
 - equity | "Generous equity for full time staff." | check: 
 - k401 | "3% 401k matching" | check: 
-- pending: sponsorship | "Visa sponsorship" | check: 
+- pending: sponsorship | "Visa sponsorship" | check: pending (model)
 
 **41** · sponsor · `lever:gridware:a6e40015-556a-4379-958e-5855dee85a55` · Staff Software Engineer, Full Stack
 - years: 8 required | heading: required | "8+ years building and operating large-scale production systems, including scaling them through rapid growth." | check: 
 - visa: no_sponsorship | "**At this time, Gridware is unable to provide visa sponsorship or immigration support for this role." | check: 
-- sponsorship: no | "**At this time, Gridware is unable to provide visa sponsorship or immigration support for this role." | check: 
+- sponsorship: no | "**At this time, Gridware is unable to provide visa sponsorship or immigration support for this role." | check: ok
 
 **42** · sponsor · `lever:acceldata:9c1e2902-deb2-4577-8028-8bdf9adc1b48` · Enterprise Account Executive - Central
 - visa: no_sponsorship | "This position does not provide visa sponsorship." | check: 
 - k401 | "-401(k) retirement plan" | check: 
-- sponsorship: no | "This position does not provide visa sponsorship." | check: 
+- sponsorship: no | "This position does not provide visa sponsorship." | check: ok
 - pending: years (7) | "7+ years of quota-carrying, enterprise software sales into the Fortune 500 with a proven track record of exceeding quota." | check: 
 
 **43** · sponsor · `ashby:jellyfish:30811289-8a28-420e-8c61-df639233730c` · Senior Field Marketing Manager
 - visa: no_sponsorship | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: 
-- sponsorship: no | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: 
+- sponsorship: no | "We are unable to sponsor or take over sponsorship of an employment visa at this time." | check: ok
 
 **44** · sponsor · `greenhouse:automox:5478171008` · Go-To-Market Engineer
 - visa: no_sponsorship | "We are not able to sponsor work visas at this time." | check: 
 - equity | "In addition, the total compensation package includes bonus, equity and benefits." | check: 
 - k401 | "🏦 401K Match" | check: 
-- sponsorship: no | "We are not able to sponsor work visas at this time." | check: 
+- sponsorship: no | "We are not able to sponsor work visas at this time." | check: ok
 
 **45** · sponsor · `ashby:simple-ai:80b2b39d-54cb-4937-b19a-7c09d7ed22e3` · Channel Partnerships Manager
 - years: 4 required | heading: required | "4+ years of experience in channel partnerships, business development, or B2B sales, with examples of relationships you turned into business opportunities." | check: 
 - visa: no_sponsorship | "Please note: At this time, Simple AI is unable to provide employment visa sponsorship for this role." | check: 
 - equity | "Competitive salary & meaningful equity" | check: 
-- sponsorship: no | "Please note: At this time, Simple AI is unable to provide employment visa sponsorship for this role." | check: 
+- sponsorship: no | "Please note: At this time, Simple AI is unable to provide employment visa sponsorship for this role." | check: ok
 
 **46** · sponsor · `greenhouse:calahealth:6249877004` · Therapy Access Specialist
 - years: 3 required | heading: none | "3-5 years of medical insurance experience, preferably at a medical device company" | check: 
 - visa: sponsors | "Applicants must be authorized to work in the United States on a full-time basis, or eligible for work authorization through a sponsorship path that Cala Health is able to support." | check: 
-- sponsorship: yes | "Applicants must be authorized to work in the United States on a full-time basis, or eligible for work authorization through a sponsorship path that Cala Health is able to support." | check: 
-- citizenship: no basis=sponsorship | "Applicants must be authorized to work in the United States on a full-time basis, or eligible for work authorization through a sponsorship path that Cala Health is able to support." | check: 
+- sponsorship: yes | "Applicants must be authorized to work in the United States on a full-time basis, or eligible for work authorization through a sponsorship path that Cala Health is able to support." | check: ok
+- citizenship: no basis=sponsorship | "Applicants must be authorized to work in the United States on a full-time basis, or eligible for work authorization through a sponsorship path that Cala Health is able to support." | check: ok
 
 **47** · sponsor · `ashby:andromedasurgical:d1bbc50a-cf81-43f5-8ded-7a82163113a1` · Machine Learning Engineer
 - visa: sponsors | "Visa sponsorship available for eligible candidates" | check: 
 - equity | "Competitive salary and equity package" | check: 
 - k401 | "401(k) retirement plan" | check: 
-- sponsorship: yes | "Visa sponsorship available for eligible candidates" | check: 
-- citizenship: no basis=sponsorship | "Visa sponsorship available for eligible candidates" | check: 
+- sponsorship: yes | "Visa sponsorship available for eligible candidates" | check: ok
+- citizenship: no basis=sponsorship | "Visa sponsorship available for eligible candidates" | check: ok
 
 **48** · sponsor · `ashby:drivewealth:924204e1-fc47-4c26-b894-578e140fd4e2` · Senior Product Owner, Options
 - years: 7 required | heading: none | "7+ years of experience in product management, business analysis, engineering, or consulting in a trading platform or brokerage environment, with exposure to equities or options trading, execution, clearing, or settlement" | check: 
 - salary: 195000-215000 USD year ote=false | "Pay Range: $195,000 – $215,000 USD" | check: 
 - visa: no_sponsorship | "Applicants must be authorized to work for any employer in the U.S. DriveWealth does not sponsor or take over sponsorship of an employment visa at this time." | check: 
-- sponsorship: no | "Applicants must be authorized to work for any employer in the U.S. DriveWealth does not sponsor or take over sponsorship of an employment visa at this time." | check: 
+- sponsorship: no | "Applicants must be authorized to work for any employer in the U.S. DriveWealth does not sponsor or take over sponsorship of an employment visa at this time." | check: ok
 
 **49** · reloc · `greenhouse:hopscotchprimarycare:6160954004` · Advanced Practice Provider
 - years: 3 required | heading: required | "A minimum of three years’ experience in a primary care specialty (internal medicine, geriatrics, family medicine)" | check: 
 - k401 | "401k plan with 4% company match + no vesting period $720 - $1,000 added to employee Health Savings Account annually for eligible health plans" | check: 
-- relocation: yes | "Relocation and/or sign-on bonuses available" | check: 
+- relocation: yes | "Relocation and/or sign-on bonuses available" | check: ok
 
 **50** · reloc · `ashby:metriport:c082def6-0ad8-4ebc-b367-61f90fed8d83` · Senior Implementation Engineer
 - years: 6 required | heading: required | "You have 6+ years experience supporting software implementation" | check: 
@@ -291,37 +291,37 @@ Quotes not found word for word in their text: 0.
 **53** · reloc · `ashby:pulse:4935a638-7f2e-461d-ac2b-76fd7460893d` · Machine Learning Engineer
 - years: 3 required | heading: required | "3+ years in applied ML or research, or strong open source record" | check: 
 - equity | "Competitive base salary plus equity, performance-based bonus, relocation assistance for Bay Area moves, daily meal stipend, medical, vision, and dental coverage." | check: 
-- relocation: yes | "Competitive base salary plus equity, performance-based bonus, relocation assistance for Bay Area moves, daily meal stipend, medical, vision, and dental coverage." | check: 
-- pending: sponsorship | "Sponsorship" | check: 
-- pending: sponsorship | "Sponsorship available." | check: 
+- relocation: yes | "Competitive base salary plus equity, performance-based bonus, relocation assistance for Bay Area moves, daily meal stipend, medical, vision, and dental coverage." | check: ok
+- pending: sponsorship | "Sponsorship" | check: pending (model)
+- pending: sponsorship | "Sponsorship available." | check: pending (model)
 
 **54** · reloc · `greenhouse:aviatrix:4697236005` · Staff Engineer SDET
 - years: 6 required | heading: required | "6+ years of experience in software development or test engineering, with strong emphasis on infrastructure, scale testing, or platform engineering" | check: 
 - salary: 189303-222710 USD year ote=false | "The annual base salary range for this full-time position is $189,303-$222,710 + benefits + 401(k) match + equity and is bonus eligible." | check: 
 - equity | "The annual base salary range for this full-time position is $189,303-$222,710 + benefits + 401(k) match + equity and is bonus eligible." | check: 
 - k401 | "The annual base salary range for this full-time position is $189,303-$222,710 + benefits + 401(k) match + equity and is bonus eligible." | check: 
-- relocation: no | "**This is a HYBRID role and requires to be onsite 2-3 days in our Santa Clara office (no relocation assistance available)" | check: 
+- relocation: no | "**This is a HYBRID role and requires to be onsite 2-3 days in our Santa Clara office (no relocation assistance available)" | check: ok
 
 **55** · reloc · `greenhouse:helsing:4968741101` · (Senior) Programme Manager Mission Systems
-- relocation: yes | "Relocation support: up to €2,500 and 4 weeks temporary accommodation" | check: 
+- relocation: yes | "Relocation support: up to €2,500 and 4 weeks temporary accommodation" | check: ok
 
 **56** · reloc · `ashby:garage:5e8d425e-e2b3-4bdd-b8e1-68c54274c878` · Strategic Partnerships
 - years: 2 required | heading: required | "2+ years in strategic partnerships, business development, banking/consulting, startups, or related roles, with a track record of building impactful partnerships" | check: 
 - equity | "Competitive salary and stock options" | check: 
 - k401 | "401(k) w/ employer match" | check: 
-- relocation: yes | "Relocation assistance" | check: 
+- relocation: yes | "Relocation assistance" | check: ok
 
 **57** · reloc · `ashby:astronomer:487162d9-eaf7-4423-9595-be651ef67628` · Regional Sales Director, Southwestern US
 - years: 5 required | heading: required | "5+ years leading first-line Enterprise AE teams with consistent quota attainment." | check: 
 - salary: 425000-450000 USD year ote=true | "The estimated OTE for this role ranges from $425,000 - $450,000, along with an equity component." | check: 
 - equity | "The estimated OTE for this role ranges from $425,000 - $450,000, along with an equity component." | check: 
-- relocation: no | "Relocation assistance is not offered at this time." | check: 
+- relocation: no | "Relocation assistance is not offered at this time." | check: ok
 
 **58** · reloc · `ashby:wafer:f748b09e-09a9-4839-a022-70c3dcee6558` · Member of Technical Staff, Platform
 - visa: sponsors | "Visa sponsorship available." | check: 
-- sponsorship: yes | "Visa sponsorship available." | check: 
-- citizenship: no basis=sponsorship | "Visa sponsorship available." | check: 
-- relocation: yes | "Relocation allowance and benefits." | check: 
+- sponsorship: yes | "Visa sponsorship available." | check: ok
+- citizenship: no basis=sponsorship | "Visa sponsorship available." | check: ok
+- relocation: yes | "Relocation allowance and benefits." | check: ok
 
 **59** · reloc · `ashby:flint:8f21c88b-0da0-46fa-8411-8470ed97d412` · Forward Deployed Product Manager
 - equity | "Ownership in an early-stage company through competitive equity" | check: 
@@ -334,37 +334,37 @@ Quotes not found word for word in their text: 0.
 - salary: 130000-170000 GBP year ote=false | "💰 Salary: £130,000 – £170,000 + equity" | check: 
 - visa: sponsors | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: 
 - equity | "💰 Salary: £130,000 – £170,000 + equity" | check: 
-- sponsorship: yes | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: 
-- citizenship: no basis=sponsorship | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: 
-- relocation: yes | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: 
+- sponsorship: yes | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: ok
+- citizenship: no basis=sponsorship | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: ok
+- relocation: yes | "We sponsor visas for exceptional candidates and provide relocation support for those moving to London." | check: ok
 
 **62** · reloc · `ashby:vals-ai:01fd3303-90a1-45a2-8fca-2e7e4e93f3b7` · Member of Technical Staff - Research, Cyber
-- relocation: yes | "Location: We are an in-person team in San Francisco and will support relocation or transportation as needed." | check: 
+- relocation: yes | "Location: We are an in-person team in San Francisco and will support relocation or transportation as needed." | check: ok
 
 **63** · reloc · `ashby:hud:ed3cca5d-1662-4312-9756-8cb61d63d4cf` · Product Manager, Platform
 - salary: 130000-225000 USD year ote=false | "San Francisco (and other major US cities): $130,000 - $225,000" | check: 
 - visa: sponsors | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: 
 - k401 | "401k with a 4% match" | check: 
-- sponsorship: yes | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: 
-- citizenship: no basis=sponsorship | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: 
-- relocation: yes | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: 
+- sponsorship: yes | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: ok
+- citizenship: no basis=sponsorship | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: ok
+- relocation: yes | "Visa Sponsorship: We provide support for relocation and visas for strong full-time candidates to the US or Singapore." | check: ok
 
 **64** · reloc · `ashby:numeral:7d07645c-3a62-4a07-880c-2e156affaefb` · Partner Alliance Manager, Emerging Technology
 - years: 2 required | heading: required | "2+ years in partnerships, business development, or channel management, ideally with experience in venture capital, private equity, fintech, or B2B SaaS" | check: 
 - equity | "Competitive salary and equity - you'll share directly in the company's success" | check: 
 - k401 | "401(k) to help you build long-term financial security" | check: 
-- relocation: yes | "Relocation assistance to NYC or SF (if needed)" | check: 
+- relocation: yes | "Relocation assistance to NYC or SF (if needed)" | check: ok
 
 **65** · reloc · `ashby:cobot:6c6995ec-6a29-46e9-b7c4-e02bc44c1950` · Robotics Data Collection Operator, Shift Lead - Seattle
 - salary: 24-25 USD hour ote=false | "This full-time role is paid hourly at $24-$25/hr." | check: 
-- relocation: no | "Please note: relocation assistance is not provided – applicants must already be located within commuting distance of Seattle, WA." | check: 
+- relocation: no | "Please note: relocation assistance is not provided – applicants must already be located within commuting distance of Seattle, WA." | check: ok
 
 **66** · reloc · `lever:skyways:6134d23f-4568-4e32-b064-f0f9348f1f43` · Senior Systems Engineer
 - visa: citizens_only | "Due to U.S. government contract requirements, this role is limited to U.S. citizens, U.S. permanent residents, or candidates from specific countries authorized under applicable export control regulations." | check: 
 - equity | "In addition to base salary, offers include stock options, so you own part of what you build." | check: 
 - k401 | "Benefits include medical, dental, and vision coverage, paid time off, paid holidays, a 401k, and life insurance." | check: 
-- citizenship: yes basis=stated | "Due to U.S. government contract requirements, this role is limited to U.S. citizens, U.S. permanent residents, or candidates from specific countries authorized under applicable export control regulations." | check: 
-- relocation: yes | "Relocation assistance is available for candidates moving to Austin." | check: 
+- citizenship: yes basis=stated | "Due to U.S. government contract requirements, this role is limited to U.S. citizens, U.S. permanent residents, or candidates from specific countries authorized under applicable export control regulations." | check: ok
+- relocation: yes | "Relocation assistance is available for candidates moving to Austin." | check: ok
 
 **67** · other · `ashby:glow:2c8f38b3-6d37-40dc-a495-36015b6b879c` · Technical Account Manager
 - none | check: 

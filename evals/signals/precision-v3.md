@@ -2,14 +2,15 @@
 
 Rules version 3 (commits 3f4f0ef, bd01d0f) were written without opening `sample3.json`: 77 open job-board postings,
 no company board from the earlier samples. This is the first time any rule ran on it. Checked by Claude (the side
-session "foothold·招聘原文提取") in `sheet3.md`, reading the posting text around each doubtful line; a hand check by the
+session "foothold·招聘原文提取") in `sheet3.md` (each requirement line's judgment is in its `check:` cell; years, salary,
+visa, equity and 401(k) lines were not checked in this round), reading the posting text around each doubtful line; a hand check by the
 agent, not the user's labels. Definitions: the four the user agreed on 2026-11-29 (`docs/judge-signals.md`).
 
 Precision: is each stored yes / no right, given its quote and the posting?
 
 | Signal | Stored | Correct | Precision |
 |---|---|---|---|
-| Sponsorship | 27 | 26 | 96% |
+| Sponsorship | 28 | 27 | 96% |
 | OPT/CPT | 10 | 9 | 90% |
 | Citizenship or clearance | 17 | 14 | 82% |
 | Relocation | 14 | 14 | 100% |
@@ -31,7 +32,7 @@ Recall, looked at by searching the texts of postings with nothing stored (not a 
   duty (#28), "Security Clearance ... nice to have" (#32), CPT as a phlebotomy certificate (#9), equal-opportunity lines.
 - Sent to the model as intended: #1 and #2 (no new H-1B from abroad, but transfers and F-1 OPT changing to H-1B
   accepted), #40 and #53 (a bare "Visa sponsorship" / "Sponsorship available." under a heading).
-- 28 of the 77 texts stop at the 6,000-character cut the database applies; a requirement after the cut cannot be read.
+- 26 of the 77 texts stop at exactly 6,000 characters (the database's cut) and 3 more end between 5,943 and 5,992; a requirement after the cut cannot be read.
 
 After the errors above are fixed, sample3 is no longer held out.
 
@@ -52,7 +53,10 @@ check. These figures are tuned on this sample and are not a held-out measure.
 
 | Signal | Stored | Correct |
 |---|---|---|
-| Sponsorship | 28 | 28 |
-| OPT/CPT | 9 | 9 |
+| Sponsorship | 29 | 29 |
+| OPT/CPT | 10 | 10 |
 | Citizenship or clearance | 15 | 15 |
 | Relocation | 14 | 14 |
+
+Correction (review, 2026-11-29): the first version of this note missed #3's sponsorship line ("We sponsor visas", correct) and
+so said 27 stored for v3 and 28 / 9 after the fixes; the counts above are recounted from the `check:` cells.
