@@ -10,6 +10,12 @@ export function reminderKey(settings: Pick<Settings, "notificationsOn" | "remind
   return settings.notificationsOn ? settings.reminderTimes.join(",") : "";
 }
 
+/** The goals the store holds, if they are the signed-in person's. The store is connected only on Nudge pages, so after
+ *  a sign-out elsewhere it can still hold the last person's: those are never used for someone else. */
+export function goalsFor(signedIn: string, storeUser: string | null, loaded: GoalsAndEntries | null): GoalsAndEntries | null {
+  return storeUser === signedIn ? loaded : null;
+}
+
 /** The reminder's line, or null when nothing is waiting. The goals come from the store when a Nudge page loaded them;
  *  otherwise they are read now, at the reminder, so no page has to read them on load (speed work, 2026-11-29). A read
  *  that fails shows nothing and is logged: a reminder is a help, never an error on screen. */

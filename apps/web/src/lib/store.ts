@@ -90,7 +90,16 @@ async function fetchRemote(gen: number): Promise<void> {
 
 /** Signed in: load this person's goals through a client that sends their session token. */
 export function connect(id: string, makeDb: () => Db): void {
-  if (id === userId) return;
+  // The same person from a new DataSync (another Nudge page, or back after signing in again): keep the goals, but take
+  // its client, whose token comes from the current session rather than an ended one (review, 2026-11-29)
+  if (id === userId) {
+    try {
+      db = makeDb();
+    } catch (error) {
+      console.error(error);
+    }
+    return;
+  }
   userId = id;
   generation += 1;
   remote = "loading";
@@ -114,6 +123,12 @@ export function disconnect(): void {
   generation += 1;
   remote = "loading";
   changed();
+}
+
+/** Called on every page once Clerk knows who is signed in: DataSync, which forgets on sign-out, is mounted only on the
+ *  Nudge pages, so a sign-out or a change of person on a Foothold page is caught here instead (review, 2026-11-29). */
+export function forgetUnlessSignedIn(signedIn: string | null): void {
+  if (userId !== null && userId !== signedIn) disconnect();
 }
 
 /** The signed-in person's Supabase client, for pages that keep their own rows (the companies on Jobs); null until
@@ -261,11 +276,23 @@ export function useNotice(): string | null {
  *  these alone, on every page (speed work, 2026-11-29). Read from storage when no Nudge page has read the device yet,
  *  so this visit's start (visitStart) is still captured where it was before. */
 export function useReminderKey(): string {
-  return useSyncExternalStore(
-    subscribe,
-    () => reminderKey((device ?? loadDevice(browserStore())).settings),
-    () => "",
-  );
+  return useSyncExternalStore(subscribe, deviceReminderKey, () => "");
+}
+
+let reminderCache: { raw: string | null; key: string } | null = null;
+
+/** `reminderKey` for this device's settings. Before a Nudge page has read the device, the saved text is read and only
+ *  parsed again when it changed, so a render does not probe and parse storage each time (review, 2026-11-29). */
+export function deviceReminderKey(): string {
+  if (device) return reminderKey(device.settings);
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(DEVICE_KEY);
+  } catch {
+    return "";
+  }
+  if (!reminderCache || reminderCache.raw !== raw) reminderCache = { raw, key: reminderKey(loadDevice(browserStore()).settings) };
+  return reminderCache.key;
 }
 
 /** The latest data, for timers that fire outside React. */

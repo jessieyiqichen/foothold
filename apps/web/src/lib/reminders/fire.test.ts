@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { nudgeToShow, reminderKey } from "./fire";
+import { goalsFor, nudgeToShow, reminderKey } from "./fire";
+import { nudgeLine } from "../nudges";
+import { planToday } from "../quota";
 import type { Entry, Goal } from "../types";
 
 const goal = (over: Partial<Goal> = {}): Goal => ({
@@ -64,5 +66,29 @@ describe("nudgeToShow", () => {
     expect(line).toBeNull();
     expect(log).toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it("names the goal that has not been started, not one already done today", async () => {
+    const done = goal({ id: "g1", title: "Send applications" });
+    const waiting = goal({ id: "g2", title: "Write cover letters", unit: "letters" });
+    const entries = [doneToday("g1")];
+    const line = await nudgeToShow(TODAY, 15, { goals: [done, waiting], entries }, vi.fn());
+    expect(line).toBe(nudgeLine(waiting, planToday(waiting, entries, TODAY), TODAY, 15));
+  });
+});
+
+describe("goalsFor", () => {
+  const data = { goals: [goal()], entries: [] };
+
+  it("uses the loaded goals when they are the signed-in person's", () => {
+    expect(goalsFor("user_a", "user_a", data)).toBe(data);
+  });
+
+  it("never uses another person's goals left in the store", () => {
+    expect(goalsFor("user_b", "user_a", data)).toBeNull();
+  });
+
+  it("has nothing when the store holds no one", () => {
+    expect(goalsFor("user_a", null, null)).toBeNull();
   });
 });
