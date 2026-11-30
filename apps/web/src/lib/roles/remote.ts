@@ -8,6 +8,7 @@ import { fail, ok, type Result } from "../profile/types";
 import { FACETS_RPC, ROLES_RPC } from "./constants";
 import { readFacets, type Facets } from "./facets";
 import { facetsArgs, rolesArgs, type RoleFilters } from "./filters";
+import { LOOSEN_COPY, LOOSEN_RPC, readLoosen, type LoosenRow } from "./loosen";
 
 export type RolesDb = Pick<SupabaseClient, "rpc">;
 
@@ -39,4 +40,10 @@ export function loadRoles(db: RolesDb, filters: RoleFilters, offset: number, lev
  *  for the years filter's default. */
 export function loadFacets(db: RolesDb, filters: RoleFilters, levels: readonly string[] = []): Promise<Result<Facets>> {
   return ask(db, FACETS_RPC, facetsArgs(filters, levels), readFacets, MATCHES_COPY.loadFailed);
+}
+
+/** For each filter in force, the total without it (fh_roles_loosen). Asked only when few roles fit, so the counts never
+ *  slow the list itself. */
+export function loadLoosen(db: RolesDb, filters: RoleFilters, levels: readonly string[] = []): Promise<Result<LoosenRow[]>> {
+  return ask(db, LOOSEN_RPC, facetsArgs(filters, levels), readLoosen, LOOSEN_COPY.failed);
 }
