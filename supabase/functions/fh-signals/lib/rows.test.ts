@@ -77,6 +77,34 @@ describe("toRow and readStored", () => {
   });
 });
 
+describe("the four requirements as columns (synthetic text)", () => {
+  const text = "We may sponsor visas. We accept candidates on CPT or OPT/STEM OPT. Relocation stipend provided. Students on F-1 OPT: please note your end date.";
+  const s = extractSignals(text);
+  const row = toRow(5, MD5, s, "rules");
+  it("writes value, quote and basis together", () => {
+    expect(row).toMatchObject({
+      sponsorship: "yes", sponsorship_quote: "We may sponsor visas.", citizenship: "no", citizenship_quote: "We may sponsor visas.", citizenship_basis: "sponsorship",
+      relocation: "yes", relocation_quote: "Relocation stipend provided.", opt_cpt: null, opt_cpt_quote: null, visa: "sponsors",
+    });
+    expect(row.pending).toEqual([
+      { kind: "opt_cpt", sentence: "We accept candidates on CPT or OPT/STEM OPT." },
+      { kind: "opt_cpt", sentence: "Students on F-1 OPT: please note your end date." },
+    ]);
+  });
+  it("reads back what it wrote", () => {
+    expect(readStored(row)).toEqual({ id: 5, md5: MD5, settledBy: "rules", signals: s });
+  });
+  it("drops a row whose requirements are malformed or missing", () => {
+    expect(readStored({ ...row, sponsorship: "maybe" })).toBeNull();
+    expect(readStored({ ...row, sponsorship_quote: null })).toBeNull();
+    expect(readStored({ ...row, citizenship_basis: null })).toBeNull();
+    expect(readStored({ ...row, citizenship_basis: "guess" })).toBeNull();
+    expect(readStored({ ...row, citizenship: null, citizenship_quote: null })).toBeNull(); // a basis with no value
+    expect(readStored({ ...row, relocation: undefined, relocation_quote: undefined })).toBeNull();
+    expect(readStored({ ...row, pending: [{ kind: "visa", sentence: "We may sponsor visas." }] })).toBeNull(); // v2's kind is no longer written
+  });
+});
+
 describe("readSetResult", () => {
   it("reads fh_set_signals' counts, each a whole number of 0 or more", () => {
     expect(readSetResult({ written: 3, emptied: 1, skipped: 2 })).toEqual({ written: 3, emptied: 1, skipped: 2 });

@@ -18,6 +18,7 @@ const posting = (n: number): string => {
 /** Every quote a result carries, the pending sentences included. */
 const quotesOf = (s: Signals): string[] => [
   s.years?.quote, s.salary?.quote, s.visa?.quote, s.equity?.quote, s.k401?.quote, ...s.pending.map((p) => p.sentence),
+  s.requirements.sponsorship?.quote, s.requirements.opt_cpt?.quote, s.requirements.citizenship?.quote, s.requirements.relocation?.quote,
 ].filter((q): q is string => typeof q === "string");
 
 describe("quotes", () => {
@@ -46,9 +47,12 @@ describe("quotes", () => {
     expect(segmentsOf(text).map((s) => s.quote)).toEqual(["We can only hire U.S. citizens, e.g. for ITAR work.", "Next sentence."]);
   });
   it("tolerates text that is not a string", () => {
-    expect(extractSignals(null as unknown as string)).toEqual({ years: null, salary: null, visa: null, equity: null, k401: null, pending: [] });
+    expect(extractSignals(null as unknown as string)).toEqual({
+      years: null, salary: null, visa: null, equity: null, k401: null,
+      requirements: { sponsorship: null, opt_cpt: null, citizenship: null, relocation: null }, pending: [],
+    });
   });
-  it("exports the rules' version", () => expect(SIGNALS_VERSION).toBe(2));
+  it("exports the rules' version", () => expect(SIGNALS_VERSION).toBe(3));
 });
 
 describe("years (real postings)", () => {
@@ -199,13 +203,13 @@ describe("visa", () => {
     expect(extractSignals("This role requires an active Secret clearance.").visa).toMatchObject({ value: "citizens_only" });
     expect(extractSignals("Security clearance is a plus.").visa).toBeNull();
   });
-  it("synthetic: a conflict goes to the model and stores nothing", () => {
+  it("synthetic: a conflict goes to the model (as sponsorship sentences since v3) and stores nothing", () => {
     const t = "We sponsor H-1B visas for all engineers. We do not sponsor visas for this role.";
     const s = extractSignals(t);
     expect(s.visa).toBeNull();
     expect(s.pending).toEqual([
-      { kind: "visa", sentence: "We sponsor H-1B visas for all engineers." },
-      { kind: "visa", sentence: "We do not sponsor visas for this role." },
+      { kind: "sponsorship", sentence: "We sponsor H-1B visas for all engineers." },
+      { kind: "sponsorship", sentence: "We do not sponsor visas for this role." },
     ]);
   });
   it("synthetic: citizens only and no sponsorship agree", () => {

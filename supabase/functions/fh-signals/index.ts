@@ -1,7 +1,8 @@
 // Foothold signals worker (docs/judge-signals.md), two tasks:
 //   {"task":"rules","limit":500}  reads the next open postings with no signals row, an older SIGNALS_VERSION, or a text
-//                                 whose md5 changed (fh_claim_signals), reads years, salary, visa, equity and 401(k)
-//                                 with the rules in lib/, and writes them through fh_set_signals. Free, and callable by
+//                                 whose md5 changed (fh_claim_signals), reads years, salary, visa, equity, 401(k) and
+//                                 the four requirements (sponsorship, OPT/CPT, citizenship, relocation) with the rules
+//                                 in lib/, and writes them through fh_set_signals. Free, and callable by
 //                                 anyone: a call with nothing to do writes nothing, not even a run row.
 //   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families)
 //                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
@@ -30,7 +31,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const TIMEOUT_MS = 30_000;
 const STORED_COLUMNS = "posting_id, text_md5, years_min, years_required, years_quote, salary_min, salary_max, salary_currency, "
-  + "salary_period, salary_ote, salary_quote, visa, visa_quote, equity, equity_quote, k401, k401_quote, pending, settled_by";
+  + "salary_period, salary_ote, salary_quote, visa, visa_quote, equity, equity_quote, k401, k401_quote, sponsorship, sponsorship_quote, "
+  + "opt_cpt, opt_cpt_quote, citizenship, citizenship_quote, citizenship_basis, relocation, relocation_quote, pending, settled_by";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 

@@ -1,0 +1,39 @@
+// Words and helpers the four requirement readers share (requirements.ts): what an equal-opportunity line, a refusal,
+// a question and a clause look like. No Deno or Node imports.
+
+/** One sentence's reading of one requirement: yes, no, or "unsure" (the rules cannot tell: the model is asked). */
+export type Reading = "yes" | "no" | "unsure";
+
+/** Equal-opportunity and anti-discrimination lines never state a requirement ("regardless of citizenship status"). */
+export const EEO = /regardless of|without regard to|discriminat|equal (?:employment )?opportunit|protected (?:class|characteristic|status|veteran)|on the basis of|national origin/i;
+
+const APOS = "(?:'|’)";
+export const NEGATIVE = new RegExp(
+  `\\b(?:not|no|unable|cannot|can${APOS}t|won${APOS}t|will not|don${APOS}t|do not|does not|doesn${APOS}t|isn${APOS}t|is not|are not|aren${APOS}t|without|never|nor)\\b`,
+  "i",
+);
+
+/** "including, but not limited to" is a list, not a refusal */
+const NOT_LIMITED = /,?\s*\b(?:but\s+)?(?:is\s+|are\s+)?not\s+limited\s+to\b/gi;
+
+/** The sentence with list phrases taken out, for reading only (never for quoting). */
+export const plain = (s: string): string => s.replace(NOT_LIMITED, " ");
+
+/** An application question ("Will you now or in the future require sponsorship?") promises nothing. */
+export const isQuestion = (s: string): boolean => /\?\s*$/.test(s);
+
+/** A sentence that goes on from the one before ("This includes: F1-OPT, F1-CPT, H-1B"). */
+export const CONTINUES = /^(?:this|these|that|which)\s+(?:includes?|including|means|covers?|applies)\b|^(?:including|includes|e\.g\.|such as)\b/i;
+
+const CLAUSE_CUT = /;\s+|,\s*(?=(?:but|however|though|although|while)\b)|\s+(?=but\s)|\s+[–—]\s+/i;
+
+/** A sentence cut into clauses where it turns ("..., but ...", "; "), for reading only. */
+export const clausesOf = (s: string): string[] => s.split(CLAUSE_CUT).map((c) => c.trim()).filter((c) => c.length > 0);
+
+/** One reading for a sentence from its clauses' readings: all the same, that one; mixed or any unsure, unsure. */
+export function joinReadings(readings: ReadonlyArray<Reading | null>): Reading | null {
+  const set = new Set(readings.filter((r): r is Reading => r !== null));
+  if (set.size === 0) return null;
+  if (set.size > 1 || set.has("unsure")) return "unsure";
+  return [...set][0];
+}
