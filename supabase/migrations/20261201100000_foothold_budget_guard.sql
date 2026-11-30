@@ -148,13 +148,13 @@ grant execute on function public.fh_take_alumni_run(bigint) to authenticated;
 -- 3. Rehearsal (run by the lead in the SQL editor after applying; it changes nothing) -----------------------------------
 -- One DO block that ends in an exception on purpose: every insert and every try in it is rolled back, and the
 -- exception's message is the result, so the SQL editor shows it (it shows only the last statement's output). Made-up
--- people with no real Clerk ids. It assumes fewer than 30 real draft tries and at most 8 real alumni searches by new
--- accounts (13 in all) so far today, since the everyone caps and the new accounts' share count real rows too; read the
--- counts at the start of the result against that.
+-- people with no real Clerk ids. It assumes fewer than 30 real draft tries today by anyone, and at most 13 real alumni
+-- searches today (at most 8 of them by new accounts), since the everyone caps and the new accounts' share count real
+-- rows too; read the counts at the start of the result against that.
 -- Expected message:
 --   REHEARSAL (rolled back) today_drafts=N today_alumni=M | new drafts: t t t t t t f | new alumni: t t f |
 --   old drafts: t t t t t t t t t t f | forged created_at kept as new: t | share used: new f, old t |
---   deleted profile still counted: f
+--   deleted profile: counted K, an inner join would count K-6
 --
 -- do $$
 -- declare
@@ -181,7 +181,8 @@ grant execute on function public.fh_take_alumni_run(bigint) to authenticated;
 --   perform set_config('request.jwt.claims', '{"sub": "rehearsal_forged", "role": "authenticated"}', true);
 --   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at) values ('rehearsal_forged', 'x', 1, '2020-01-01');
 --   r := r || ' | forged created_at kept as new: ' || left(((select created_at from public.fh_profiles where user_id = 'rehearsal_forged') > now() - interval '1 minute')::text, 1);
---   -- New accounts' share used up (150 runs by 25 other new accounts, inserted as the owner): a new one refused, an old one not
+--   -- New accounts' share used up (144 runs by 24 other new accounts, 6 each, inserted as the owner; with rehearsal_new's
+--   -- 6 that is 150): a new one refused, an old one not
 --   reset role;
 --   insert into public.fh_profiles (user_id, resume_text, tags_version, created_at)
 --     select 'rehearsal_crowd_' || g, 'Rehearsal resume.', 1, now() from generate_series(1, 25) g;
@@ -192,12 +193,14 @@ grant execute on function public.fh_take_alumni_run(bigint) to authenticated;
 --   r := r || ' | share used: new ' || left(public.fh_take_draft_run(null)::text, 1);
 --   perform set_config('request.jwt.claims', '{"sub": "rehearsal_old2", "role": "authenticated"}', true);
 --   r := r || ', old ' || left(public.fh_take_draft_run(null)::text, 1);
---   -- A crowd account deletes its profile: its runs still count, so the share stays used
+--   -- A crowd account deletes its profile: its 6 runs still count toward the new accounts' share (the left join); the
+--   -- old inner join would have dropped them, so the two counts differ by exactly 6
 --   reset role;
 --   delete from public.fh_profiles where user_id = 'rehearsal_crowd_1';
---   set local role authenticated;
---   perform set_config('request.jwt.claims', '{"sub": "rehearsal_new2", "role": "authenticated"}', true);
---   r := r || ' | deleted profile still counted: ' || left(public.fh_take_draft_run(null)::text, 1);
+--   r := r || ' | deleted profile: counted ' || (select count(*) from public.fh_draft_runs d left join public.fh_profiles p on p.user_id = d.user_id
+--       where d.at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc' and (p.user_id is null or p.created_at > now() - interval '24 hours'))
+--     || ', an inner join would count ' || (select count(*) from public.fh_draft_runs d join public.fh_profiles p on p.user_id = d.user_id
+--       where d.at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc' and p.created_at > now() - interval '24 hours');
 --   raise exception 'REHEARSAL (rolled back) %', r;
 -- end $$;
 --
