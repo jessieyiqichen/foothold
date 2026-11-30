@@ -6,6 +6,11 @@ export const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/inte
 const API_REVISION = "2026-05-20";
 const TIMEOUT_MS = 25_000;
 
+/** The most tokens one call may write (security pass, 2026-12-01: drafts, pitch and follow-ups had no cap). A plan or
+ *  an email is a few hundred tokens; the docs do not say whether thinking counts toward the cap, so it is set well
+ *  above that and still bounds what a call can bill. Field per the Interactions API reference: generation_config. */
+export const MAX_OUTPUT_TOKENS = 4096;
+
 export type AskResult =
   | { ok: true; json: unknown }
   | { ok: false; reason: "rate_limited" | "unavailable" | "bad_output" | "failed" };
@@ -51,6 +56,7 @@ export async function askGemini(req: AskRequest): Promise<AskResult> {
       body: JSON.stringify({
         model: req.model, system_instruction: req.system, input: req.input,
         response_format: { type: "text", mime_type: "application/json", schema: req.schema },
+        generation_config: { max_output_tokens: MAX_OUTPUT_TOKENS },
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -60,7 +66,13 @@ export async function askGemini(req: AskRequest): Promise<AskResult> {
       console.error(`Foothold Gemini: ${req.model} answered ${res.status}: ${detail}`);
       return failure(res.status);
     }
-    const text = outputText(await res.json());
+    const reply: unknown = await res.json();
+    // "incomplete": the reply stopped at the cap, so its text is cut short even when it happens to parse
+    if (record(reply)?.status === "incomplete") {
+      console.warn(`Foothold Gemini: ${req.model} stopped at the ${MAX_OUTPUT_TOKENS}-token cap`);
+      return { ok: false, reason: "bad_output" };
+    }
+    const text = outputText(reply);
     if (text === null) return { ok: false, reason: "bad_output" };
     return { ok: true, json: JSON.parse(text) };
   } catch (e) {

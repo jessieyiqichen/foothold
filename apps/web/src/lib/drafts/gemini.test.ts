@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { askGemini, outputText } from "./gemini";
+import { askGemini, MAX_OUTPUT_TOKENS, outputText } from "./gemini";
 
 const answer = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
@@ -27,6 +27,17 @@ describe("askGemini", () => {
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("k");
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({ model: "m1", system_instruction: "s", input: "i", response_format: { mime_type: "application/json", schema: { type: "object" } } });
+  });
+  it("caps the output tokens on every call (security pass, 2026-12-01)", async () => {
+    const f = answer(200, { output_text: "{}" });
+    await askGemini({ ...req, fetch: f });
+    const body = JSON.parse(String((f.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(body.generation_config).toEqual({ max_output_tokens: MAX_OUTPUT_TOKENS });
+    expect(MAX_OUTPUT_TOKENS).toBeGreaterThan(0);
+    expect(MAX_OUTPUT_TOKENS).toBeLessThanOrEqual(4096);
+  });
+  it("treats a reply cut at the cap as bad output, even when the cut text happens to parse", async () => {
+    expect(await askGemini({ ...req, fetch: answer(200, { status: "incomplete", output_text: "{}" }) })).toEqual({ ok: false, reason: "bad_output" });
   });
   it("maps 429 to rate_limited, 400/403/404 and an overload to unavailable, and a reply that is not JSON to bad_output", async () => {
     expect(await askGemini({ ...req, fetch: answer(429, {}) })).toEqual({ ok: false, reason: "rate_limited" });
