@@ -11,6 +11,7 @@ import { useRoleFilters } from "@/components/roles/useRoleFilters";
 import { useRoles } from "@/components/roles/useRoles";
 import { useFirstVisitGate } from "@/components/start/useFirstVisitGate";
 import { useProfile } from "@/components/profile/useProfile";
+import { rolesMayStart, type InitialProfile } from "@/lib/profile/initial";
 import { jobsIntro, MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
 import { hasMore } from "@/lib/matches/remote";
 import { loadRequirementFacets } from "@/lib/roles/remote";
@@ -112,11 +113,13 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
  *  the same list, its own title and line, one filter locked. */
 /** `publicStart`: set by the server when it saw a signed-out visitor, so the signed-out page starts at once instead of
  *  waiting for Clerk (speed work, 2026-11-30), with the cached first views when the request had no filter. */
-export function MatchesScreen({ landing: id, publicStart = null }: { landing?: LandingId; publicStart?: PublicStart | null } = {}) {
+/** `initialProfile`: the server's read of the signed-in person's profile, so the roles are asked for as soon as Clerk
+ *  is ready instead of after a second read in the browser (speed work, 2026-11-30). */
+export function MatchesScreen({ landing: id, publicStart = null, initialProfile = null }: { landing?: LandingId; publicStart?: PublicStart | null; initialProfile?: InitialProfile | null } = {}) {
   const { isLoaded, userId: signedIn } = useSessionDb();
   const landing = id ? landingById(id) : undefined;
   if (showPublic({ isLoaded, signedIn: !!signedIn, serverSignedOut: publicStart !== null })) return <PublicJobs landing={landing} start={publicStart} />;
-  return <MyJobs landing={landing} />;
+  return <MyJobs landing={landing} initialProfile={initialProfile} />;
 }
 
 /** Jobs' title with the quick links to the landing pages, or a landing page's title, its one line and the way back. */
@@ -146,14 +149,15 @@ function PublicJobs({ landing, start }: { landing?: LandingPage; start: PublicSt
   );
 }
 
-function MyJobs({ landing }: { landing?: LandingPage }) {
-  const { state, userId, retry, withDb } = useProfile();
+function MyJobs({ landing, initialProfile }: { landing?: LandingPage; initialProfile: InitialProfile | null }) {
+  const { state, userId, owner, retry, withDb } = useProfile(initialProfile);
   const firstVisit = useFirstVisitGate(state, userId);
+  const rolesStart = rolesMayStart(state, userId, owner, firstVisit);
 
   return (
     <div className="flex w-full flex-col gap-4">
       <Header landing={landing} signedIn />
-      {(state.kind === "loading" || firstVisit) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
+      {(state.kind === "loading" || firstVisit || (state.kind === "ready" && state.profile && !rolesStart)) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {/* Not reached while the first visit sends anyone without a resume to /start; kept should that ever fail */}
       {state.kind === "ready" && !firstVisit && state.profile === null && (
@@ -162,7 +166,7 @@ function MyJobs({ landing }: { landing?: LandingPage }) {
           <ButtonLink href={START_PATH}>{MATCHES_COPY.toProfile}</ButtonLink>
         </EmptySheet>
       )}
-      {state.kind === "ready" && !firstVisit && state.profile && <Roles profile={state.profile} withDb={withDb} landing={landing} />}
+      {rolesStart && state.kind === "ready" && state.profile && <Roles profile={state.profile} withDb={withDb} landing={landing} />}
     </div>
   );
 }

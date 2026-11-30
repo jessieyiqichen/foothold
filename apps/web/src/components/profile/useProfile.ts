@@ -5,6 +5,7 @@ import { useSessionDb, type WithDb } from "@/components/auth/useSessionDb";
 import { PROFILE_COPY } from "@/lib/profile/copy";
 import type { Family, Level } from "@/lib/profile/roles";
 import { deleteProfile, loadProfile, saveFamilies, saveGraduation, saveLevels, saveSchools, savePitch, saveProfile, saveTagEdits, type Db } from "@/lib/profile/store";
+import { startsFromServer, type InitialProfile } from "@/lib/profile/initial";
 import { editsOf, type TagEdits } from "@/lib/profile/tagEdits";
 import { fail, type Profile, type Result } from "@/lib/profile/types";
 
@@ -16,21 +17,29 @@ export type ProfileState =
 /** One change to the saved row: given the database, the person and the row this page loaded. */
 type Change = (db: Db, userId: string, loaded: Profile) => Promise<Result<Profile>>;
 
-/** The profile as the database holds it, read once the person is known and again whenever asked. */
-function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: WithDb) {
-  const [state, setState] = useState<ProfileState>({ kind: "loading" });
+/** The profile as the database holds it, read once the person is known and again whenever asked. With `initial`, the
+ *  server's read for this person, it starts ready and is not read again until asked; `owner` says whose it is. */
+function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: WithDb, initial?: InitialProfile | null) {
+  const fromServer = startsFromServer(initial, userId);
+  const [state, setState] = useState<ProfileState>(() => (fromServer && initial ? { kind: "ready", profile: initial.profile } : { kind: "loading" }));
+  const [owner, setOwner] = useState<string | null>(fromServer && initial ? initial.userId : null);
   // Bumped to read the row once more
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!isLoaded || !userId) return;
+    // The server already read this person's row; read again only when asked, or for someone else
+    if (attempt === 0 && owner === userId && initial?.userId === userId) return;
     let live = true;
     withDb(PROFILE_COPY.loadFailed, (db) => loadProfile(db, userId)).then((result) => {
       if (!live) return;
+      setOwner(userId);
       setState(result.ok ? { kind: "ready", profile: result.value } : { kind: "failed", message: result.message });
     });
     return () => {
       live = false;
     };
+    // `owner` and `initial` decide only whether the first read is needed
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoaded, userId, attempt, withDb]);
 
   /** Reads again without clearing the screen. */
@@ -40,14 +49,14 @@ function useLoadedProfile(isLoaded: boolean, userId: string | null, withDb: With
     setState({ kind: "loading" });
     reload();
   }, [reload]);
-  return { state, setState, reload, retry };
+  return { state, setState, reload, retry, owner };
 }
 
 /** The signed-in person's profile. Each change is saved first and shown after; a failure comes back as a line to
  *  show, never as a silent no. */
-export function useProfile() {
+export function useProfile(initial?: InitialProfile | null) {
   const { isLoaded, userId, withDb } = useSessionDb();
-  const { state, setState, reload, retry } = useLoadedProfile(isLoaded, userId, withDb);
+  const { state, setState, reload, retry, owner } = useLoadedProfile(isLoaded, userId, withDb, initial);
 
   const saved = state.kind === "ready" ? state.profile : null;
   /** A first resume, or a replacement: the new text is tagged afresh and the person's tag edits are kept, or replaced
@@ -84,6 +93,8 @@ export function useProfile() {
   }, [userId, withDb, setState]);
 
   // The proxy sends a signed-out visitor to sign in before this page; this covers a session that ended while it was open
-  const shown: ProfileState = isLoaded && !userId ? { kind: "failed", message: PROFILE_COPY.signedOut } : state;
-  return { state: shown, userId, retry, save, saveEdits, pickFamilies, filterLevels, keepPitch, keepGraduation, keepSchools, remove, withDb };
+  // A profile read for someone other than whoever Clerk now names is never shown or acted on while theirs is read
+  const shown: ProfileState = isLoaded && !userId ? { kind: "failed", message: PROFILE_COPY.signedOut }
+    : userId && owner && owner !== userId ? { kind: "loading" } : state;
+  return { state: shown, userId, owner, retry, save, saveEdits, pickFamilies, filterLevels, keepPitch, keepGraduation, keepSchools, remove, withDb };
 }
