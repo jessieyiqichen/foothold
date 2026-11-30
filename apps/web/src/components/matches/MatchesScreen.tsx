@@ -10,7 +10,7 @@ import { useRoleFilters } from "@/components/roles/useRoleFilters";
 import { useRoles } from "@/components/roles/useRoles";
 import { useFirstVisitGate } from "@/components/start/useFirstVisitGate";
 import { useProfile } from "@/components/profile/useProfile";
-import { MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
+import { jobsIntro, MATCHES_COPY, showMoreLabel } from "@/lib/matches/copy";
 import { hasMore } from "@/lib/matches/remote";
 import type { ProfilePicks } from "@/lib/roles/filters";
 import { useSessionDb } from "@/components/auth/useSessionDb";
@@ -100,9 +100,9 @@ export function MatchesScreen({ landing: id }: { landing?: LandingId } = {}) {
 }
 
 /** Jobs' title with the quick links to the landing pages, or a landing page's title, its one line and the way back. */
-function Header({ landing }: { landing?: LandingPage }) {
+function Header({ landing, signedIn }: { landing?: LandingPage; signedIn: boolean }) {
   // The quick links sit right under Jobs' title, ahead of the numbers and the banner (review, 2026-11-22)
-  if (!landing) return <><PageHeader title={MATCHES_COPY.title} back={null} /><LandingLinks /></>;
+  if (!landing) return <><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} /><LandingLinks /></>;
   return <PageHeader title={landing.title} intro={landing.line} back={MATCHES_PATH} backLabel={LANDING_COPY.back} />;
 }
 
@@ -116,7 +116,7 @@ function PublicJobs({ landing }: { landing?: LandingPage }) {
   const { withDb } = useSessionDb();
   return (
     <div className="flex w-full flex-col gap-4">
-      <Header landing={landing} />
+      <Header landing={landing} signedIn={false} />
       {!landing && <NumbersStrip withDb={withDb} />}
       <JobsBanner />
       <Roles profile={NO_PICKS} withDb={withDb} mode="public" landing={landing} />
@@ -130,7 +130,7 @@ function MyJobs({ landing }: { landing?: LandingPage }) {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Header landing={landing} />
+      <Header landing={landing} signedIn />
       {(state.kind === "loading" || firstVisit) && <p className="font-mono text-note text-muted">{MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {/* Not reached while the first visit sends anyone without a resume to /start; kept should that ever fail */}

@@ -56,3 +56,8 @@ export const levelLabel = (id: Level): string => LEVELS.find((level) => level.id
 
 /** "Show 50 more", or fewer when fewer are left. */
 export const showMoreLabel = (total: number, asked: number): string => `Show ${count(Math.min(MATCHES_PAGE_SIZE, Math.max(total - asked, 0)))} more`;
+
+/** The grey line under Jobs' title: what the page is, in the order it shows roles (Clera study, lesson 15, user
+ *  2026-11-29). */
+export const jobsIntro = (signedIn: boolean): string =>
+  signedIn ? "Open roles ranked by how well they fit your resume" : "Open roles at startups, newest first";

@@ -41,3 +41,8 @@ export function hiringLine(openRoles: number, lastPostedAt: string | null, now: 
   const newest = newestLine(lastPostedAt, now);
   return `${openRolesCount(openRoles)}${newest ? `, ${newest}` : ""}`;
 }
+
+/** The grey line under Companies' title: what the page is, in its default order (Clera study, lesson 15, user
+ *  2026-11-29). */
+export const companiesIntro = (signedIn: boolean): string =>
+  signedIn ? "Startups hiring now, best fit first" : "Startups hiring now, newest roles first";

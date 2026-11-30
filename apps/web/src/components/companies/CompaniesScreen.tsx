@@ -10,7 +10,7 @@ import { investorsLine, stageWords } from "@/lib/cards/copy";
 import { leadSentence } from "@/lib/cards/trim";
 import { companyHref } from "@/lib/company/constants";
 import { BACKERS, COMPANY_SORTS, STAGE_GROUPS, type CompanySort, type StageGroup } from "@/lib/companies/constants";
-import { COMPANIES_COPY, companiesCount, newestLine, openRolesCount } from "@/lib/companies/copy";
+import { companiesIntro, COMPANIES_COPY, companiesCount, newestLine, openRolesCount } from "@/lib/companies/copy";
 import type { CompanyFilters, CompanyRow } from "@/lib/companies/types";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
@@ -41,7 +41,7 @@ export function CompaniesScreen() {
   const sorts = COMPANY_SORTS.filter((s) => s !== "fit" || userId);
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader title={COMPANIES_COPY.title} back={null} />
+      <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(!!userId)} back={null} />
       <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={COMPANIES_COPY.search} aria-label={COMPANIES_COPY.search} maxLength={100} className={`${FIELD} w-full px-3`} />
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label={COMPANIES_COPY.stage} value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value as StageGroup | "" })} className={FIELD}>
