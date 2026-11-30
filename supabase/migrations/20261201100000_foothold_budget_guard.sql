@@ -75,7 +75,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('fh_draft_runs:' || v_user, 0));
   delete from public.fh_draft_runs r where r.user_id = v_user and r.at < now() - c_keep;
   if (select count(*) from public.fh_draft_runs r where r.user_id = v_user and r.at >= v_day)
-       >= case when v_new then c_first_day else c_per_person end then
+       >= (case when v_new then c_first_day else c_per_person end) then
     return false;
   end if;
   perform pg_advisory_xact_lock(hashtextextended('fh_draft_runs:everyone', 0));
@@ -125,7 +125,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('fh_alumni_runs:' || v_user, 0));
   delete from public.fh_alumni_runs r where r.user_id = v_user and r.at < now() - c_keep;
   if (select count(*) from public.fh_alumni_runs r where r.user_id = v_user and r.at >= v_day)
-       >= case when v_new then c_first_day else c_per_person end then
+       >= (case when v_new then c_first_day else c_per_person end) then
     return false;
   end if;
   perform pg_advisory_xact_lock(hashtextextended('fh_alumni_runs:everyone', 0));
