@@ -68,6 +68,18 @@ describe("loosenReport: what holds roles back, yours and the companies', and one
     expect(report2.gains).toEqual([]);
   });
 
+  it("knows the fourteen filters of the final interface: no_sponsor on the company side, equity and 401(k) on the person's", () => {
+    const withPerks = { ...filters, equity: true, k401: true };
+    const rows = readLoosen([{ filter: "no_sponsor", n: 20 }, { filter: "equity", n: 30 }, { filter: "k401", n: 12 }, { filter: "hide_no_sponsor", n: 9 }]) ?? [];
+    expect(rows.map((row) => row.filter)).toEqual(["no_sponsor", "equity", "k401"]);
+    const report2 = loosenReport(rows, 5, withPerks, picks);
+    expect(report2.company).toEqual([{ filter: "no_sponsor", label: LOOSEN_COPY.labels.no_sponsor, heldBack: 15 }]);
+    expect(report2.yours.map((reason) => reason.filter)).toEqual(["equity", "k401"]);
+    expect(report2.gains.map((gain) => [gain.filter, gain.gain])).toEqual([["equity", 25], ["k401", 7]]);
+    expect(report2.gains[0]?.without.equity).toBe(false);
+    expect(report2.gains[1]?.without.k401).toBe(false);
+  });
+
   it("says the visa filter for sponsorship as such", () => {
     expect(loosenReport([{ filter: "visa", n: 50 }], 3, { ...DEFAULT_FILTERS, visa: "sponsors" }, picks).company[0].label).toBe(LOOSEN_COPY.labels.notSponsoring);
   });

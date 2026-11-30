@@ -3,6 +3,7 @@
 // Counts come from fh_roles_loosen (judge-extract), called only when few roles fit: one row per filter in force with
 // the total there would be without it. Pure.
 import { effectiveFamilies, effectiveLevels, type ProfilePicks, type RoleFilters } from "./filters";
+import { ROLES_COPY } from "./copy";
 import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
 
 /** Below this many roles the page explains why; zero included. */
@@ -10,12 +11,12 @@ export const LOOSEN_BELOW = 10;
 export const LOOSEN_RPC = "fh_roles_loosen";
 
 export const LOOSEN_FILTERS = [
-  "family", "level", "days", "place", "visa", "min_salary", "hide_years", "hide_no_sponsor", "opt_cpt", "no_citizenship", "relocation", "max_years",
+  "family", "level", "days", "place", "visa", "min_salary", "hide_years", "equity", "k401", "no_sponsor", "opt_cpt", "no_citizenship", "relocation", "max_years",
 ] as const;
 export type LoosenFilter = (typeof LOOSEN_FILTERS)[number];
 
 /** Who sets each limit: the person, or the company (applied only when the person turns its filter on). */
-const COMPANY_SIDE: ReadonlySet<LoosenFilter> = new Set(["visa", "hide_years", "hide_no_sponsor", "opt_cpt", "no_citizenship", "relocation"]);
+const COMPANY_SIDE: ReadonlySet<LoosenFilter> = new Set(["visa", "hide_years", "no_sponsor", "opt_cpt", "no_citizenship", "relocation"]);
 
 export const LOOSEN_COPY = {
   title: (n: number) => (n === 0 ? "No roles fit all your filters" : `Only ${n} ${n === 1 ? "role fits" : "roles fit"} all your filters`),
@@ -32,7 +33,7 @@ export const LOOSEN_COPY = {
     hide_years: "Needs 3+ years",
     notSponsoring: "Doesn't say it sponsors visas",
     citizensOnly: "US citizens only",
-    hide_no_sponsor: "Won't sponsor visas",
+    no_sponsor: "Won't sponsor visas",
     no_citizenship: "Citizens or security clearance only",
     opt_cpt: "No OPT or CPT",
     relocation: "No relocation support",
@@ -40,7 +41,7 @@ export const LOOSEN_COPY = {
   },
   keys: {
     family: "Any kind of work", level: "Any level", days: "Any time", place: "Anywhere", min_salary: "Any salary",
-    hide_years: "Show roles needing years", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
+    hide_years: "Show roles needing years", equity: "Include roles without equity", k401: "Include roles without 401(k)", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
   },
 } as const;
 
@@ -72,6 +73,8 @@ function labelOf(filter: LoosenFilter, filters: RoleFilters, profile: ProfilePic
     case "days": return triggerText(postedTrigger(filters.days));
     case "place": return triggerText(placeTrigger(filters.place));
     case "min_salary": return triggerText(salaryFloorTrigger(filters.minSalary));
+    case "equity": return ROLES_COPY.equity;
+    case "k401": return ROLES_COPY.k401;
     case "visa": return filters.visa === "sponsors" ? LOOSEN_COPY.labels.notSponsoring : LOOSEN_COPY.labels.citizensOnly;
     default: return LOOSEN_COPY.labels[filter];
   }
@@ -87,6 +90,8 @@ function dropOf(filter: LoosenFilter, filters: RoleFilters): { label: string; wi
     case "place": return { label: keys.place, without: { ...filters, place: "" } };
     case "min_salary": return { label: keys.min_salary, without: { ...filters, minSalary: null } };
     case "hide_years": return { label: keys.hide_years, without: { ...filters, hideYears: false } };
+    case "equity": return { label: keys.equity, without: { ...filters, equity: false } };
+    case "k401": return { label: keys.k401, without: { ...filters, k401: false } };
     case "visa": return { label: filters.visa === "sponsors" ? keys.visaSponsors : keys.visaCitizens, without: { ...filters, visa: null } };
     default: return null;
   }
@@ -108,5 +113,5 @@ export function loosenReport(rows: readonly LoosenRow[], total: number, filters:
   };
 }
 
-/** The person's side in the toolbar's order: kind, level, posted, location, salary, years. */
-const order = (filter: LoosenFilter) => ["family", "level", "days", "place", "min_salary", "max_years"].indexOf(filter);
+/** The person's side in the toolbar's order: kind, level, posted, location, salary, equity, 401(k), years. */
+const order = (filter: LoosenFilter) => ["family", "level", "days", "place", "min_salary", "equity", "k401", "max_years"].indexOf(filter);
