@@ -2,7 +2,7 @@
 // gives each person their own decisions; fh_today and fh_saved answer for the caller only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail, ok, type Result } from "../profile/types";
-import { DECISION_CONFLICT, DECISIONS, DECISIONS_TABLE, SAVED_RPC, TODAY_RPC, type Decision } from "./constants";
+import { CARD_DECISIONS, DECISION_CONFLICT, DECISIONS_TABLE, SAVED_RPC, TODAY_RPC, type CardDecision, type Decision } from "./constants";
 import { CARDS_COPY } from "./copy";
 import { readCards, readSavedCards } from "./rows";
 import type { CompanyCard, DecisionRow, SavedCard } from "./types";
@@ -12,7 +12,7 @@ type Answer = { data: unknown; error: { message: string } | null };
 
 /** Runs one request; the database refusing it and the request never arriving both end as `message`, the cause goes
  *  to the console. `read` turns the answer into the value, or undefined when it is not one. */
-async function attempt<T>(what: string, message: string, request: () => PromiseLike<Answer>, read: (data: unknown) => T | undefined): Promise<Result<T>> {
+export async function attempt<T>(what: string, message: string, request: () => PromiseLike<Answer>, read: (data: unknown) => T | undefined): Promise<Result<T>> {
   try {
     const { data, error } = await request();
     if (error) throw new Error(error.message);
@@ -47,7 +47,8 @@ export function loadSaved(db: CardsDb): Promise<Result<SavedCard[]>> {
   });
 }
 
-const isDecision = (value: unknown): value is Decision => typeof value === "string" && (DECISIONS as readonly string[]).includes(value);
+/** Only what a card records counts toward today's cards; a tracker stage moved today is not a card decided today. */
+const isCardDecision = (value: unknown): value is CardDecision => typeof value === "string" && (CARD_DECISIONS as readonly string[]).includes(value);
 
 /** The person's decisions made since `since` (the start of their day), to count the cards. */
 export function loadDecisionsSince(db: CardsDb, since: Date): Promise<Result<DecisionRow[]>> {
@@ -57,7 +58,7 @@ export function loadDecisionsSince(db: CardsDb, since: Date): Promise<Result<Dec
       ? data.flatMap((row): DecisionRow[] => {
         const { company_id: id, decision, decided_at: at } = (row ?? {}) as Record<string, unknown>;
         const companyId = typeof id === "string" && /^\d+$/.test(id) ? Number(id) : id;
-        return typeof companyId === "number" && isDecision(decision) && typeof at === "string" && !Number.isNaN(Date.parse(at))
+        return typeof companyId === "number" && isCardDecision(decision) && typeof at === "string" && !Number.isNaN(Date.parse(at))
           ? [{ companyId, decision, decidedAt: at }] : [];
       })
       : undefined));

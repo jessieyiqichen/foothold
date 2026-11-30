@@ -47,7 +47,7 @@ export interface DraftInput {
 }
 export type Draft = DraftText & { model: string };
 export type DraftResult = { ok: true; draft: Draft } | { ok: false; reason: "rate_limited" | "unavailable" | "unverified" | "bad_input" };
-type Deps = { apiKey: string; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void> };
+export type Deps = { apiKey: string; fetch?: typeof fetch; now?: () => number; sleep?: (ms: number) => Promise<void> };
 
 /** A model answering "high demand" (503) is asked once more after this pause before the next model (live, 2026-11-29:
  *  gemini-3.5-flash-lite was overloaded and the next model timed out). */
@@ -56,7 +56,7 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** Text from outside may not open or close a fence, so every angle bracket in it becomes a space (removing only the
  *  tags let a nested tag rebuild itself; re-review, 2026-11-16). The quotes are checked against the same text. */
-const clean = (text: string | null | undefined) => (text ?? "").replace(/[<>]/g, " ");
+export const clean = (text: string | null | undefined) => (text ?? "").replace(/[<>]/g, " ");
 const companyText = (c: DraftInput["company"]) => clean([c.oneLiner, c.description].filter(Boolean).join("\n")).slice(0, COMPANY_MAX);
 /** Only the experience goes to the model: no name line, no contact details (user, 2026-11-16). */
 const resumeText = (input: DraftInput) => clean(resumeForModel(input.resumeText.slice(0, RESUME_MAX))).slice(0, RESUME_MAX);
@@ -68,8 +68,8 @@ function sourcesOf(input: DraftInput): PlanSources {
   return { resume: resumeText(input), company: companyText(input.company), posting: postingText(input), roles: roleTitles(input), avoid: input.avoid ? clean(input.avoid) : null };
 }
 
-const fence = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
-const fixLine = (problems: string[]) => (problems.length > 0 ? `\nYOUR LAST ANSWER WAS REFUSED: ${problems.join("; ")}. Fix exactly that.` : "");
+export const fence = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
+export const fixLine = (problems: string[]) => (problems.length > 0 ? `\nYOUR LAST ANSWER WAS REFUSED: ${problems.join("; ")}. Fix exactly that.` : "");
 
 function companyBlock(input: DraftInput, s: PlanSources): string {
   const p = input.person;
@@ -106,7 +106,7 @@ function failed(r: Exclude<AskResult, { ok: true }>): Step<never> | "retry" {
 }
 
 /** One step with one model: up to ATTEMPTS tries, each refused answer's problems fed back. */
-async function step<T>(deps: Deps & { startedAt: number }, model: string, system: string, schema: Record<string, unknown>, prompt: (problems: string[]) => string, read: (json: unknown) => { value: T | null; problems: string[] }): Promise<Step<T>> {
+export async function step<T>(deps: Deps & { startedAt: number }, model: string, system: string, schema: Record<string, unknown>, prompt: (problems: string[]) => string, read: (json: unknown) => { value: T | null; problems: string[] }): Promise<Step<T>> {
   let problems: string[] = [];
   let paused = false;
   const now = deps.now ?? Date.now;

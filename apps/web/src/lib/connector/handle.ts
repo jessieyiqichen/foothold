@@ -7,7 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AVOID_MAX, EDITS_KEPT, EDITS_TABLE, FIT_DAYS, RESUME_CAP, TAKE_RUN_RPC } from "./constants";
 import { DRAFT_COPY } from "./copy";
-import type { Draft, DraftEdit, DraftFailure, DraftInput, Generate } from "./types";
+import type { Draft, DraftEdit, DraftFailure, DraftInput, FollowUpDraft, Generate, GenerateFollowUp } from "./types";
 
 export type HandleDb = Pick<SupabaseClient, "from" | "rpc">;
 
@@ -19,9 +19,11 @@ export interface HandleDeps {
   body: unknown;
   apiKey: string | undefined;
   generate: Generate;
+  /** The follow-up writer (lib/drafts/followUp.ts); a request with follow_up is refused without it. */
+  followUp?: GenerateFollowUp;
 }
 
-export type DraftAnswer = { status: number; body: { draft: Draft } | { error: string } };
+export type DraftAnswer = { status: number; body: { draft: Draft } | { follow_up: FollowUpDraft } | { error: string } };
 
 const refuse = (status: number, error: string): DraftAnswer => ({ status, body: { error } });
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,6 +56,38 @@ export function parseAnother(body: unknown): { another: boolean } | null {
   const raw = isRecord(body) ? body.another : undefined;
   if (raw === undefined || raw === null || raw === false) return { another: false };
   return raw === true ? { another: true } : null;
+}
+
+/** `follow_up: true` asks for a short follow-up to the person's saved first message (docs/tracker.md). Absent, null or
+ *  false means a first message; anything else is refused. */
+export function parseFollowUp(body: unknown): { followUp: boolean } | null {
+  const raw = isRecord(body) ? body.follow_up : undefined;
+  if (raw === undefined || raw === null || raw === false) return { followUp: false };
+  return raw === true ? { followUp: true } : null;
+}
+
+/** The person's saved first message and the company's name, read with their own token; an answer when either is
+ *  missing. The browser's copy of the message is not trusted into the prompt (as with "Try another angle"). */
+async function followUpInput(db: HandleDb, userId: string, companyId: number): Promise<{ company: string; first: { subject: string; body: string } } | DraftAnswer> {
+  const company = check("the company", await db.from("fh_companies").select("name, one_liner, description").eq("id", companyId).maybeSingle());
+  if (!isRecord(company) || !text(company.name)) return refuse(404, DRAFT_COPY.badCompany);
+  const row = check("your saved draft", await db.from("fh_drafts").select("subject, body").eq("user_id", userId).eq("company_id", companyId).maybeSingle());
+  const subject = isRecord(row) ? text(row.subject) : null;
+  const body = isRecord(row) ? text(row.body) : null;
+  if (!subject || !body) return refuse(409, DRAFT_COPY.noFirst);
+  return { company: (company.name as string).trim(), first: { subject, body } };
+}
+
+/** A follow-up: the first message read, one of today's tries taken, the note written. */
+async function answerFollowUp(db: HandleDb, userId: string, companyId: number, apiKey: string, write: GenerateFollowUp): Promise<DraftAnswer> {
+  const input = await followUpInput(db, userId, companyId);
+  if ("status" in input) return input;
+  if (!(await takeRun(db, companyId))) return refuse(429, DRAFT_COPY.limit);
+  const result = await write(input, { apiKey }).catch((cause: unknown) => {
+    console.error("Foothold drafts: the follow-up call threw", cause instanceof Error ? cause.message : cause);
+    return { ok: false, reason: "unavailable" } as const;
+  });
+  return result.ok ? { status: 200, body: { follow_up: result.draft } } : refuse(...FAILURES[result.reason]);
 }
 
 /** The resume line of the person's saved draft for this company, read with their own token; null when there is none. */
@@ -151,12 +185,15 @@ export async function handleDraftRequest(signedIn: Pick<HandleDeps, "db" | "user
   if (role === null) return refuse(400, DRAFT_COPY.badRole);
   const angle = parseAnother(deps.body);
   if (angle === null) return refuse(400, DRAFT_COPY.badAngle);
+  const follow = parseFollowUp(deps.body);
+  if (follow === null || (follow.followUp && !deps.followUp)) return refuse(400, DRAFT_COPY.badFollowUp);
   if (!deps.apiKey) {
     console.error("Foothold drafts: GEMINI_API_KEY is not set on the server");
     return refuse(503, DRAFT_COPY.noKey);
   }
   const { db, userId } = signedIn;
   try {
+    if (follow.followUp && deps.followUp) return await answerFollowUp(db, userId, companyId, deps.apiKey, deps.followUp);
     const input = await gather(db, userId, companyId, role.roleId, angle.another);
     if ("status" in input) return input;
     if (!(await takeRun(db, companyId))) return refuse(429, DRAFT_COPY.limit);

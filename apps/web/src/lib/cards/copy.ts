@@ -61,7 +61,9 @@ export const CARDS_COPY = {
 /** The lines that report a problem, for the style check. */
 export const CARDS_ERRORS = [CARDS_COPY.loadFailed, CARDS_COPY.decideFailed, CARDS_COPY.undoFailed, CARDS_COPY.savedFailed, CARDS_COPY.changeFailed];
 
-export const DECISION_LABEL: Record<Decision, string> = { saved: "Saved", reached_out: "Reached out", skipped: "Skipped" };
+export const DECISION_LABEL: Record<Decision, string> = {
+  saved: "Saved", reached_out: "Reached out", replied: "Replied", interviewing: "Interviewing", offer: "Offer", closed: "Closed", skipped: "Skipped",
+};
 
 /** A role's title, or where it came from when the source gave none. */
 export const roleTitle = ({ title }: { title: string | null }): string => title ?? CARDS_COPY.untitledRole;

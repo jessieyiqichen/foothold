@@ -36,5 +36,5 @@ export function placeTrigger(place: string): Trigger {
 
 export const salaryFloorTrigger = (n: SalaryChoice): Trigger => ({ name: "Salary", value: n === null ? ANY : `${salaryChoiceLabel(n)}+` });
 
-/** The button's accessible name: the filter, then its value. */
-export const triggerText = ({ name, value }: Trigger): string => `${name}: ${value}`;
+/** The button's accessible name: the filter, then its value; the value alone for a key with no name ("Close it"). */
+export const triggerText = ({ name, value }: Trigger): string => (name ? `${name}: ${value}` : value);

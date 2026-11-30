@@ -1,69 +1,79 @@
 "use client";
 
+import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptySheet } from "@/components/ui/EmptySheet";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useProfile } from "@/components/profile/useProfile";
-import { TODAY_PATH } from "@/lib/cards/constants";
-import { CARDS_COPY, DECISION_LABEL } from "@/lib/cards/copy";
-import type { SavedCard } from "@/lib/cards/types";
+import { NeedsYouRow, StageFilter, TrackerRow } from "@/components/tracker/TrackerRows";
+import { TODAY_PATH, type Stage } from "@/lib/cards/constants";
+import { CARDS_COPY } from "@/lib/cards/copy";
 import { MATCHES_PATH } from "@/lib/matches/constants";
-import { ShortCard } from "@/components/company/ShortCard";
-import { TAG_STATUS } from "@/components/ui/styles";
+import { TRACKER_PAGE_COPY } from "@/lib/tracker/copy";
+import { filterByStage, stageCounts, trackerGroups } from "@/lib/tracker/stages";
 import { UndoBar } from "./UndoBar";
 import { useSaved } from "./useSaved";
 
-
-interface SavedCardProps {
-  card: SavedCard;
-  busy: boolean;
-  error: string | null;
-  onRemove: () => void;
-}
-
-/** A saved company as a short card (user, 2026-11-21): its decision as a tag, the whole card opening its page, where
- *  the roles, the message and "I reached out" are, and Remove. */
-function SavedCardView({ card, busy, error, onRemove }: SavedCardProps) {
-  // A status tag, green for both: the word says which (docs/design-system.md: mustard is the primary key's alone)
-  const tag = <span className={TAG_STATUS}>{DECISION_LABEL[card.decision]}</span>;
-  return (
-    <ShortCard card={card} tag={tag} corner={<Button variant="ghost" onClick={onRemove} disabled={busy} aria-label={`${CARDS_COPY.remove} ${card.name}`}>{CARDS_COPY.remove}</Button>}>
-      {error && <p role="alert" className="w-full text-secondary font-bold text-danger">{error}</p>}
-    </ShortCard>
-  );
-}
-
-/** Saved (`/saved`): the companies saved or reached out to, newest first, as short cards that open their pages; all
- *  roles linked quietly at the foot. */
+/** Saved (`/saved`) as the tracker (docs/tracker.md, user 2026-11-29): the filter by stage, "Needs you" on top (notes
+ *  sent 7 days ago or more with nothing since, each with its four ways on), then every other tracked company with its
+ *  stage menu. All roles linked quietly at the foot. */
 export function SavedScreen() {
   const profile = useProfile();
   const ready = profile.state.kind === "ready";
-  const { state, busy, error, removed, retry, remove, undoRemove, dismissUndo } = useSaved(profile.withDb, ready);
+  const { state, busy, error, removed, retry, changeStage, remind, remove, undoRemove, dismissUndo } = useSaved(profile.withDb, ready);
   const failed = profile.state.kind === "failed" ? profile.state : state.kind === "failed" ? state : null;
+  const [filter, setFilter] = useState<Stage | null>(null);
+  const [notice, setNotice] = useState("");
+  // Read once when the page opens: a role does not jump into Needs you while the person is looking at it
+  const [now] = useState(() => new Date());
+  const cards = state.kind === "ready" ? state.cards : [];
+  const groups = trackerGroups(filterByStage(cards, filter), now);
+  const rowError = (companyId: number) => (error?.companyId === companyId ? error.message : null);
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader title={CARDS_COPY.savedTitle} intro={CARDS_COPY.savedIntro} back={null} />
+      <PageHeader title={CARDS_COPY.savedTitle} intro={TRACKER_PAGE_COPY.intro} back={null} />
       {failed ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="font-bold text-danger">{failed.message}</p>
           <Button variant="secondary" onClick={profile.state.kind === "failed" ? profile.retry : retry}>{CARDS_COPY.tryAgain}</Button>
         </div>
       ) : !ready || state.kind !== "ready" ? <p className="font-mono text-note text-muted">{CARDS_COPY.savedLoading}</p>
-        : state.cards.length === 0 ? (
+        : cards.length === 0 ? (
           <EmptySheet shape="square" color="cobalt" tile="off">
             <p className="text-item font-black text-ink">{CARDS_COPY.savedEmptyTitle}</p>
             <p className="font-mono text-note leading-5 text-muted">{CARDS_COPY.savedEmptyLine}</p>
             <ButtonLink href={TODAY_PATH}>{CARDS_COPY.toToday}</ButtonLink>
           </EmptySheet>
         ) : (
-          <ul className="flex flex-col gap-4">
-            {state.cards.map((card) => (
-              <SavedCardView key={card.companyId} card={card} busy={busy === card.companyId} error={error?.companyId === card.companyId ? error.message : null}
-                onRemove={() => remove(card)} />
-            ))}
-          </ul>
+          <>
+            <StageFilter counts={stageCounts(cards)} value={filter} onChange={setFilter} />
+            {groups.needsYou.length > 0 && (
+              <section aria-labelledby="needs-you" className="flex flex-col gap-3">
+                <SectionHeading id="needs-you">{`${TRACKER_PAGE_COPY.needsYou} · ${groups.needsYou.length}`}</SectionHeading>
+                <ul className="flex flex-col gap-4">
+                  {groups.needsYou.map((card) => (
+                    <NeedsYouRow key={card.companyId} card={card} busy={busy === card.companyId} error={rowError(card.companyId)} now={now} userId={profile.userId}
+                      onStage={(stage, reason) => changeStage(card, stage, reason)} onRemind={() => remind(card)}
+                      onFollowedUp={() => { setNotice(TRACKER_PAGE_COPY.followedUp); void remind(card); }} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section aria-labelledby="tracked-rest" className="flex flex-col gap-3">
+              {groups.needsYou.length > 0 && <SectionHeading id="tracked-rest">{TRACKER_PAGE_COPY.rest}</SectionHeading>}
+              {groups.rest.length === 0 && groups.needsYou.length === 0 && <p className="font-mono text-note text-muted">{TRACKER_PAGE_COPY.noneInStage}</p>}
+              <ul className="flex flex-col gap-4">
+                {groups.rest.map((card) => (
+                  <TrackerRow key={card.companyId} card={card} busy={busy === card.companyId} error={rowError(card.companyId)}
+                    onStage={(stage, reason) => changeStage(card, stage, reason)} onRemove={() => remove(card)} />
+                ))}
+              </ul>
+            </section>
+          </>
         )}
+      <p role="status" className="font-mono text-note text-ink">{notice}</p>
       {error?.companyId === null && <p role="alert" className="text-secondary font-bold text-danger">{error.message}</p>}
       <p className="border-t border-hairline pt-4 font-mono text-note leading-5 text-muted">
         {CARDS_COPY.allRolesLine} · <ButtonLink variant="ghost" href={MATCHES_PATH}>{CARDS_COPY.allRoles}</ButtonLink>

@@ -25,5 +25,6 @@ describe("filter triggers: each button names its filter and its current value (C
 
   it("reads as one name for a screen reader, the filter then its value", () => {
     expect(triggerText({ name: "Kind", value: "Product +1" })).toBe("Kind: Product +1");
+    expect(triggerText({ name: "", value: "Close it" })).toBe("Close it");
   });
 });

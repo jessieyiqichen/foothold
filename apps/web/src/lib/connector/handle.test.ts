@@ -316,3 +316,41 @@ describe("handleDraftRequest: what the harness passes on", () => {
     }
   });
 });
+
+describe("follow_up: a short second note on the same daily tries", () => {
+  const FIRST = { subject: "Product intern at Acme", body: "I'm a student who built dashboards in SQL. Would 15 minutes work?" };
+  const FOLLOW = { subject: "Re: Product intern at Acme", body: "Following up on my note last week.", model: "m1" };
+  const followUp = () => vi.fn(async () => ({ ok: true as const, draft: FOLLOW }));
+
+  it("reads the saved first message as the person, takes one of today's tries, and answers the follow-up", async () => {
+    const write = followUp();
+    const { promise, calls, generate } = run({ ...ready, saved: FIRST }, { body: { company_id: 812, consent: true, follow_up: true }, followUp: write });
+    expect(await promise).toEqual({ status: 200, body: { follow_up: FOLLOW } });
+    expect(calls).toContainEqual(["fh_drafts", "subject, body", "user_id", USER, "company_id", 812]);
+    expect(tookRun(calls)).toHaveLength(1);
+    expect(write).toHaveBeenCalledWith({ company: "Acme AI", first: FIRST }, { apiKey: "test-key" });
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("refuses before taking a try when there is no first message to follow", async () => {
+    const { promise, calls } = run({ ...ready, saved: null }, { body: { company_id: 812, consent: true, follow_up: true }, followUp: followUp() });
+    expect(await promise).toEqual({ status: 409, body: { error: DRAFT_COPY.noFirst } });
+    expect(tookRun(calls)).toHaveLength(0);
+  });
+
+  it("refuses when today's tries are used, the same limit as first messages", async () => {
+    const { promise } = run({ ...ready, saved: FIRST, allowed: false }, { body: { company_id: 812, consent: true, follow_up: true }, followUp: followUp() });
+    expect(await promise).toEqual({ status: 429, body: { error: DRAFT_COPY.limit } });
+  });
+
+  it("refuses a follow_up that is not exactly true or absent", async () => {
+    const { promise } = run(ready, { body: { company_id: 812, consent: true, follow_up: "yes" }, followUp: followUp() });
+    expect(await promise).toEqual({ status: 400, body: { error: DRAFT_COPY.badFollowUp } });
+  });
+
+  it("says why when the follow-up could not be written", async () => {
+    const write = vi.fn(async () => ({ ok: false as const, reason: "unverified" as const }));
+    const { promise } = run({ ...ready, saved: FIRST }, { body: { company_id: 812, consent: true, follow_up: true }, followUp: write });
+    expect(await promise).toEqual({ status: 422, body: { error: DRAFT_COPY.unverified } });
+  });
+});

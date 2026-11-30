@@ -2,7 +2,7 @@
 // are https only, and mail opens only for a contact the database calls an email.
 import { FAMILIES, LEVELS, type Family, type Level } from "../profile/roles";
 import { readSignals } from "../signals/parse";
-import { FOUNDERS_HOST, MAX_ROLES_ON_CARD, PERSON_SOURCES, type PersonSource } from "./constants";
+import { CLOSED_REASONS, FOUNDERS_HOST, MAX_ROLES_ON_CARD, PERSON_SOURCES, TRACKER_STAGES, type ClosedReason, type PersonSource, type Stage } from "./constants";
 import type { CardPerson, CardRole, CompanyCard, SavedCard } from "./types";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -110,15 +110,19 @@ export function readCards(data: unknown): { cards: CompanyCard[]; dropped: numbe
   return { cards, dropped: data.length - cards.length };
 }
 
-/** One answer from fh_saved: saved and reached-out companies, newest decision first; skipped ones are left out. */
+const isStage = (value: unknown): value is Stage => (TRACKER_STAGES as readonly unknown[]).includes(value);
+const isDate = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+/** One answer from fh_saved: every tracker stage, newest decision first; skipped ones are left out. */
 export function readSavedCards(data: unknown): { cards: SavedCard[]; dropped: number } | null {
   if (!Array.isArray(data)) return null;
   const kept = data.filter((row) => isRecord(row) && row.decision !== "skipped");
   const cards = kept.flatMap((row): SavedCard[] => {
     const card = rowToCard(row);
-    const { decision, decided_at: decidedAt } = row as Record<string, unknown>;
-    if (!card || (decision !== "saved" && decision !== "reached_out") || typeof decidedAt !== "string" || Number.isNaN(Date.parse(decidedAt))) return [];
-    return [{ ...card, decision, decidedAt }];
+    const { decision, decided_at: decidedAt, closed_reason: reason, reached_out_at: reachedOutAt, remind_at: remindAt } = row as Record<string, unknown>;
+    if (!card || !isStage(decision) || !isDate(decidedAt)) return [];
+    const closedReason = decision === "closed" && (CLOSED_REASONS as readonly unknown[]).includes(reason) ? (reason as ClosedReason) : null;
+    return [{ ...card, decision, decidedAt, closedReason, reachedOutAt: isDate(reachedOutAt) ? reachedOutAt : null, remindAt: isDate(remindAt) ? remindAt : null }];
   });
   cards.sort((a, b) => Date.parse(b.decidedAt) - Date.parse(a.decidedAt));
   return { cards, dropped: kept.length - cards.length };

@@ -26,6 +26,8 @@ export const DRAFT_COPY = {
   badRole: "That role is no longer open here, pick another one and try again",
   badAngle: "That angle couldn't be used, reload the page and try again",
   noResume: "Add your resume first, the draft is written from it",
+  noFirst: "Write and copy your first message here before a follow-up, the follow-up is written from it",
+  badFollowUp: "That follow-up couldn't be asked for, reload the page and try again",
   readFailed: "Your profile or this company didn't load, try again in a moment",
   limit: `No draft tries left today, you get ${DAILY_DRAFT_LIMIT} tries a day and Foothold has a shared daily total, both reset at midnight UTC`,
   notJson: "That request wasn't sent as JSON, reload the page and try again",

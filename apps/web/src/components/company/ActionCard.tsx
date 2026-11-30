@@ -16,6 +16,7 @@ import type { FitWarning } from "@/lib/company/fit";
 import type { MustHaveRow } from "@/lib/company/mustHaves";
 import { reachOutLine, ROLE_PAGE_COPY } from "@/lib/company/pageCopy";
 import { similarRolesHref } from "@/lib/company/roleHeader";
+import { asksSent } from "@/lib/tracker/sent";
 import type { CompanyPage } from "@/lib/company/types";
 import { CompanyActions } from "./CompanyActions";
 import { FitSummary } from "./FitSummary";
@@ -75,6 +76,7 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
         <button ref={backKey} type="button" onClick={() => swap(false)} className={LINK_SMALL}>{ROLE_PAGE_COPY.back}</button>
         <DraftPanel
           companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved}
+          onSent={asksSent(page.decision) ? () => onDecide("reached_out") : undefined}
           note={role ? aboutLine(roleTitle(role)) : COMPANY_COPY.noRoleChosen}
         />
         <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} />
