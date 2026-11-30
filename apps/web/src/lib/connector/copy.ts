@@ -1,4 +1,4 @@
-import { DAILY_DRAFT_LIMIT } from "./constants";
+import { DAILY_DRAFT_LIMIT, FIRST_DAY_DRAFT_LIMIT } from "./constants";
 
 /** What the draft says, on the card and from the route. Nudge's voice: short, no full stops; errors without "!",
  *  each with what to do next (copy.test.ts). The route never sends a raw error, only these lines. */
@@ -29,7 +29,7 @@ export const DRAFT_COPY = {
   noFirst: "Write and copy your first message here before a follow-up, the follow-up is written from it",
   badFollowUp: "That follow-up couldn't be asked for, reload the page and try again",
   readFailed: "Your profile or this company didn't load, try again in a moment",
-  limit: `No draft tries left today, you get ${DAILY_DRAFT_LIMIT} tries a day and Foothold has a shared daily total, both reset at midnight UTC`,
+  limit: `No draft tries left today, you get ${DAILY_DRAFT_LIMIT} tries a day (${FIRST_DAY_DRAFT_LIMIT} on your first day) and Foothold has a shared daily total, all reset at midnight UTC`,
   notJson: "That request wasn't sent as JSON, reload the page and try again",
   notKept: "This draft isn't saved, copy it before you leave this page",
   loadFailed: "Your saved draft couldn't load, reload the page to see it",
