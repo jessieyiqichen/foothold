@@ -5,6 +5,7 @@ import { diffData, hasChanges, type Changes } from "./db/diff";
 import { loadRemote, saveChanges, type Db } from "./db/remote";
 import { browserStore, DEVICE_KEY, loadDevice, saveDevice, type DeviceData } from "./storage";
 import type { Removed } from "./goals";
+import { reminderKey } from "./reminders/fire";
 import type { AppData, Entry, Goal } from "./types";
 
 /** Null while goals are loading (and on the server). `saveFailed`: the last change didn't reach the database, so the
@@ -253,6 +254,17 @@ export function useNotice(): string | null {
     },
     () => notice,
     () => null,
+  );
+}
+
+/** The reminder settings on this device as `reminderKey` gives them, without loading the goals: Notifier plans from
+ *  these alone, on every page (speed work, 2026-11-29). Read from storage when no Nudge page has read the device yet,
+ *  so this visit's start (visitStart) is still captured where it was before. */
+export function useReminderKey(): string {
+  return useSyncExternalStore(
+    subscribe,
+    () => reminderKey((device ?? loadDevice(browserStore())).settings),
+    () => "",
   );
 }
 
