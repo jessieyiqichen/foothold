@@ -4,7 +4,7 @@ import { CompanyScreen } from "@/components/company/CompanyScreen";
 import { AppShell } from "@/components/ui/AppShell";
 import { idFromPath } from "@/lib/company/constants";
 
-export const metadata: Metadata = { title: "Company · Foothold" };
+export const metadata: Metadata = { title: "Role · Foothold" };
 
 /** A role from All roles opens its company's page with that role chosen. Open to signed-out visitors since 2026-11-21. */
 export default async function RolePage({ params }: PageProps<"/roles/[id]">) {

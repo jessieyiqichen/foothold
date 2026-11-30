@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { roleTitle } from "@/lib/cards/copy";
 import { leadSentence } from "@/lib/cards/trim";
 import type { CompanyCard } from "@/lib/cards/types";
-import { companyHref } from "@/lib/company/constants";
+import { companyHref, roleHref } from "@/lib/company/constants";
 import { levelLabel } from "@/lib/matches/copy";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { PRESSABLE_CARD, PRESSABLE_KEYS, PRESSABLE_LINK, TAG_FACT } from "@/components/ui/styles";
@@ -19,7 +19,9 @@ const SKILLS_ON_SHORT_CARD = 3;
 /** `corner` sits on the tag's line, at its right (Saved's Remove, user 2026-11-29: the right column was empty). */
 export function ShortCard({ card, tag, corner, children }: { card: CompanyCard; tag?: ReactNode; corner?: ReactNode; children?: ReactNode }) {
   const best = card.roles[0] ?? null;
-  const href = companyHref(card.companyId, best?.id ?? null);
+  // The card opens its best role at the role's own address, as a row in Jobs does (user, 2026-11-30: opening Today's
+  // card at /companies/... read as going to the company, not the job); a company with no open role opens its page
+  const href = best ? roleHref(best.id) : companyHref(card.companyId);
   // A card whose menu is open (Saved's Stage menu) is lifted above the cards after it: each card's keys sit in their own
   // z-10 layer, so without this the next card's keys drew over the open menu (user, 2026-11-29).
   return (
