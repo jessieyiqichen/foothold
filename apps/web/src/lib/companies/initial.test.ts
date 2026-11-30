@@ -12,7 +12,12 @@ const row = {
 /** A database that answers one rpc call with `answer` and records what it was asked. */
 function dbAnswering(answer: { data: unknown; error: { message: string } | null }) {
   const calls: { name: string; args: unknown }[] = [];
-  return { calls, db: { rpc: vi.fn(async (name: string, args: unknown) => { calls.push({ name, args }); return answer; }) } as never };
+  const rpc = vi.fn((name: string, args: unknown) => {
+    calls.push({ name, args });
+    const reply = Promise.resolve(answer);
+    return Object.assign(reply, { abortSignal: () => reply });
+  });
+  return { calls, db: { rpc } as never };
 }
 
 describe("the server's first page asks exactly what the browser's first read asks", () => {
@@ -136,7 +141,21 @@ describe("the Companies list's skeleton covers the list alone", () => {
 });
 
 describe("the server's read never runs alongside a second one (live, 2026-11-30: 3 s give-up, then the browser's read, stacked)", () => {
-  it("waits longer than the database's own limit for a signed-in request, so the database ends the query first", () => {
+  it("stops its own request when the page stops waiting, so it does not run on beside the browser's read", async () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let seen: AbortSignal | null = null;
+    const hanging = { rpc: vi.fn(() => ({ abortSignal: (signal: AbortSignal) => { seen = signal; return new Promise(() => {}); } })) } as never;
+    const pending = readFirstPageSafely(async () => ({ db: hanging, userId: "user_a" }), FIRST_PAGE_LIMIT_MS);
+    await vi.advanceTimersByTimeAsync(FIRST_PAGE_LIMIT_MS);
+    expect(await pending).toBeNull();
+    expect(seen).not.toBeNull();
+    expect(seen!.aborted).toBe(true);
+    log.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("waits past the database's limit for a signed-in request", () => {
     expect(FIRST_PAGE_LIMIT_MS).toBeGreaterThan(AUTHENTICATED_STATEMENT_TIMEOUT_MS);
   });
 

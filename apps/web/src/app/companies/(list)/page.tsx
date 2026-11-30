@@ -10,6 +10,10 @@ import { FIRST_PAGE_LIMIT_MS, readFirstPageSafely } from "@/lib/companies/initia
 
 export const metadata: Metadata = { title: "Companies · Foothold" };
 
+/** Room for the server's first page (up to FIRST_PAGE_LIMIT_MS, 9 s) whatever the project's default: a function ended
+ *  mid-stream would leave the skeleton up for good (review, 2026-11-30). */
+export const maxDuration = 30;
+
 /** Every company, open to signed-out visitors (user, 2026-11-21); fh_companies_list answers for anyone. Since
  *  2026-11-30 a signed-out visit starts without waiting for Clerk, from the server's cached first page (the filters
  *  here live in the page, not the URL, so every visit starts unfiltered). Signed in, the person's own first page (fit

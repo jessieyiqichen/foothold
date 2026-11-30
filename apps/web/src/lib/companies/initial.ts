@@ -32,9 +32,12 @@ export async function readFirstPageSafely(
   limitMs: number,
 ): Promise<CompaniesStart | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // Aborted when the page stops waiting, so this read does not run on beside the browser's (review, 2026-11-30)
+  const stop = new AbortController();
   const late = new Promise<null>((resolve) => {
     timer = setTimeout(() => {
       console.error(`Foothold: the server's first Companies page took over ${limitMs} ms; the browser reads it instead`);
+      stop.abort();
       resolve(null);
     }, limitMs);
   });
@@ -44,7 +47,7 @@ export async function readFirstPageSafely(
       const asked = await ask();
       if (!asked) return null;
       // Once, no retry: after a timeout the browser asks, and only then, so two never run together
-      const page = await loadCompanies(asked.db, firstFilters, 0, { retry: false });
+      const page = await loadCompanies(asked.db, firstFilters, 0, { retry: false, signal: stop.signal });
       // How long the server's read takes, so the share of visits that miss the limit can be counted
       if (Date.now() - began > SLOW_READ_MS) console.warn(`Foothold: the server's first Companies page took ${Date.now() - began} ms`);
       return page.ok ? { userId: asked.userId, page: page.value } : null;
