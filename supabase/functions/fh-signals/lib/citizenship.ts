@@ -39,7 +39,8 @@ function clauseReading(c: string): Reading | null {
 /** What one sentence says about a citizenship or clearance requirement; null when it says nothing. */
 export function citizenshipIn(sentence: string): Reading | null {
   if (EEO.test(sentence) || isQuestion(sentence)) return null;
-  const answered = labelAnswer(sentence, (label) => /citizen|clearance/i.test(label));
-  if (answered !== null) return answered;
+  // A clearance-only label may say yes, never no: "Security clearance: None" does not say citizenship is not required
+  const answered = labelAnswer(sentence, (label) => /citizen|clearance/i.test(label), (label, answer) => (OPTIONAL.test(label) || (answer === "no" && !/citizen/i.test(label)) ? null : answer));
+  if (answered !== undefined) return answered;
   return joinReadings(clausesOf(plain(sentence)).map(clauseReading));
 }

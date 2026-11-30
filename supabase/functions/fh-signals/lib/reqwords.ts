@@ -36,11 +36,25 @@ export const isImmigrationDuty = (s: string): boolean => DUTY_VERB.test(s.trim()
 const LABEL_ANSWER = /^(.{1,80}?)\s*(?::|\s[-–—]\s|\()\s*(no|none|n\/a|not available|not offered|not provided|unavailable|yes|available|offered|provided)\s*\)?\s*\.?\s*$/i;
 const YES_ANSWER = /^(?:yes|available|offered|provided)$/i;
 
-/** The answer after a label about `topic`, or null when the sentence is not a label and an answer. */
-export function labelAnswer(sentence: string, topic: (label: string) => boolean): Reading | null {
-  const m = LABEL_ANSWER.exec(sentence.trim());
-  if (!m || !topic(m[1])) return null;
-  return YES_ANSWER.test(m[2]) ? "yes" : "no";
+/** An application question in label form ("Will you require visa sponsorship: No", "Do you need sponsorship? No") */
+const ASKS = /^(?:will|would|do|does|did|are|is|can|could|have|has)\b|\?/i;
+
+/** What a label decides from its answer: a reading, or null for nothing (the label cannot carry the definition). */
+export type LabelDecide = (label: string, answer: "yes" | "no") => Reading | null;
+
+/** A label about `topic` and its answer (re-review, 2026-11-29): undefined when the sentence is not one, so the
+ *  sentence is read as usual; otherwise what it decides. A question says nothing; a label with a negation in it ("Not
+ *  eligible for visa sponsorship: Yes") cannot be read, so it is unsure; else `decide` (by default, the answer). */
+export function labelAnswer(sentence: string, topic: (label: string) => boolean, decide?: LabelDecide): Reading | null | undefined {
+  const t = sentence.trim();
+  const qa = /^(.{1,80}?\?)\s*(no|none|n\/a|yes)\.?$/i.exec(t);
+  if (qa && topic(qa[1])) return null;
+  const m = LABEL_ANSWER.exec(t);
+  if (!m || !topic(m[1])) return undefined;
+  if (ASKS.test(m[1].trim())) return null;
+  if (NEGATIVE.test(m[1])) return "unsure";
+  const answer = YES_ANSWER.test(m[2]) ? "yes" : "no";
+  return decide ? decide(m[1], answer) : answer;
 }
 
 const CLAUSE_CUT = /;\s+|,\s*(?=(?:but|however|though|although|while)\b)|\s+(?=but\s)|\s+[–—]\s+/i;

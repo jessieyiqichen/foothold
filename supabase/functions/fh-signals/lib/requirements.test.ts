@@ -363,3 +363,37 @@ describe("label then answer decides the value", () => {
     expect(extractSignals("We can support H1B transfers. Must be a US citizen.").visa).toEqual({ value: "citizens_only", quote: "Must be a US citizen." });
   });
 });
+
+// Re-review N1 and N2, 2026-11-29 (SYNTHETIC strings shaped like the reviewer's examples)
+describe("label and answer: only labels that can carry the user's definitions decide", () => {
+  it("relocation: a bare label or an offer noun decides; a label about the candidate moving says nothing", () => {
+    expect(req("Relocation: No").relocation).toEqual({ value: "no", quote: "Relocation: No" });
+    expect(req("Relocation package: Yes").relocation).toEqual({ value: "yes", quote: "Relocation package: Yes" });
+    expect(req("Relocation bonus (No)").relocation).toEqual({ value: "no", quote: "Relocation bonus (No)" });
+    for (const t of ["Relocation required: No", "Job requires relocation: Yes", "Willing to relocate: Yes", "Open to relocation: No", "Must relocate: Yes", "Need to relocate: No"]) {
+      expect(value(t, "relocation"), t).toBe("not_stated");
+      expect(kinds(extractSignals(t)), t).not.toContain("relocation");
+    }
+  });
+  it("citizenship: a clearance-only label may say yes, never no; no needs a citizenship word", () => {
+    for (const t of ["Security clearance: None", "Clearance: N/A", "Security clearance required: No"]) expect(value(t, "citizenship"), t).toBe("not_stated");
+    expect(value("Security clearance required: Yes", "citizenship")).toBe("yes");
+    expect(value("Security clearance preferred: Yes", "citizenship")).toBe("not_stated"); // a preferred clearance is not stated (user, 2026-11-29)
+    expect(req("US Citizenship required: No").citizenship).toEqual({ value: "no", quote: "US Citizenship required: No", basis: "stated" });
+  });
+  it("a label with a negation in it cannot be read: unclear, sent to the model", () => {
+    const t = "Not eligible for visa sponsorship: Yes";
+    expect(req(t).sponsorship).toEqual({ value: "unclear", quote: t });
+    expect(extractSignals(t).pending).toContainEqual({ kind: "sponsorship", sentence: t });
+  });
+  it("an application question in label form says nothing", () => {
+    for (const t of ["Will you require visa sponsorship: No", "Do you need sponsorship? No", "Are you willing to relocate: Yes", "Have you held a security clearance: Yes"]) {
+      for (const k of REQ_KINDS) expect(req(t)[k], `${t} ${k}`).toBeNull();
+      expect(extractSignals(t).pending, t).toEqual([]);
+    }
+  });
+  it("transfers alone in a label are unclear; a conditional answer stays yes", () => {
+    expect(req("H-1B transfers: Yes").sponsorship).toEqual({ value: "unclear", quote: "H-1B transfers: Yes" });
+    expect(value("Visa sponsorship: we're happy to discuss", "sponsorship")).toBe("yes");
+  });
+});

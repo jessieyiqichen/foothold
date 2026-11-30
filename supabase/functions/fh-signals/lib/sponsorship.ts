@@ -64,8 +64,9 @@ export function sponsorshipIn(sentence: string): Reading | null {
   if (EEO.test(sentence) || isQuestion(sentence) || WHETHER.test(sentence)) return null;
   const t = plain(sentence).trim();
   if (isImmigrationDuty(t)) return null;
-  const answered = labelAnswer(t, LABEL_TOPIC);
-  if (answered !== null) return answered;
+  // Transfers alone in a label say no more than the same words in a sentence: unsure on a yes
+  const answered = labelAnswer(t, LABEL_TOPIC, (label, answer) => (answer === "yes" && TRANSFER.test(label) && !OBJECT.test(label.replace(TRANSFER_PHRASE, " ")) ? "unsure" : answer));
+  if (answered !== undefined) return answered;
   if (FUTURE_AUTH.test(t) && NEEDS.test(t) && NEGATIVE.test(t)) return "no";
   if (!aboutVisas(t)) return null;
   if (LABEL.test(t) && !STATES.test(t)) return LABEL_NOUN.test(t) ? null : "unsure";

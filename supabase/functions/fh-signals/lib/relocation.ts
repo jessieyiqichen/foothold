@@ -14,6 +14,15 @@ const NEG_RELOC = /\b(?:no|not|unable|cannot|can(?:'|’)t|won(?:'|’)t|will no
 /** The candidate's move, not the employer's help: "willing to relocate", "no relocation required" */
 const CANDIDATE_SIDE = /\b(?:need|needs|have|has|required?|requirement|necessary|expected|willing|open|able|ready|must|asked)\b[^.;]{0,15}\breloc\w*|\breloc\w*\s+(?:is\s+)?(?:not\s+)?(?:required|necessary|needed|expected|mandatory)\b/i;
 
+/** Only a bare "Relocation" label or an offer noun ("Relocation assistance: No") decides; a label about the candidate
+ *  moving ("Relocation required", "Willing to relocate") says nothing, whatever the answer (re-review, 2026-11-29). */
+const LABEL_OFFER = /^reloc\w*(?:\s+(?:assist\w*|support\w*|packages?|stipends?|bonus(?:es)?|benefits?))?$/i;
+const LABEL_CANDIDATE = /\b(?:requir\w*|willing|open|must|need\w*)\b/i;
+function relocationLabel(label: string, answer: "yes" | "no"): Reading | null {
+  const l = label.trim();
+  return LABEL_CANDIDATE.test(l) || !LABEL_OFFER.test(l) ? null : answer;
+}
+
 /** One clause: a refusal of support is no (unless only the candidate's move is negated); an offer is yes. */
 function clauseReading(c: string): Reading | null {
   if (!RELOC.test(c)) return null;
@@ -25,7 +34,7 @@ function clauseReading(c: string): Reading | null {
 /** What one sentence says about relocation support; null when it says nothing. */
 export function relocationIn(sentence: string): Reading | null {
   if (isQuestion(sentence) || !RELOC.test(sentence)) return null;
-  const answered = labelAnswer(sentence, (label) => RELOC.test(label));
-  if (answered !== null) return answered;
+  const answered = labelAnswer(sentence, (label) => RELOC.test(label), relocationLabel);
+  if (answered !== undefined) return answered;
   return joinReadings(clausesOf(sentence).map(clauseReading));
 }

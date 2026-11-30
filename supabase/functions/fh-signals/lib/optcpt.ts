@@ -45,7 +45,7 @@ export function optCptIn(sentence: string, prevRefuses: boolean): Reading | null
   const t = plain(sentence);
   if (!namesOptCpt(t)) return null;
   const answered = labelAnswer(t, namesOptCpt);
-  if (answered !== null) return answered;
+  if (answered !== undefined) return answered;
   const naming = clausesOf(t).filter(namesOptCpt);
   const readings = (naming.length > 0 ? naming : [t]).map(clauseReading);
   const joined = joinReadings(readings);
