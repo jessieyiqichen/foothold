@@ -51,7 +51,7 @@ export function FilterMenu({ trigger: shown, pressed, align = "left", children }
     <div ref={wrap} className="relative" onKeyDown={(event) => { if (event.key === "Escape" && open) { event.stopPropagation(); close(); } }}>
       <button ref={trigger} type="button" aria-expanded={open} aria-controls={panelId} aria-pressed={pressed} aria-label={triggerText(shown)}
         onClick={() => setOpen(!open)} className={`${TRIGGER} ${pressed ? "border-ink bg-wash" : "bg-surface hover:bg-wash"}`}>
-        <span className="font-mono text-note font-normal text-muted">{shown.name}</span>
+        {shown.name && <span className="font-mono text-note font-normal text-muted">{shown.name}</span>}
         <span>{shown.value}</span>
         <span aria-hidden className="text-note">▾</span>
       </button>

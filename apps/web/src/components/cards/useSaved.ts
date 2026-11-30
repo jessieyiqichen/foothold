@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { CARDS_COPY } from "@/lib/cards/copy";
-import { decide, loadSaved, undecide } from "@/lib/cards/remote";
-import { restoreDecision } from "@/lib/tracker/remote";
+import type { ClosedReason, Stage } from "@/lib/cards/constants";
+import { loadSaved, undecide } from "@/lib/cards/remote";
+import { remindLater, restoreDecision, setStage, TRACKER_COPY } from "@/lib/tracker/remote";
+import { applyReminder, applyStage, remindAt } from "@/lib/tracker/stages";
 import type { SavedCard } from "@/lib/cards/types";
 
 export type SavedState = { kind: "loading" } | { kind: "failed"; message: string } | { kind: "ready"; cards: SavedCard[] };
@@ -33,23 +35,34 @@ function useSavedList(withDb: WithDb, enabled: boolean) {
   return { state, setState, retry };
 }
 
-/** The person's saved and reached-out companies. Each change is saved first and shown after; a card keeps its place
- *  when it is marked reached out, so nothing jumps; Remove offers Undo, which puts the decision back as it was. */
+/** The person's tracked companies. Each change is saved first and shown after; a row keeps its place when its stage
+ *  changes, so nothing jumps; Remove offers Undo, which puts the decision back as it was. */
 export function useSaved(withDb: WithDb, enabled: boolean) {
   const { state, setState, retry } = useSavedList(withDb, enabled);
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<{ companyId: number | null; message: string } | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
 
-  const markReached = useCallback(async (card: SavedCard) => {
+  /** A stage set by hand on the row (or from Needs you). The row keeps its place, so nothing jumps. */
+  const changeStage = useCallback(async (card: SavedCard, stage: Stage, reason: ClosedReason | null = null) => {
     setBusy(card.companyId);
     setError(null);
-    const at = new Date();
-    const result = await withDb(CARDS_COPY.changeFailed, (db) => decide(db, card.companyId, "reached_out", at));
+    const result = await withDb(TRACKER_COPY.changeFailed, (db) => setStage(db, card.companyId, stage, reason));
     setBusy(null);
     if (!result.ok) return setError({ companyId: card.companyId, message: result.message });
-    const reached: SavedCard = { ...card, decision: "reached_out", decidedAt: at.toISOString() };
-    setState((now) => (now.kind === "ready" ? { kind: "ready", cards: now.cards.map((c) => (c.companyId === card.companyId ? reached : c)) } : now));
+    const next = applyStage(card, stage, reason, new Date());
+    setState((now) => (now.kind === "ready" ? { kind: "ready", cards: now.cards.map((c) => (c.companyId === card.companyId ? next : c)) } : now));
+  }, [withDb, setState]);
+
+  /** "Remind me in 7 days" (and after a follow-up goes out): the role leaves Needs you until then. */
+  const remind = useCallback(async (card: SavedCard) => {
+    setBusy(card.companyId);
+    setError(null);
+    const at = remindAt(new Date());
+    const result = await withDb(TRACKER_COPY.changeFailed, (db) => remindLater(db, card.companyId, at));
+    setBusy(null);
+    if (!result.ok) return setError({ companyId: card.companyId, message: result.message });
+    setState((now) => (now.kind === "ready" ? { kind: "ready", cards: now.cards.map((c) => (c.companyId === card.companyId ? applyReminder(c, at) : c)) } : now));
   }, [withDb, setState]);
 
   const remove = useCallback(async (card: SavedCard) => {
@@ -75,5 +88,5 @@ export function useSaved(withDb: WithDb, enabled: boolean) {
   }, [removed, withDb, setState]);
 
   const dismissUndo = useCallback(() => setRemoved(null), []);
-  return { state, busy, error, removed, retry, markReached, remove, undoRemove, dismissUndo };
+  return { state, busy, error, removed, retry, changeStage, remind, remove, undoRemove, dismissUndo };
 }
