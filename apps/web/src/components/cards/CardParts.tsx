@@ -87,14 +87,9 @@ function PersonLines({ person }: { person: CardPerson }) {
   );
 }
 
-/** The founders' page in the YC directory: a link out, with a quiet line that Foothold takes no contacts from it. */
+/** The founders' page in the YC directory: a link out. */
 function FoundersLink({ href }: { href: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <OutLink href={href} className="self-start text-secondary">{CARDS_COPY.founders}</OutLink>
-      <p className="font-mono text-note leading-4 text-muted">{CARDS_COPY.foundersNote}</p>
-    </div>
-  );
+  return <OutLink href={href} className="self-start text-secondary">{CARDS_COPY.founders}</OutLink>;
 }
 
 /** "Who to contact": one person through a route they published, with where and when they were found, and the

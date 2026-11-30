@@ -20,7 +20,6 @@ export const CARDS_COPY = {
   noContact: "No contact found yet",
   website: "Their website",
   founders: "The founders are listed on Y Combinator",
-  foundersNote: "Foothold links to this page and does not collect contacts from it",
   untitledRole: "Role from a Hacker News hiring post",
   unnamedPerson: "The person who posted this role",
   newTab: "(opens in a new tab)",

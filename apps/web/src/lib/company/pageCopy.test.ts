@@ -3,7 +3,7 @@ import { aboutCompanyLine, moreRolesTitle, needsYearsLine, peopleLine, reachOutL
 
 describe("role page lines", () => {
   const lines = [
-    ...Object.values(ROLE_PAGE_COPY).flat().flatMap((v) => (typeof v === "string" ? [v] : [v.title, v.line])), needsYearsLine(4), reachOutLine("Acme"), moreRolesTitle("Acme", 12), seeAllLine(12),
+    ...Object.values(ROLE_PAGE_COPY), needsYearsLine(4), reachOutLine("Acme"), moreRolesTitle("Acme", 12), seeAllLine(12),
     aboutCompanyLine("Acme"), peopleLine(1), peopleLine(38),
   ];
 
@@ -28,9 +28,5 @@ describe("role page lines", () => {
     expect(peopleLine(1)).toBe("1 person");
     expect(peopleLine(38)).toBe("38 people");
     expect(needsYearsLine(5)).toBe("Asks for 5+ years of experience");
-  });
-
-  it("has three one-line steps in How it works", () => {
-    expect(ROLE_PAGE_COPY.howSteps).toHaveLength(3);
   });
 });

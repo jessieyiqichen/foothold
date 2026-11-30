@@ -58,8 +58,6 @@ export function DraftPanel({ companyId, userId, withDb, roleId = null, note, tit
           </Button>
         </div>
       )}
-      <p className="font-mono text-note leading-4 text-muted">{DRAFT_COPY.sendsLine}</p>
-      <p className="font-mono text-note leading-4 text-muted">{DRAFT_COPY.neverSends}</p>
       <PaperDialog open={asking === "replace"} title={DRAFT_COPY.replaceTitle} closeLabel={DRAFT_COPY.keepEdits} onClose={() => setAsking(null)}>
         <div className="flex flex-col items-start gap-4">
           <p>{DRAFT_COPY.replaceBody}</p>

@@ -42,12 +42,10 @@ export function MoreRoles({ id, companyName, roles, current, mode }: { id: strin
 }
 
 function RoleRow({ row, linkId }: { row: MoreRoleRow; linkId: string }) {
-  const words = [row.kind, row.age].filter(Boolean).join(" · ");
   return (
     <li className="border-b border-hairline last:border-b-0">
       <Link id={linkId} href={row.href} className={ROW_LINK}>
         <span className="min-w-0 truncate text-body font-bold">{row.title}</span>
-        {words && <span className="shrink-0 font-mono text-note text-muted">{words}</span>}
       </Link>
     </li>
   );

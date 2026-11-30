@@ -11,7 +11,7 @@ import type { CardRole, CompanyCard } from "@/lib/cards/types";
 import { askBullets } from "@/lib/company/asks";
 import { factRows } from "@/lib/company/facts";
 import type { GlanceCell } from "@/lib/company/glance";
-import { aboutCompanyLine, ROLE_PAGE_COPY } from "@/lib/company/pageCopy";
+import { aboutCompanyLine, applyOnLine, ROLE_PAGE_COPY } from "@/lib/company/pageCopy";
 import { highlight } from "@/lib/company/posting";
 import { roleChips, salaryHeadline, similarRolesHref } from "@/lib/company/roleHeader";
 import { LineIcon } from "./Icons";
@@ -21,7 +21,6 @@ import { LINK_SMALL, TAG_FACT } from "@/components/ui/styles";
 /** The quiet tag on the Jobs rows: a wash tile, no edge. */
 const CHIP = TAG_FACT;
 const SECTION = "flex flex-col gap-3 border-t border-hairline pt-4";
-const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 /** The top of the left column (user, 2026-11-23): a small company line, the role's title, the pay in one line, then up
  *  to three quiet chips. With no open role, the company's name leads instead. */
@@ -30,13 +29,12 @@ export function RoleHeader({ card, role, location, titleId }: { card: CompanyCar
   const chips = role ? roleChips(location, role.level) : [];
   return (
     <header className="flex flex-col gap-2">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-note text-muted">
-        {role && <span className="text-secondary font-bold text-ink">{card.name}</span>}
-        {card.website && <OutLink href={card.website}>{hostOf(card.website)} ↗</OutLink>}
-      </p>
+      {role && <p className="text-secondary font-bold text-ink">{card.name}</p>}
       <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
       {pay && <p className="text-item font-bold text-ink">{pay}</p>}
       {chips.length > 0 && <ul className="flex flex-wrap gap-1.5">{chips.map((chip) => <li key={chip} className={CHIP}>{chip}</li>)}</ul>}
+      {/* Applying happens on the company's own site (user, 2026-11-30: "no place to click apply"); the name says where */}
+      {role && <ButtonLink href={role.url} external variant="secondary" className="mt-1 self-start">{applyOnLine(card.name)}</ButtonLink>}
     </header>
   );
 }
@@ -101,7 +99,7 @@ export function FactsSection({ id, card }: { id: string; card: CompanyCard }) {
         <dl aria-label={ROLE_PAGE_COPY.facts} className="flex flex-col">
           {rows.map((row) => (
             <div key={row.key} className="flex items-baseline justify-between gap-4 border-b border-hairline py-1.5 last:border-b-0">
-              <dt className="shrink-0 font-mono text-note text-muted">{row.label}</dt>
+              <dt className="shrink-0 text-secondary text-muted">{row.label}</dt>
               <dd className="min-w-0 text-right text-secondary font-bold break-words text-ink">
                 {row.href ? <OutLink href={row.href}>{row.value}</OutLink> : row.value}
               </dd>

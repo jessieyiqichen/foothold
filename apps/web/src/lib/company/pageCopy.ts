@@ -8,13 +8,6 @@ export const ROLE_PAGE_COPY = {
   whoToContact: "Who to contact:",
   noneFound: "none found yet",
   foundersYc: "Founders on YC",
-  howItWorks: "How it works",
-  howSteps: [
-    { title: "Check the fit", line: "One line on why, and any red flag" },
-    { title: "Write your message", line: "A short draft from your resume" },
-    { title: "Find who to contact", line: "You send it yourself" },
-  ],
-  notRight: "Not the right role?",
   signInWhy: "Sign in to see why this fits you",
   signInWrite: "Sign in to write your first message",
 
@@ -49,12 +42,17 @@ export const ROLE_PAGE_COPY = {
   team: "Team size",
   investors: "Investors",
   recent: "Open roles, last 60 days",
+  visa: "Sponsors visas",
+  early: "New grad roles",
   posted: "Last posted",
   website: "Website",
 
   similar: "See similar roles",
   openRoles: "Open roles",
 } as const;
+
+/** The key under a role's title: applying is on the company's own site, never through Foothold. */
+export const applyOnLine = (name: string): string => `Apply on ${name}'s site`;
 
 export const ROLE_PAGE_ERRORS = [ROLE_PAGE_COPY.postingFailed] as const;
 

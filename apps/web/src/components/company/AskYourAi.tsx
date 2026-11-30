@@ -10,7 +10,6 @@ export function AskYourAi({ id, subject }: { id: string; subject: AskSubject }) 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3 border-t border-hairline pt-4">
       <SectionHeading id={id}>{subject.role ? FAQ_COPY.askRole : FAQ_COPY.askCompany}</SectionHeading>
-      <p className="text-secondary text-muted">{FAQ_COPY.askLine}</p>
       <p className="bg-wash px-3 py-2.5 text-secondary leading-5 break-words text-ink">{question}</p>
       <div className="flex flex-wrap gap-2">
         {ASSISTANTS.map((assistant) => (

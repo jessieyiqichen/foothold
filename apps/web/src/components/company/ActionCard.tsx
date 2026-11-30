@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRef, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { OutLink } from "@/components/cards/CardParts";
@@ -9,20 +8,18 @@ import { SignInKey } from "@/components/public/SignInPrompt";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { contactWays } from "@/lib/cards/contact";
-import { personName, roleTitle, sourceLine } from "@/lib/cards/copy";
+import { personName, roleTitle } from "@/lib/cards/copy";
 import type { CardRole, CompanyCard } from "@/lib/cards/types";
 import { aboutLine, COMPANY_COPY } from "@/lib/company/copy";
 import type { FitWarning } from "@/lib/company/fit";
 import type { MustHaveRow } from "@/lib/company/mustHaves";
 import { reachOutLine, ROLE_PAGE_COPY } from "@/lib/company/pageCopy";
-import { similarRolesHref } from "@/lib/company/roleHeader";
 import { asksSent } from "@/lib/tracker/sent";
 import type { CompanyPage } from "@/lib/company/types";
 import { CompanyActions } from "./CompanyActions";
 import { FitSummary } from "./FitSummary";
 import { WhoToWrite } from "./WhoToWrite";
-import { LineIcon } from "./Icons";
-import { LINK, LINK_SMALL } from "@/components/ui/styles";
+import { LINK_SMALL } from "@/components/ui/styles";
 
 /** The action card: a sheet with an ink frame, no shadow (docs/design-system.md: at rest only keys carry one), sticky
  *  beside the content from `lg`, scrolling inside itself when taller than the window. */
@@ -45,7 +42,7 @@ interface ActionCardProps {
 }
 
 /** "Reach out to {company}", as the mockup (user, 2026-11-23): why it fits in a line, one primary key, how it works
- *  in three steps and similar roles. The key swaps the card to the first message, who to contact and the decision
+ *  (user, 2026-11-30: no small print, so no How it works and no similar-roles line). The key swaps the card to the first message, who to contact and the decision
  *  keys (and Back); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
  *  key can say "Open your draft" when one is saved (drafts are kept one per company). */
 export function ActionCard({ page, role, warnings, fitsNote = null, checks = [], busy, error, onDecide, userId, withDb }: ActionCardProps) {
@@ -69,8 +66,6 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
       <div hidden={drafting} className="flex flex-col gap-4">
         <FitSummary role={role} companyShared={card.shared} warnings={warnings} fitsNote={fitsNote} checks={checks} />
         <Button ref={openKey} size="lg" className="w-full" onClick={() => swap(true)}>{saved ? ROLE_PAGE_COPY.openDraft : ROLE_PAGE_COPY.writeFirst}</Button>
-        <HowItWorks />
-        {role && <NotRight role={role} />}
       </div>
       <div hidden={!drafting} className="flex flex-col gap-3">
         <button ref={backKey} type="button" onClick={() => swap(false)} className={LINK_SMALL}>{ROLE_PAGE_COPY.back}</button>
@@ -88,16 +83,14 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
 }
 
 /** The same card for a signed-out visitor: the reason area asks them to sign in, the key is Clerk's sign-in (back to
- *  this page after), and How it works stays. */
-export function LockedActionCard({ card, role }: { card: CompanyCard; role: CardRole | null }) {
+ *  this page after). */
+export function LockedActionCard({ card }: { card: CompanyCard }) {
   const id = `company-${card.companyId}-card`;
   return (
     <aside aria-labelledby={`${id}-title`} className={CARD}>
       <SectionHeading id={`${id}-title`}>{reachOutLine(card.name)}</SectionHeading>
       <p className="text-body leading-snug text-ink">{ROLE_PAGE_COPY.signInWhy}</p>
       <SignInKey label={ROLE_PAGE_COPY.signInWrite} />
-      <HowItWorks />
-      {role && <NotRight role={role} />}
     </aside>
   );
 }
@@ -118,7 +111,6 @@ function ContactRow({ card, peopleFound }: { card: CompanyCard; peopleFound: boo
           </>
         ) : ROLE_PAGE_COPY.noneFound}
       </p>}
-      {person && <p className="font-mono text-note leading-4 text-muted">{sourceLine(person.source, person.seenAt)}</p>}
       <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-note">
         {ways.founders && <OutLink href={ways.founders}>{ROLE_PAGE_COPY.foundersYc} ↗</OutLink>}
         {card.website && <OutLink href={card.website}>{ROLE_PAGE_COPY.website} ↗</OutLink>}
@@ -127,27 +119,4 @@ function ContactRow({ card, peopleFound }: { card: CompanyCard; peopleFound: boo
   );
 }
 
-function HowItWorks() {
-  const icons = ["fit", "write", "contact"] as const;
-  return (
-    <div className={RULE}>
-      <p className="font-mono text-note text-muted">{ROLE_PAGE_COPY.howItWorks}</p>
-      <ol className="flex flex-col gap-2 text-secondary text-ink">
-        {ROLE_PAGE_COPY.howSteps.map((step, index) => (
-          <li key={step.title} className="flex items-start gap-2">
-            <LineIcon name={icons[index]} />
-            <span className="flex flex-col"><span className="font-bold">{step.title}</span><span className="text-note text-muted">{step.line}</span></span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
 
-function NotRight({ role }: { role: CardRole }) {
-  return (
-    <p className="border-t border-hairline pt-3 text-secondary text-muted">
-      {ROLE_PAGE_COPY.notRight} <Link href={similarRolesHref(role)} className={LINK}>{ROLE_PAGE_COPY.similar}</Link>
-    </p>
-  );
-}

@@ -36,13 +36,8 @@ describe("draft lines", () => {
       "On Gemini's free tier, Google may keep what is sent and people at Google may read it",
       "You must be 18 or older",
     ]);
-    expect(DRAFT_COPY.sendsLine).toBe("Sends your experience, without contact details, to Google Gemini");
     expect(DRAFT_COPY.agree).toBe("Send and write");
     expect(DRAFT_COPY.notNow).toBe("Not now");
     for (const line of CONSENT_LINES) expect(line, line).not.toMatch(FULL_STOP);
-  });
-
-  it("says plainly that nothing is sent", () => {
-    expect(DRAFT_COPY.neverSends).toBe("Foothold never sends anything for you");
   });
 });

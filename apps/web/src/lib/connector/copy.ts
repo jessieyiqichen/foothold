@@ -14,8 +14,6 @@ export const DRAFT_COPY = {
   editNotKept: "Copied, but your change wasn't kept for next time, check your connection and copy again",
   again: "Write again",
   angle: "Try another angle",
-  neverSends: "Foothold never sends anything for you",
-  sendsLine: "Sends your experience, without contact details, to Google Gemini",
   consentTitle: "Before your first draft",
   agree: "Send and write",
   notNow: "Not now",
