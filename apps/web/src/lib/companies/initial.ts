@@ -4,6 +4,9 @@ import { DEFAULT_COMPANY_FILTERS } from "../public/snapshot";
 import { loadCompanies, type CompaniesDb } from "./remote";
 import type { CompaniesPage, CompanyFilters } from "./types";
 
+/** A server read slower than this is logged with its time. */
+const SLOW_READ_MS = 1000;
+
 /** What the screen shows first when signed in: its default filters, in the order that fits the person. */
 export const firstFilters: CompanyFilters = { ...DEFAULT_COMPANY_FILTERS, sort: "fit" };
 
@@ -26,11 +29,14 @@ export async function readFirstPageSafely(
       resolve(null);
     }, limitMs);
   });
+  const began = Date.now();
   const read = (async () => {
     try {
       const asked = await ask();
       if (!asked) return null;
       const page = await loadCompanies(asked.db, firstFilters, 0);
+      // How long the server's read takes, so the share of visits that miss the limit can be counted
+      if (Date.now() - began > SLOW_READ_MS) console.warn(`Foothold: the server's first Companies page took ${Date.now() - began} ms`);
       return page.ok ? { userId: asked.userId, page: page.value } : null;
     } catch (cause) {
       console.error(`Foothold: the server could not read the first Companies page: ${cause instanceof Error ? cause.message : String(cause)}`);
@@ -45,9 +51,12 @@ export async function readFirstPageSafely(
 }
 
 /** The server's first page if it may be shown: only for the person it was read for. While Clerk is still loading
- *  (`signedIn` null) the request's own session is all there is, and that is whose page it is. */
-export function servedFor(start: CompaniesStart | null, signedIn: string | null): CompaniesStart | null {
-  return start && (signedIn === null || signedIn === start.userId) ? start : null;
+ *  (`isLoaded` false) the request's own session is all there is, and that is whose page it is; once Clerk has loaded,
+ *  only the same person, so a session that ended meanwhile reads the list afresh (review, 2026-11-30). */
+export function servedFor(start: CompaniesStart | null, signedIn: string | null, isLoaded: boolean): CompaniesStart | null {
+  if (!start) return null;
+  if (!isLoaded) return start;
+  return signedIn === start.userId ? start : null;
 }
 
 /** True the first time a server read is seen, false after. Next reuses a page's server answer on Back, so the same read

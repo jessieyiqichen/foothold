@@ -68,19 +68,23 @@ describe("servedFor (whose first page may be shown)", () => {
   const start: CompaniesStart = { userId: "user_a", page: { rows: [], total: 0 } };
 
   it("is shown while Clerk is still loading: it was read for this request's own session", () => {
-    expect(servedFor(start, null)).toBe(start);
+    expect(servedFor(start, null, false)).toBe(start);
   });
 
   it("is shown when Clerk names the same person", () => {
-    expect(servedFor(start, "user_a")).toBe(start);
+    expect(servedFor(start, "user_a", true)).toBe(start);
   });
 
   it("is never shown to someone else", () => {
-    expect(servedFor(start, "user_b")).toBeNull();
+    expect(servedFor(start, "user_b", true)).toBeNull();
+  });
+
+  it("is dropped when Clerk has loaded and nobody is signed in (the session ended meanwhile)", () => {
+    expect(servedFor(start, null, true)).toBeNull();
   });
 
   it("is nothing without a server read", () => {
-    expect(servedFor(null, "user_a")).toBeNull();
+    expect(servedFor(null, "user_a", true)).toBeNull();
   });
 });
 
@@ -113,11 +117,20 @@ describe("the screen recognises the server's first page", () => {
   });
 });
 
-describe("the Companies route shows its skeleton at once", () => {
-  it("has a loading.tsx, so the nav prefetches it and a click never waits on the server to show something", async () => {
-    const { readFileSync } = await import("node:fs");
+describe("the Companies list's skeleton covers the list alone", () => {
+  const app = async (path: string) => {
+    const { existsSync, readFileSync } = await import("node:fs");
     const { fileURLToPath } = await import("node:url");
-    const loading = readFileSync(fileURLToPath(new URL("../../app/companies/loading.tsx", import.meta.url)), "utf8");
-    expect(loading).toMatch(/<CompaniesPageSkeleton \/>/);
+    const file = fileURLToPath(new URL(`../../app/companies/${path}`, import.meta.url));
+    return existsSync(file) ? readFileSync(file, "utf8") : null;
+  };
+
+  it("the list has a loading.tsx, which Next prefetches for a dynamic route, so a click shows the skeleton at once", async () => {
+    expect(await app("(list)/loading.tsx")).toMatch(/<CompaniesPageSkeleton \/>/);
+  });
+
+  it("no loading.tsx sits above a company's own page, which would show the list's skeleton first", async () => {
+    expect(await app("loading.tsx")).toBeNull();
+    expect(await app("[id]/page.tsx")).not.toBeNull();
   });
 });

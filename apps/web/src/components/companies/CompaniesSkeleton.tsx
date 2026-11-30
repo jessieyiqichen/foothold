@@ -8,9 +8,10 @@ const ROWS = 6;
  *  shadow: nothing here can be pressed (docs/design-system.md). The words are for screen readers. */
 export function CompanyRowsSkeleton() {
   return (
-    <div aria-busy="true" className="flex flex-col">
+    <div className="flex flex-col">
+      {/* Outside the busy list: a screen reader holds back what changes inside a busy region (review, 2026-11-30) */}
       <p className="sr-only" role="status">{COMPANIES_COPY.loading}</p>
-      <ul aria-hidden className="flex flex-col">
+      <ul aria-hidden aria-busy="true" className="flex flex-col">
         {Array.from({ length: ROWS }, (_, i) => (
           <li key={i} className="flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10">
             <div className="flex min-w-0 flex-col gap-2">

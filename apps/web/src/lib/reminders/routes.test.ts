@@ -9,7 +9,7 @@ const app = (path: string) => readFileSync(appPath(path), "utf8");
 
 const OLD_PAGES = ["goals/layout.tsx", "reminders/layout.tsx", "session/layout.tsx"];
 const FOOTHOLD_PAGES = [
-  "today/page.tsx", "matches/page.tsx", "companies/page.tsx", "companies/[id]/page.tsx", "roles/[id]/page.tsx",
+  "today/page.tsx", "matches/page.tsx", "companies/(list)/page.tsx", "companies/[id]/page.tsx", "roles/[id]/page.tsx",
   "saved/page.tsx", "profile/page.tsx", "start/page.tsx", "jobs/page.tsx",
   "jobs/internships/page.tsx", "jobs/new-grad/page.tsx", "jobs/remote/page.tsx",
 ];

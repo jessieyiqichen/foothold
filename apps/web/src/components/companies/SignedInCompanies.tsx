@@ -12,8 +12,8 @@ const SEEN = new WeakSet<object>();
  *  it). Shown only to the person it was read for; Clerk naming someone else starts the screen afresh, reading its own. */
 export function SignedInCompanies({ start }: { start: Promise<CompaniesStart | null> }) {
   const read = use(start);
-  const { userId } = useSessionDb();
-  const shown = servedFor(read, userId);
+  const { isLoaded, userId } = useSessionDb();
+  const shown = servedFor(read, userId, isLoaded);
   // Decided once per mount: the navigation that brought this read skips the browser's first read, Back does not
   const [fresh] = useState(() => (shown ? takeFresh(SEEN, shown) : false));
   return <CompaniesScreen key={shown ? "served" : "own"} signedInStart={shown} fresh={fresh} />;

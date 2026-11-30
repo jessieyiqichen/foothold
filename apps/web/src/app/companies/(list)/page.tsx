@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { CompaniesScreen } from "@/components/companies/CompaniesScreen";
-import { AppShell } from "@/components/ui/AppShell";
-import { COMPANIES_COPY } from "@/lib/companies/copy";
 import { cachedCompaniesSnapshot, cachedWithin } from "@/lib/public/cached";
 import { CompaniesPageSkeleton } from "@/components/companies/CompaniesSkeleton";
 import { SignedInCompanies } from "@/components/companies/SignedInCompanies";
@@ -21,18 +19,15 @@ export const metadata: Metadata = { title: "Companies · Foothold" };
  *  order, personal, never cached) is read here as them and streamed in behind a skeleton of the rows. */
 export default async function CompaniesPage() {
   const { userId } = await auth();
-  return (
-    <AppShell>
-      {userId ? (
-        <Suspense fallback={<CompaniesPageSkeleton signedIn />}>
-          <SignedInCompanies start={readFirstPageSafely(serverDbForRequest, FIRST_PAGE_LIMIT_MS)} />
-        </Suspense>
-      ) : (
-        <Suspense fallback={<p className="font-mono text-note text-muted">{COMPANIES_COPY.loading}</p>}>
-          <SignedOutCompanies />
-        </Suspense>
-      )}
-    </AppShell>
+  // The shell is in this group's layout, so it stays in place from the loading skeleton to the list
+  return userId ? (
+    <Suspense fallback={<CompaniesPageSkeleton signedIn />}>
+      <SignedInCompanies start={readFirstPageSafely(serverDbForRequest, FIRST_PAGE_LIMIT_MS)} />
+    </Suspense>
+  ) : (
+    <Suspense fallback={<CompaniesPageSkeleton signedIn={false} />}>
+      <SignedOutCompanies />
+    </Suspense>
   );
 }
 
