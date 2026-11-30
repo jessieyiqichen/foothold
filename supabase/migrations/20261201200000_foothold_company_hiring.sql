@@ -17,8 +17,17 @@
 -- index-only scan that fetched 19,692 heap rows only because the visibility map was out of date; a VACUUM (ANALYZE)
 -- of fh_postings fixes that without changing any score (see the hand-back).
 --
--- Rollback: re-apply fh_companies_list from 20261128100000_foothold_open_role_count.sql, unschedule
--- 'fh-company-hiring-refresh', drop the function and the table.
+-- Rollback, in this order (the list must stop reading the table before the table goes, or Companies errors):
+--   1. re-run only the `create or replace function public.fh_companies_list(...)` statement from
+--      20261128100000_foothold_open_role_count.sql (not the whole file: its other functions have no `or replace`);
+--      `create or replace` keeps the grants;
+--   2. select cron.unschedule('fh-company-hiring-refresh');
+--   3. drop function public.fh_refresh_company_hiring();
+--   4. drop table public.fh_company_hiring;
+--
+-- After applying, check the schedule runs (pg_cron does not say when a job stops):
+--   select status, return_message, start_time from cron.job_run_details
+--   where jobid = (select jobid from cron.job where jobname = 'fh-company-hiring-refresh') order by start_time desc limit 5;
 
 -- 1. The table ------------------------------------------------------------------------------------------------------
 
@@ -28,9 +37,10 @@ create table public.fh_company_hiring (
   newest timestamptz
 );
 
--- Read only by fh_companies_list (security definer) and written only by the refresh: no one reads it directly.
+-- Read only by fh_companies_list (security definer) and written only by the refresh (both run as the owner): no role
+-- reads or writes it directly, the server key included (review, 2026-12-01).
 alter table public.fh_company_hiring enable row level security;
-revoke all on table public.fh_company_hiring from public, anon, authenticated;
+revoke all on table public.fh_company_hiring from public, anon, authenticated, service_role;
 
 -- 2. The refresh: the list's former count, kept --------------------------------------------------------------------
 
@@ -51,7 +61,6 @@ returns integer language sql security definer set search_path = '' as $$
   put as (
     insert into public.fh_company_hiring as h (company_id, open_roles, newest)
     select k.company_id, k.n, k.newest from counts k
-    where k.n > 0
     on conflict (company_id) do update set open_roles = excluded.open_roles, newest = excluded.newest
     where h.open_roles is distinct from excluded.open_roles or h.newest is distinct from excluded.newest
     returning 1

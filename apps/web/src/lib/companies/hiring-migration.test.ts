@@ -32,11 +32,19 @@ describe("the kept Companies counts", () => {
     expect(hiring).toMatch(/^select public\.fh_refresh_company_hiring\(\);$/m);
   });
 
-  it("are read by no one directly: row-level security on, every grant revoked, the refresh for service_role only", () => {
+  it("are read by no one directly: row-level security on, every grant revoked (the server key too), the refresh for service_role only", () => {
     expect(hiring).toContain("alter table public.fh_company_hiring enable row level security;");
-    expect(hiring).toContain("revoke all on table public.fh_company_hiring from public, anon, authenticated;");
+    expect(hiring).toContain("revoke all on table public.fh_company_hiring from public, anon, authenticated, service_role;");
     expect(hiring).toContain("revoke all on function public.fh_refresh_company_hiring() from public, anon, authenticated;");
     expect(hiring).toContain("grant execute on function public.fh_refresh_company_hiring() to service_role;");
+  });
+
+  it("are removed by a rollback that restores the list before dropping the table", () => {
+    const steps = ["create or replace function public.fh_companies_list", "cron.unschedule('fh-company-hiring-refresh')", "drop function public.fh_refresh_company_hiring()", "drop table public.fh_company_hiring"];
+    const header = hiring.slice(0, hiring.indexOf("-- 1. The table"));
+    const at = steps.map((step) => header.indexOf(step));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
 
   it("leave the list's signature and grants as they were", () => {
