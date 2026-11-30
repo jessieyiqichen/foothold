@@ -1,7 +1,7 @@
 // The model task's kinds option (lead, 2026-11-29: "only run the visa part"). Synthetic rows only; no model call.
 import { describe, expect, it } from "vitest";
 import type { Pending, Signals } from "./extract.ts";
-import { applyDecisionsFor, hasKinds, PENDING_KINDS, pickKinds, splitPending } from "./kinds.ts";
+import { applyDecisionsFor, countableOnFailure, hasKinds, PENDING_KINDS, pickKinds, splitPending } from "./kinds.ts";
 import { batchRequests } from "./model.ts";
 import { NO_REQUIREMENTS } from "./requirements.ts";
 
@@ -94,5 +94,21 @@ describe("applyDecisionsFor", () => {
     expect(signals.requirements.sponsorship?.value).toBe("no");
     expect(signals.requirements.citizenship?.value).toBe("yes");
     expect(signals.visa?.value).toBe("citizens_only");
+  });
+});
+
+describe("countableOnFailure", () => {
+  it("a failed kinds request spends a try only on rows with nothing else waiting, so years are never cleared by it", () => {
+    const rows = [
+      { id: 1, pending: [req("sponsorship", "Visa sponsorship")] },
+      { id: 2, pending: [yrs("a", 5), req("sponsorship", "b")] },
+      { id: 3, pending: [req("citizenship", "c"), req("opt_cpt", "d")] },
+    ];
+    expect(countableOnFailure(rows, [1, 2, 3], VISA_KINDS)).toEqual([1, 3]);
+    expect(countableOnFailure(rows, [2], VISA_KINDS)).toEqual([]);
+  });
+  it("without kinds every failed row spends a try, as before", () => {
+    const rows = [{ id: 2, pending: [yrs("a", 5), req("sponsorship", "b")] }];
+    expect(countableOnFailure(rows, [2], null)).toEqual([2]);
   });
 });

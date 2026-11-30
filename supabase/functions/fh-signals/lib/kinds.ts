@@ -44,3 +44,17 @@ export function applyDecisionsFor(
   const { signals, settled } = applyDecisions({ ...row, pending: send }, own);
   return { signals: { ...signals, pending: keep }, settled };
 }
+
+/** Which of a failed request's rows spend a model try. A try counts against the whole row, and the third clears all of
+ *  its pending (fh_signals_model_failed), so in a kinds run only rows with nothing else waiting may spend one: then a
+ *  reply that always fails still leaves the queue after three tries, and no other kind's sentences are ever cleared by
+ *  it. Rows that also hold other kinds spend none (such a batch is sent again on the next kinds call). */
+export function countableOnFailure(
+  rows: ReadonlyArray<{ id: number; pending: readonly Pending[] }>, ids: readonly number[], kinds: readonly string[] | null,
+): number[] {
+  if (kinds === null) return [...ids];
+  return ids.filter((id) => {
+    const row = rows.find((r) => r.id === id);
+    return row !== undefined && splitPending(row.pending, kinds).keep.length === 0;
+  });
+}

@@ -7,8 +7,9 @@
 //   {"task":"model","limit":50}   (optional "families":["product","data"]: only open postings of those families;
 //                                 optional "kinds":["sponsorship","citizenship","opt_cpt"]: only rows with pending
 //                                 sentences of those kinds, and only those sentences are sent; every other kind's
-//                                 sentences stay pending, untouched, and a failed request spends no try, since a try
-//                                 counts against the whole row and its third clears every kind's pending)
+//                                 sentences stay pending, untouched; a failed request spends a try only on rows with
+//                                 nothing else waiting, since a try counts against the whole row and its third
+//                                 clears every kind's pending)
 //                                 sends the pending sentences of the next rows to Gemini (SIGNALS_MODEL), several
 //                                 postings a request, at most MODEL_REQUESTS_MAX requests a call; writes the decisions
 //                                 and clears pending; returns the tokens used. Only with the header x-fh-worker-key
@@ -30,7 +31,7 @@ import {
   SIGNALS_MODEL, type Usage, usageOf,
 } from "./lib/model.ts";
 import { sameSecret } from "./lib/auth.ts";
-import { applyDecisionsFor, hasKinds, type PendingKind, pickKinds, splitPending } from "./lib/kinds.ts";
+import { applyDecisionsFor, countableOnFailure, hasKinds, type PendingKind, pickKinds, splitPending } from "./lib/kinds.ts";
 
 /** With kinds, rows are read a page at a time and the ones without a chosen kind are passed over; this many pages at
  *  most a call (open postings with pending sentences numbered about 3,300 on 2026-11-29). */
@@ -56,6 +57,7 @@ async function write(db: SupabaseClient, rows: SignalRow[]): Promise<SetResult> 
 
 /** Counts a failed request against its rows; returns how many reached MODEL_TRIES_MAX and had pending cleared. */
 async function countFailure(db: SupabaseClient, ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
   const { data, error } = await db.rpc("fh_signals_model_failed", { ids });
   if (error) throw new Error(`fh_signals_model_failed: ${error.message}`);
   return typeof data === "number" ? data : 0;
@@ -136,6 +138,7 @@ async function runModel(db: SupabaseClient, limit: number, apiKey: string, famil
   const { stored, malformed } = await chooseRows(db, limit, families, kinds);
   const batches = batchRequests(stored.map((s) => ({ id: s.id, pending: splitPending(s.signals.pending, kinds).send })))
     .slice(0, MODEL_REQUESTS_MAX);
+  const failedRows = (ids: number[]) => stored.filter((s) => ids.includes(s.id)).map((s) => ({ id: s.id, pending: s.signals.pending }));
   let usage: Usage = { prompt: 0, output: 0, thoughts: 0, total: 0 };
   const out: SignalRow[] = [];
   let failed = 0;
@@ -147,13 +150,13 @@ async function runModel(db: SupabaseClient, limit: number, apiKey: string, famil
     const ids = [...new Set(items.map((it) => it.postingId))];
     if (!answer) { // a refused or broken request is not repeated in the same call
       failed++;
-      if (!kinds) gaveUp += await countFailure(db, ids);
+      gaveUp += await countFailure(db, countableOnFailure(failedRows(ids), ids, kinds));
       break;
     }
     usage = addUsage(usage, answer.usage);
     if (answer.decisions === null) { // an unusable reply: those postings keep their pending sentences, one try spent
       failed++;
-      if (!kinds) gaveUp += await countFailure(db, ids);
+      gaveUp += await countFailure(db, countableOnFailure(failedRows(ids), ids, kinds));
       console.error(JSON.stringify({ task: "model", unusable_reply: true, sentences: items.length }));
       continue;
     }
