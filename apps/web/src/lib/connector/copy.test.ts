@@ -1,6 +1,6 @@
 // House style: no full stops; errors take no "!" and say what to do next.
 import { describe, expect, it } from "vitest";
-import { DAILY_DRAFT_LIMIT } from "./constants";
+import { DAILY_DRAFT_LIMIT, FIRST_DAY_DRAFT_LIMIT } from "./constants";
 import { CONSENT_LINES, DRAFT_COPY, DRAFT_ERRORS } from "./copy";
 
 const FULL_STOP = /\.(\s|$)/;
@@ -18,6 +18,9 @@ describe("draft lines", () => {
     expect(DRAFT_COPY.limit).toContain(`${DAILY_DRAFT_LIMIT} tries`);
     expect(DRAFT_COPY.limit).not.toMatch(/drafts written/);
     expect(DRAFT_COPY.limit).toContain("midnight UTC");
+    // A new account's first day has fewer, so a batch of new accounts cannot use up everyone's (budget guard, 2026-12-01)
+    expect(FIRST_DAY_DRAFT_LIMIT).toBe(6);
+    expect(DRAFT_COPY.limit).toContain(`${FIRST_DAY_DRAFT_LIMIT} on your first day`);
     expect(DRAFT_COPY.limit).not.toContain("tomorrow");
   });
 

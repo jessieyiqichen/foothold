@@ -166,3 +166,12 @@ describe("profileUrl: one link a profile (review, 2026-11-29)", () => {
     expect(profileUrl("https://www.linkedin.com/in/JaneDoe/")).toBe(profileUrl("https://linkedin.com/in/janedoe"));
   });
 });
+
+describe("the alumni limit as the profile says it (budget guard, 2026-12-01)", () => {
+  it("names the first day's smaller limit beside the daily one, the same numbers as fh_take_alumni_run", async () => {
+    const { ALUMNI_COPY, ALUMNI_PER_DAY, ALUMNI_FIRST_DAY } = await import("./copy");
+    expect([ALUMNI_PER_DAY, ALUMNI_FIRST_DAY]).toEqual([10, 2]);
+    expect(ALUMNI_COPY.schoolsFromResume).toContain("up to 10 companies a day, 2 on your first day");
+    expect(ALUMNI_COPY.schoolsSetByYou).toContain("up to 10 companies a day, 2 on your first day");
+  });
+});
