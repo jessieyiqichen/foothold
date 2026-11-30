@@ -13,8 +13,10 @@ const reply = (json: unknown, usage: unknown = undefined, finishReason = "STOP")
   ...(usage === undefined ? {} : { usageMetadata: usage }),
 });
 const years = (sentence: string, value: number): Pending => ({ kind: "years", sentence, value });
-const visa = (sentence: string): Pending => ({ kind: "visa", sentence });
-const empty: Signals = { years: null, salary: null, visa: null, equity: null, k401: null, pending: [] };
+const visa = (sentence: string): Pending => ({ kind: "sponsorship", sentence });
+const ask = (kind: "sponsorship" | "opt_cpt" | "citizenship" | "relocation", sentence: string): Pending => ({ kind, sentence });
+const none = { sponsorship: null, opt_cpt: null, citizenship: null, relocation: null };
+const empty: Signals = { years: null, salary: null, visa: null, equity: null, k401: null, requirements: none, pending: [] };
 
 describe("constants", () => {
   it("names the model and caps the requests a call may make", () => {
@@ -54,6 +56,16 @@ describe("the prompt", () => {
     expect(SYSTEM).toMatch(/separate amount of professional work experience/);
     expect(SYSTEM).toMatch(/not years with a named tool or language/); // review 2026-11-28: "4+ years with SQL" must stay required
   });
+  it("defines the four requirement kinds with the user's readings, and allows their labels", () => {
+    for (const k of ["kind=sponsorship", "kind=opt_cpt", "kind=citizenship", "kind=relocation"]) expect(SYSTEM).toContain(k);
+    expect(SYSTEM).toMatch(/H-1B transfers only with no new petitions/);
+    expect(SYSTEM).toMatch(/"No sponsorship now or in the future\" alone is none/);
+    expect(SYSTEM).toMatch(/CPT coding/);
+    expect(SYSTEM).toMatch(/preferred or a plus/);
+    expect(SYSTEM).toMatch(/willing or open to relocate/);
+    expect(SYSTEM).not.toMatch(/kind=visa/);
+    expect(RESPONSE_SCHEMA.properties.decisions.items.properties.label.enum).toEqual(expect.arrayContaining(["yes", "no", "none", "unclear", "required"]));
+  });
   it("asks for JSON against the schema, at temperature 0", () => {
     const body = requestBody([{ n: 1, postingId: 9, pending: visa("We sponsor visas.") }]) as {
       generationConfig: { responseMimeType: string; responseSchema: unknown; temperature: number };
@@ -70,14 +82,14 @@ describe("parseDecisions", () => {
     { n: 3, postingId: 11, pending: visa("We do not sponsor.") },
   ];
   it("keeps matching decisions, by posting", () => {
-    const out = parseDecisions(reply({ decisions: [{ n: 1, label: "required" }, { n: 2, label: "sponsors" }, { n: 3, label: "no_sponsorship" }] }), items);
-    expect(out?.get(10)).toEqual([{ pending: items[0].pending, label: "required" }, { pending: items[1].pending, label: "sponsors" }]);
-    expect(out?.get(11)).toEqual([{ pending: items[2].pending, label: "no_sponsorship" }]);
+    const out = parseDecisions(reply({ decisions: [{ n: 1, label: "required" }, { n: 2, label: "yes" }, { n: 3, label: "no" }] }), items);
+    expect(out?.get(10)).toEqual([{ pending: items[0].pending, label: "required" }, { pending: items[1].pending, label: "yes" }]);
+    expect(out?.get(11)).toEqual([{ pending: items[2].pending, label: "no" }]);
   });
   it("drops unknown numbers, wrong labels for the kind, repeats and junk", () => {
     const out = parseDecisions(reply({ decisions: [
-      { n: 9, label: "required" }, { n: 1, label: "sponsors" }, { n: 2, label: "required" }, { n: "3", label: "none" },
-      { n: 3, label: "none" }, { n: 3, label: "sponsors" }, null, "x", { n: 1.5, label: "required" },
+      { n: 9, label: "required" }, { n: 1, label: "yes" }, { n: 2, label: "required" }, { n: 2, label: "sponsors" }, { n: "3", label: "none" },
+      { n: 3, label: "none" }, { n: 3, label: "yes" }, null, "x", { n: 1.5, label: "required" },
     ] }), items);
     expect([...(out ?? new Map()).entries()]).toEqual([[11, [{ pending: items[2].pending, label: "none" }]]]);
   });
@@ -125,16 +137,58 @@ describe("applyDecisions", () => {
     expect(applyDecisions(req, [{ pending: p, label: "preferred" }]).signals.years).toEqual(req.years);
     expect(applyDecisions(req, [{ pending: p, label: "not_experience" }]).signals.years).toEqual(req.years);
   });
-  it("a visa conflict is settled when the decisions agree, and left empty when they do not", () => {
+  it("a sponsorship conflict is settled when the decisions agree, and stays unclear when they do not; visa follows", () => {
     const a = visa("We sponsor H-1B visas for all engineers.");
     const b = visa("We do not sponsor visas for this role.");
     const row: Signals = { ...empty, pending: [a, b] };
-    expect(applyDecisions(row, [{ pending: a, label: "none" }, { pending: b, label: "no_sponsorship" }]).signals.visa).toEqual({ value: "no_sponsorship", quote: b.sentence });
-    expect(applyDecisions(row, [{ pending: a, label: "sponsors" }, { pending: b, label: "no_sponsorship" }]).signals.visa).toBeNull();
+    const agreed = applyDecisions(row, [{ pending: a, label: "none" }, { pending: b, label: "no" }]).signals;
+    expect(agreed.requirements.sponsorship).toEqual({ value: "no", quote: b.sentence });
+    expect(agreed.visa).toEqual({ value: "no_sponsorship", quote: b.sentence });
+    const split = applyDecisions(row, [{ pending: a, label: "yes" }, { pending: b, label: "no" }]).signals;
+    expect(split.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
+    expect(split.visa).toBeNull();
+  });
+  it("sponsorship yes from the model makes citizenship no with basis sponsorship, unless citizenship is stated", () => {
+    const a = visa("Sponsorship may be considered.");
+    const out = applyDecisions({ ...empty, pending: [a] }, [{ pending: a, label: "yes" }]).signals;
+    expect(out.requirements.citizenship).toEqual({ value: "no", quote: a.sentence, basis: "sponsorship" });
+    expect(out.visa).toEqual({ value: "sponsors", quote: a.sentence });
+  });
+  it("a citizens-only / sponsors clash: the model's answers settle it, and both yes leaves both unclear", () => {
+    const sp = visa("We sponsor H-1B visas.");
+    const cit = ask("citizenship", "Must be a US citizen.");
+    const row: Signals = { ...empty, pending: [sp, cit] };
+    const settled = applyDecisions(row, [{ pending: sp, label: "none" }, { pending: cit, label: "yes" }]).signals;
+    expect(settled.requirements.citizenship).toEqual({ value: "yes", quote: cit.sentence, basis: "stated" });
+    expect(settled.visa).toEqual({ value: "citizens_only", quote: cit.sentence });
+    const both = applyDecisions(row, [{ pending: sp, label: "yes" }, { pending: cit, label: "yes" }]).signals;
+    expect(both.requirements.sponsorship).toEqual({ value: "unclear", quote: sp.sentence });
+    expect(both.requirements.citizenship).toEqual({ value: "unclear", quote: cit.sentence, basis: "stated" });
+    expect(both.visa).toBeNull();
+  });
+  it("the model keeps unclear, turns all-none into not stated, and settles yes or no (user's decision, 2026-11-29)", () => {
+    const a = visa("We do not sponsor visas except for exceptional candidates.");
+    const row: Signals = { ...empty, requirements: { ...none, sponsorship: { value: "unclear", quote: a.sentence } }, pending: [a] };
+    expect(applyDecisions(row, [{ pending: a, label: "unclear" }]).signals.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
+    expect(applyDecisions(row, []).signals.requirements.sponsorship).toEqual({ value: "unclear", quote: a.sentence });
+    expect(applyDecisions(row, [{ pending: a, label: "none" }]).signals.requirements.sponsorship).toBeNull();
+    expect(applyDecisions(row, [{ pending: a, label: "yes" }]).signals.requirements.sponsorship).toEqual({ value: "yes", quote: a.sentence });
+    const no = applyDecisions(row, [{ pending: a, label: "no" }]).signals;
+    expect(no.requirements.sponsorship).toEqual({ value: "no", quote: a.sentence });
+    expect(no.visa).toEqual({ value: "no_sponsorship", quote: a.sentence });
+  });
+  it("a kind the row is not waiting on keeps its value; opt_cpt and relocation take the model's answers", () => {
+    const o = ask("opt_cpt", "Students on F-1 OPT: please note your end date.");
+    const r = ask("relocation", "Relocation: yes.");
+    const kept = { value: "no" as const, quote: "Visa sponsorship is not available." };
+    const row: Signals = { ...empty, requirements: { ...none, sponsorship: kept }, visa: { value: "no_sponsorship", quote: kept.quote }, pending: [o, r] };
+    const out = applyDecisions(row, [{ pending: o, label: "unclear" }, { pending: r, label: "yes" }]).signals;
+    expect(out.requirements).toEqual({ sponsorship: kept, opt_cpt: null, citizenship: null, relocation: { value: "yes", quote: r.sentence } });
+    expect(out.visa).toEqual({ value: "no_sponsorship", quote: kept.quote });
   });
   it("ignores a decision about a sentence the row is not waiting on, and unclear settles nothing", () => {
     const row: Signals = { ...empty, pending: [visa("ours")] };
-    const out = applyDecisions(row, [{ pending: visa("someone else's"), label: "sponsors" }, { pending: visa("ours"), label: "unclear" }]);
+    const out = applyDecisions(row, [{ pending: visa("someone else's"), label: "yes" }, { pending: visa("ours"), label: "unclear" }]);
     expect(out.signals.visa).toBeNull();
     expect(out.settled).toBe(false);
     expect(out.signals.pending).toEqual([]);

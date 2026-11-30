@@ -4,7 +4,7 @@
 // reply, the token count, and the decisions applied. The call itself is in ../index.ts. No Deno or Node imports.
 
 import type { Pending, Signals } from "./extract.ts";
-import { agree, type Visa } from "./visa.ts";
+import { requirementsAfter, visaOfRequirements } from "./requirements.ts";
 
 export const SIGNALS_MODEL = "gemini-3.5-flash-lite";
 export const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${SIGNALS_MODEL}:generateContent`;
@@ -15,10 +15,11 @@ export const SENTENCES_PER_REQUEST = 60;
 export const MAX_OUTPUT_TOKENS = 2048;
 
 export const YEARS_LABELS = ["required", "preferred", "not_experience", "unclear"] as const;
-export const VISA_LABELS = ["sponsors", "no_sponsorship", "citizens_only", "none", "unclear"] as const;
+/** The four requirement kinds (sponsorship, opt_cpt, citizenship, relocation) share one set of labels. */
+export const REQ_LABELS = ["yes", "no", "none", "unclear"] as const;
 export type YearsLabel = (typeof YEARS_LABELS)[number];
-export type VisaLabel = (typeof VISA_LABELS)[number];
-export type Label = YearsLabel | VisaLabel;
+export type ReqLabel = (typeof REQ_LABELS)[number];
+export type Label = YearsLabel | ReqLabel;
 
 export interface Item {
   n: number;
@@ -64,12 +65,23 @@ export const SYSTEM = [
   "  not_experience: the number is not the candidate's work experience (company age, vesting, runway, a degree, time at school, a tenure promise).",
   "  When the sentence also names a separate amount of professional work experience, a number that counts something else (years of coding, of programming in total, of side projects; not years with a named tool or language, which stay a requirement) is not_experience: \"0-3 years of professional experience and 5+ years of coding\" with years=5 is not_experience.",
   "  unclear: you cannot tell.",
-  "kind=visa (the posting's sentences about visas disagree; judge this sentence alone):",
-  "  sponsors: the employer will sponsor a work visa, H-1B, PERM or a green card for this role.",
-  "  no_sponsorship: the employer will not sponsor a visa, now or in the future.",
-  "  citizens_only: only US citizens, US persons or green-card holders; or a security clearance or ITAR is required.",
-  "  none: the sentence says none of these (an equal-opportunity line, a question to the applicant).",
-  "  unclear: you cannot tell.",
+  "The kinds below are requirements. Judge each sentence alone: the posting's other sentences may disagree with it, or the rules could not read it. For each: yes, no, none (the sentence says neither) or unclear (you cannot tell). A question to the applicant and an equal-opportunity line (\"regardless of citizenship status\") are always none.",
+  "kind=sponsorship (will the employer sponsor a work visa for this role):",
+  "  yes: it will, including conditionally (\"may sponsor\", \"for exceptional candidates\", \"if applicable\", \"at our discretion\", \"may be considered\").",
+  "  no: it will not (\"not eligible for visa sponsorship\", \"must be authorized to work without sponsorship now or in the future\"); also H-1B transfers only with no new petitions.",
+  "  none: it only says the candidate may need sponsorship; or it names H-1B transfers without saying whether new visas are sponsored.",
+  "kind=opt_cpt (does the employer accept OPT, STEM OPT or CPT work authorization):",
+  "  yes: only when it explicitly accepts or supports OPT, STEM OPT or CPT.",
+  "  no: only when it explicitly names OPT or CPT among statuses it cannot accept or support. \"No sponsorship now or in the future\" alone is none.",
+  "  none: CPT in a medical, billing or certification sense (\"CPT coding\", \"ICD-10, CPT\", a phlebotomy certificate) is never OPT/CPT.",
+  "kind=citizenship (is US citizenship or a security clearance required):",
+  "  yes: only US citizens, US persons or green-card holders; ITAR or export control; a clearance held, or the ability to obtain and maintain one.",
+  "  no: it explicitly says US citizenship is not required. A clearance not required, alone, is none.",
+  "  none: a clearance only preferred or a plus; work authorization without citizenship.",
+  "kind=relocation (does the employer offer relocation support):",
+  "  yes: relocation support, assistance, a package or a stipend is offered, including for qualifying employees.",
+  "  no: it explicitly says no relocation support (\"unable to provide relocation\").",
+  "  none: the candidate must be willing or open to relocate, with no support mentioned; the job's own work on relocation.",
 ].join("\n");
 
 /** The user turn: each sentence fenced, with its number, kind and (for years) the number of years the rules read. */
@@ -87,7 +99,7 @@ export const RESPONSE_SCHEMA = {
       type: "ARRAY",
       items: {
         type: "OBJECT",
-        properties: { n: { type: "INTEGER" }, label: { type: "STRING", enum: [...new Set<string>([...YEARS_LABELS, ...VISA_LABELS])] } },
+        properties: { n: { type: "INTEGER" }, label: { type: "STRING", enum: [...new Set<string>([...YEARS_LABELS, ...REQ_LABELS])] } },
         required: ["n", "label"],
       },
     },
@@ -116,7 +128,7 @@ export function replyText(reply: unknown): string | null {
 }
 
 const fits = (item: Item, label: unknown): label is Label =>
-  item.pending.kind === "years" ? (YEARS_LABELS as readonly unknown[]).includes(label) : (VISA_LABELS as readonly unknown[]).includes(label);
+  item.pending.kind === "years" ? (YEARS_LABELS as readonly unknown[]).includes(label) : (REQ_LABELS as readonly unknown[]).includes(label);
 
 /** True when the first candidate finished normally (finishReason STOP): a reply cut off by the token cap, refused for
  *  safety or with no candidate is a failed request, whatever text it carries. */
@@ -175,14 +187,11 @@ function yearsAfter(current: Signals["years"], decisions: readonly Decision[]): 
   return current;
 }
 
-function visaAfter(current: Signals["visa"], decisions: readonly Decision[]): Signals["visa"] {
-  const said = decisions.flatMap((d) =>
-    d.pending.kind === "visa" && (d.label === "sponsors" || d.label === "no_sponsorship" || d.label === "citizens_only")
-      ? [{ value: d.label as Visa, quote: d.pending.sentence }] : []);
-  if (said.length === 0) return current;
-  const value = agree(said.map((s) => s.value));
-  const first = said.find((s) => s.value === value);
-  return first ? { value: first.value, quote: first.quote } : null;
+/** The requirements after the model: each kind that had pending sentences takes the model's labels about them. */
+function requirementsAfterModel(row: Signals, decisions: readonly Decision[]): Signals["requirements"] {
+  const pending = row.pending.flatMap((p) => (p.kind === "years" ? [] : [{ kind: p.kind, sentence: p.sentence }]));
+  const said = decisions.flatMap((d) => (d.pending.kind === "years" ? [] : [{ kind: d.pending.kind, label: d.label, quote: d.pending.sentence }]));
+  return requirementsAfter(row.requirements, pending, said);
 }
 
 /** A posting's signals once the model's decisions are applied: pending is cleared (a sentence the model left
@@ -190,8 +199,9 @@ function visaAfter(current: Signals["visa"], decisions: readonly Decision[]): Si
  *  is quoted with its pending sentence. `settled` is true when at least one decision was other than unclear. */
 export function applyDecisions(row: Signals, decisions: readonly Decision[]): { signals: Signals; settled: boolean } {
   const own = decisions.filter((d) => row.pending.some((p) => p.kind === d.pending.kind && p.sentence === d.pending.sentence));
+  const requirements = requirementsAfterModel(row, own);
   return {
-    signals: { ...row, years: yearsAfter(row.years, own), visa: visaAfter(row.visa, own), pending: [] },
+    signals: { ...row, years: yearsAfter(row.years, own), requirements, visa: visaOfRequirements(requirements), pending: [] },
     settled: own.some((d) => d.label !== "unclear"),
   };
 }

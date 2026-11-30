@@ -6,6 +6,7 @@ import type { Pending, Signals } from "./extract.ts";
 import { QUOTE_MAX } from "./sentences.ts";
 import { BOUNDS, type Period } from "./salary.ts";
 import { VISAS, type Visa } from "./visa.ts";
+import { CITIZENSHIP_BASES, type CitizenshipBasis, NO_REQUIREMENTS, REQ_KINDS, REQ_VALUES, type ReqKind, type Requirement, type Requirements, type ReqValue } from "./requirements.ts";
 import { YEARS_MAX } from "./years.ts";
 
 export const RULES_LIMIT_DEFAULT = 500;
@@ -81,8 +82,30 @@ export interface SignalRow {
   equity_quote: string | null;
   k401: true | null;
   k401_quote: string | null;
+  sponsorship: ReqValue | null;
+  sponsorship_quote: string | null;
+  opt_cpt: ReqValue | null;
+  opt_cpt_quote: string | null;
+  citizenship: ReqValue | null;
+  citizenship_quote: string | null;
+  citizenship_basis: CitizenshipBasis | null;
+  relocation: ReqValue | null;
+  relocation_quote: string | null;
   pending: Pending[] | null;
   settled_by: string;
+}
+
+type RequirementColumns = Pick<SignalRow, "sponsorship" | "sponsorship_quote" | "opt_cpt" | "opt_cpt_quote" | "citizenship"
+  | "citizenship_quote" | "citizenship_basis" | "relocation" | "relocation_quote">;
+
+/** The four requirements as columns: null value and quote for not stated. */
+function requirementColumns(r: Requirements): RequirementColumns {
+  return {
+    sponsorship: r.sponsorship?.value ?? null, sponsorship_quote: r.sponsorship?.quote ?? null,
+    opt_cpt: r.opt_cpt?.value ?? null, opt_cpt_quote: r.opt_cpt?.quote ?? null,
+    citizenship: r.citizenship?.value ?? null, citizenship_quote: r.citizenship?.quote ?? null, citizenship_basis: r.citizenship?.basis ?? null,
+    relocation: r.relocation?.value ?? null, relocation_quote: r.relocation?.quote ?? null,
+  };
 }
 
 /** One posting's signals as the flat row the table stores. */
@@ -96,6 +119,7 @@ export function toRow(id: number, md5: string, s: Signals, settledBy: string): S
     visa: s.visa?.value ?? null, visa_quote: s.visa?.quote ?? null,
     equity: s.equity ? true : null, equity_quote: s.equity?.quote ?? null,
     k401: s.k401 ? true : null, k401_quote: s.k401?.quote ?? null,
+    ...requirementColumns(s.requirements),
     pending: pending.length > 0 ? pending : null, settled_by: settledBy,
   };
 }
@@ -113,7 +137,7 @@ function pendingOf(v: unknown): Pending[] | null {
   for (const raw of v) {
     const p = record(raw);
     if (!p || !isQuote(p.sentence)) return null;
-    if (p.kind === "visa") out.push({ kind: "visa", sentence: p.sentence });
+    if ((REQ_KINDS as readonly unknown[]).includes(p.kind)) out.push({ kind: p.kind as ReqKind, sentence: p.sentence });
     else if (p.kind === "years" && Number.isInteger(p.value) && (p.value as number) >= 0 && (p.value as number) <= YEARS_MAX) {
       out.push({ kind: "years", sentence: p.sentence, value: p.value as number });
     } else return null;
@@ -149,6 +173,25 @@ function visaFrom(r: Record<string, unknown>): Read<Signals["visa"]> {
   return VISAS.includes(r.visa as Visa) && isQuote(r.visa_quote) ? { value: r.visa as Visa, quote: r.visa_quote } : undefined;
 }
 
+function requirementFrom(value: unknown, quote: unknown): Read<Requirement> {
+  if (value === null && quote === null) return null;
+  return (REQ_VALUES as readonly unknown[]).includes(value) && isQuote(quote) ? { value: value as ReqValue, quote } : undefined;
+}
+
+/** The four stored requirements; undefined when any is malformed or missing from the row (a select without them must
+ *  not lead to a rewrite that erases them). */
+function requirementsFrom(r: Record<string, unknown>): Requirements | undefined {
+  const sponsorship = requirementFrom(r.sponsorship, r.sponsorship_quote);
+  const optCpt = requirementFrom(r.opt_cpt, r.opt_cpt_quote);
+  const relocation = requirementFrom(r.relocation, r.relocation_quote);
+  const cit = requirementFrom(r.citizenship, r.citizenship_quote);
+  const basis = r.citizenship_basis;
+  if (sponsorship === undefined || optCpt === undefined || relocation === undefined || cit === undefined) return undefined;
+  if (cit === null) return basis === null ? { ...NO_REQUIREMENTS, sponsorship, opt_cpt: optCpt, relocation } : undefined;
+  if (!(CITIZENSHIP_BASES as readonly unknown[]).includes(basis)) return undefined;
+  return { sponsorship, opt_cpt: optCpt, citizenship: { ...cit, basis: basis as CitizenshipBasis }, relocation };
+}
+
 function flagFrom(value: unknown, quote: unknown): Read<{ quote: string }> {
   if (value === null && quote === null) return null;
   return value === true && isQuote(quote) ? { quote } : undefined;
@@ -165,8 +208,10 @@ export function readStored(raw: unknown): Stored | null {
   const visa = visaFrom(r);
   const equity = flagFrom(r.equity, r.equity_quote);
   const k401 = flagFrom(r.k401, r.k401_quote);
+  const requirements = requirementsFrom(r);
   if (!pending || years === undefined || salary === undefined || visa === undefined || equity === undefined || k401 === undefined) return null;
-  return { id: r.posting_id, md5: r.text_md5, settledBy: r.settled_by, signals: { years, salary, visa, equity, k401, pending } };
+  if (requirements === undefined) return null;
+  return { id: r.posting_id, md5: r.text_md5, settledBy: r.settled_by, signals: { years, salary, visa, equity, k401, requirements, pending } };
 }
 
 /** True when this call read the last rows: fewer came back than were asked for. */

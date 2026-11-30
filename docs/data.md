@@ -9,7 +9,7 @@ One Supabase project, shared with Assignments 4 and 5. Foothold's tables start w
 | `fh_companies` | A company on one list | `source` (yc, hn, vc) + `source_id`; `domain` (for merging the same company across lists); `one_liner`, `tags`, `team_size`, `is_hiring`; `lists` (the VC boards naming it); `ats`, `ats_slug`, `ats_jobs`, `ats_checked_at` once its job board has been looked for | Workers only |
 | `fh_postings` | A posting | `source` (hn: a "Who is hiring" comment; ats: a role on the company's own board) + `source_id`; `company_id`; `title`, `location`, `text` (cut at 6,000 characters for ats); `url`; `emails`, `author` (hn) | Workers only |
 | `fh_runs` | A worker run | `source`, `ok`, `rows_written`, `error` | Workers only |
-| `fh_posting_signals` | What one posting's text says: years, salary, visa, equity, 401(k) (added 2026-11-22, `docs/judge-signals.md`) | `posting_id`; each value with its quote (copied word for word, checked by the table and by `fh_set_signals`); `text_md5`; `pending` sentences for the model; `model_tries` | `fh-signals` only |
+| `fh_posting_signals` | What one posting's text says: years, salary, visa, equity, 401(k) (added 2026-11-22), and since v3 (2026-11-29) sponsorship, OPT/CPT, citizenship or clearance and relocation, each yes / no / unclear with its quote (`docs/judge-signals.md`) | `posting_id`; each value with its quote (copied word for word, checked by the table and by `fh_set_signals`); `text_md5`; `pending` sentences for the model; `model_tries`; `emptied` (written empty by the safety check) | `fh-signals` only |
 
 `fh_postings.tags` holds a posting's skill tags and `tags_version` the vocabulary version they came from (see Matching below).
 

@@ -6,6 +6,7 @@
 // File names inside evals/signals/; defaults sample.json, sheet.md, summary.json (e.g. sample2.json sheet2.md summary2.json).
 import { readFileSync, writeFileSync } from "node:fs";
 import { extractSignals, SIGNALS_VERSION, type Signals } from "../../supabase/functions/fh-signals/lib/extract";
+import { REQ_KINDS } from "../../supabase/functions/fh-signals/lib/requirements";
 import { batchRequests, MODEL_REQUESTS_MAX, RESPONSE_SCHEMA, requestBody, SIGNALS_MODEL } from "../../supabase/functions/fh-signals/lib/model";
 import { segmentsOf } from "../../supabase/functions/fh-signals/lib/sentences";
 
@@ -37,6 +38,7 @@ const quotesOf = (s: Signals): [string, string][] => [
   ...(s.visa ? [["visa", s.visa.quote] as [string, string]] : []),
   ...(s.equity ? [["equity", s.equity.quote] as [string, string]] : []),
   ...(s.k401 ? [["k401", s.k401.quote] as [string, string]] : []),
+  ...REQ_KINDS.flatMap((k) => (s.requirements[k] ? [[k, s.requirements[k]!.quote] as [string, string]] : [])),
   ...s.pending.map((p) => [`pending ${p.kind}`, p.sentence] as [string, string]),
 ];
 
@@ -61,6 +63,12 @@ function linesOf(r: Result): string[] {
     s.visa && `visa: ${s.visa.value} | ${show(s.visa.quote)}`,
     s.equity && `equity | ${show(s.equity.quote)}`,
     s.k401 && `k401 | ${show(s.k401.quote)}`,
+    ...REQ_KINDS.map((k) => {
+      const v = s.requirements[k];
+      if (!v) return null;
+      const basis = "basis" in v ? ` basis=${(v as { basis: string }).basis}` : "";
+      return `${k}: ${v.value}${basis} | ${show(v.quote)}`;
+    }),
     ...s.pending.map((p) => `pending: ${p.kind}${p.kind === "years" ? ` (${p.value})` : ""} | ${show(p.sentence)}`),
   ].filter((l): l is string => typeof l === "string");
   return (out.length > 0 ? out : ["none"]).map((l) => `- ${l} | check: `);
