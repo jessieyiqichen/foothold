@@ -112,3 +112,12 @@ describe("the screen recognises the server's first page", () => {
     expect(filtersKey({ ...firstFilters, sort: "recent" })).not.toBe(filtersKey(firstFilters));
   });
 });
+
+describe("the Companies route shows its skeleton at once", () => {
+  it("has a loading.tsx, so the nav prefetches it and a click never waits on the server to show something", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { fileURLToPath } = await import("node:url");
+    const loading = readFileSync(fileURLToPath(new URL("../../app/companies/loading.tsx", import.meta.url)), "utf8");
+    expect(loading).toMatch(/<CompaniesPageSkeleton \/>/);
+  });
+});

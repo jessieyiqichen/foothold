@@ -30,10 +30,16 @@ export function CompanyRowsSkeleton() {
 
 /** The whole Companies page while the signed-in first page is on its way: the same header the page shows, a block
  *  where the search and filters go, then the rows, so nothing jumps when the list arrives. */
-export function CompaniesPageSkeleton() {
+/** `signedIn` unknown (null, in loading.tsx before the server has answered): the intro line is a grey block of its height. */
+export function CompaniesPageSkeleton({ signedIn = null }: { signedIn?: boolean | null } = {}) {
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(true)} back={null} />
+      {signedIn === null ? (
+        <div className="flex flex-col gap-1">
+          <h1 className="text-title font-black tracking-[-0.03em] text-ink">{COMPANIES_COPY.title}</h1>
+          <span aria-hidden className="h-4 w-64 max-w-full animate-pulse bg-wash motion-reduce:animate-none" />
+        </div>
+      ) : <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(signedIn)} back={null} />}
       <span aria-hidden className="h-10 w-full animate-pulse bg-wash motion-reduce:animate-none" />
       <span aria-hidden className="h-10 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
       <span aria-hidden className="h-8 w-full border-b-2 border-ink" />

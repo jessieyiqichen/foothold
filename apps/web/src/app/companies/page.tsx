@@ -24,7 +24,7 @@ export default async function CompaniesPage() {
   return (
     <AppShell>
       {userId ? (
-        <Suspense fallback={<CompaniesPageSkeleton />}>
+        <Suspense fallback={<CompaniesPageSkeleton signedIn />}>
           <SignedInCompanies start={readFirstPageSafely(serverDbForRequest, FIRST_PAGE_LIMIT_MS)} />
         </Suspense>
       ) : (
