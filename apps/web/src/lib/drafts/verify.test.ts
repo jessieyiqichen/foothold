@@ -120,6 +120,13 @@ describe("checkDraft: who the writer says they are, and stock phrases", () => {
       "I'd like to hear how the Product Manager team works.",
       "The Product Manager posting asks for user research, which I did for 12 interviews.",
       "I'm a student, and the Product Manager opening fits what I did as an intern.",
+      // Review, 2026-11-30: teammates and hopes are not claims
+      "I shipped it with two engineers and a Product Manager in six weeks.",
+      "I worked with a designer and a product manager on the onboarding flow.",
+      "I met your team and a product manager at the career fair.",
+      "I'd love to hear how you and the Product Manager split the work.",
+      "I want to learn what it takes to be a Product Manager at a startup.",
+      "I hope to be a product manager one day.",
     ]) {
       expect(withRole(ok).filter((p) => p.startsWith("the body calls the writer")), ok).toEqual([]);
     }

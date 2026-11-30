@@ -81,16 +81,23 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ROLE_NOUNS = "role|roles|position|opening|job|team|posting|opportunity|interview|candidate|candidates|hiring|work|track|program";
 
 /** The role's own title used as who the writer is (v2 walkthrough, 2026-11-30: "I'm a ... student ... and the Product
- *  Manager for this role" passed the job-word check): in a sentence about the writer, the title after "I'm", "I am",
- *  "be" or "and", with "the", "your", "a" or "an" before it and no role word after it. */
+ *  Manager for this role" passed the job-word check), with no role word after it. Three ways, narrowed after review so
+ *  teammates and hopes stay allowed ("with two engineers and a PM", "I hope to be a PM"): after "I'm"/"I am" with the,
+ *  your, a or an; after "be" with the or your ("be the PM for this team"); after "and the/your" in a sentence that has
+ *  already said "I'm"/"I am". */
 export function roleClaim(body: string, roles: readonly string[]): string | null {
-  const sentences = body.split(/(?<=[.!?])\s+/).filter((s) => /\bI(?:'m|\s+am|\s+could|\s+would|'d)?\b/.test(s));
+  const sentences = body.split(/(?<=[.!?])\s+/).map(normal);
   for (const title of roles) {
     for (const name of roleNames(title)) {
-      const claim = new RegExp(`\\b(?:I'm|I am|be|and)\\s+(?:(?:the|your)(?:\\s+next)?|an?)\\s+${escapeRe(name)}\\b(?!\\s+(?:${ROLE_NOUNS})\\b)`, "i");
+      const tail = `${escapeRe(name)}\\b(?!\\s+(?:${ROLE_NOUNS})\\b)`;
+      const direct = new RegExp(`\\b(?:i'm|i am)\\s+(?:(?:the|your)(?:\\s+next)?|an?)\\s+${tail}`);
+      const be = new RegExp(`\\bbe\\s+(?:the|your)(?:\\s+next)?\\s+${tail}`);
+      const joined = new RegExp(`\\bi(?:'m| am)\\b.*?\\band\\s+(?:the|your)\\s+(${tail})`);
       for (const sentence of sentences) {
-        const found = claim.exec(normal(sentence));
+        const found = direct.exec(sentence) ?? be.exec(sentence);
         if (found) return found[0];
+        const after = joined.exec(sentence);
+        if (after) return `and the ${after[1]}`;
       }
     }
   }
