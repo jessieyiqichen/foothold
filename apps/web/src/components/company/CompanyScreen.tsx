@@ -5,6 +5,7 @@ import { OutLink } from "@/components/cards/CardParts";
 import { Button } from "@/components/ui/Button";
 import { COMPANY_COPY } from "@/lib/company/copy";
 import { fitWarnings } from "@/lib/company/fit";
+import { mustHaveRows } from "@/lib/company/mustHaves";
 import { glanceCells } from "@/lib/company/glance";
 import { startingRole } from "@/lib/company/roles";
 import type { CompanyBy, CompanyPage } from "@/lib/company/types";
@@ -65,16 +66,24 @@ function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }:
   const { state: posting, retry } = usePosting(role?.id ?? null, withDb);
   const profile = useProfile();
   const gradWindow = windowOf(posting);
-  const graduation = checkOf(gradWindow, profile.state.kind === "ready" ? profile.state.profile : null);
+  const mine = profile.state.kind === "ready" ? profile.state.profile : null;
+  const graduation = checkOf(gradWindow, mine);
   const warnings = fitWarnings({ signals: role?.signals, graduation });
   const cells = role ? glanceCells(role.signals, role.postedAt, new Date(), gradWindow ? glanceLabel(gradWindow) : null) : [];
   const id = (part: string) => `company-${card.companyId}-${part}`;
   const location = posting.kind === "ready" ? posting.posting?.location ?? null : null;
+  // The window is known only once the posting has loaded; until then the graduation row waits rather than saying "not stated"
+  const checks = role && mine ? mustHaveRows({
+    role: { family: role.family, level: role.level, title: role.title },
+    families: mine.families, levels: mine.levels,
+    graduation: posting.kind === "ready" ? { known: personGraduation(mine) !== null, check: graduation } : null,
+    experience: { requirements: role.signals?.requirements ?? null, years: role.signals?.years ?? null },
+  }) : [];
   return (
     <RoleLayout
       labelledBy={id("title")}
       header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
-      card={<ActionCard page={page} role={role} warnings={warnings} fitsNote={graduation?.state === "fits" ? graduation.label : null} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
+      card={<ActionCard page={page} role={role} warnings={warnings} fitsNote={graduation?.state === "fits" ? graduation.label : null} checks={checks} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
       asks={role && <AsksSection key={role.id} id={id("asks")} role={role} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
       roles={<MoreRoles id={id("roles")} companyName={card.name} roles={card.roles} current={role} mode="mine" />}
