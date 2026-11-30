@@ -52,8 +52,34 @@ export function plain(html: string): string {
       const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code < 0x110000 ? String.fromCodePoint(code) : "";
     });
-  return decode(decode(html).replace(/<(\/p|\/li|\/h[1-6]|br\s*\/?|\/div)>/gi, "\n").replace(/<[^>]+>/g, ""))
-    .replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+  return decode(stripTags(decode(html).replace(/<(\/p|\/li|\/h[1-6]|br\s*\/?|\/div)>/gi, "\n")))
+    .replace(/[ \t\u00a0]+/g, " ")
+    // A run of white space that holds a line break becomes one line break; other runs stay. Same result as
+    // /\s*\n\s*/g, which took time growing with the square of a long run without a line break (50,000 \r: 4 s).
+    .replace(/\s+/g, (run) => (run.includes("\n") ? "\n" : run))
+    .trim();
+}
+
+/** Removes every "<...>" with at least one character inside, from a < to the next >: the result of
+ *  replace(/<[^>]+>/g, ""), which took time growing with the square of the input on many < with no > after them
+ *  (50,000 "<": 3.5 s). Each character is looked at a bounded number of times. */
+function stripTags(s: string): string {
+  let out = "";
+  let from = 0;
+  for (;;) {
+    const lt = s.indexOf("<", from);
+    if (lt < 0) break;
+    const gt = s.indexOf(">", lt + 1);
+    if (gt < 0) break; // no > after this <, so none after any later < either
+    if (gt === lt + 1) { // "<>" is not a tag: keep it, and look again after the <
+      out += s.slice(from, lt + 1);
+      from = lt + 1;
+      continue;
+    }
+    out += s.slice(from, lt);
+    from = gt + 1;
+  }
+  return out + s.slice(from);
 }
 
 /** Characters Postgres refuses in JSON: the null character, and half of a surrogate pair (cutting a text at a fixed

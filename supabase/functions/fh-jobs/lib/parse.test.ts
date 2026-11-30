@@ -38,6 +38,26 @@ describe("plain", () => {
     expect(plain("a&nbsp;b &#8217;c&#x27;")).toBe("a b ’c'");
     expect(plain("a\u00a0\u00a0b \t c")).toBe("a b c"); // a raw non-breaking space, as some boards send it
   });
+  it("folds any run of white space that holds a line break into one line break, and keeps the others", () => {
+    expect(plain("a \r\n \u2003\n\n b")).toBe("a\nb");
+    expect(plain("a\r\rb")).toBe("a\r\rb");
+    expect(plain("a\u2003b  c")).toBe("a\u2003b c");
+    expect(plain("\n\n  a  \n")).toBe("a");
+  });
+  it("strips a tag from its first < to the next >, as the tag pattern always has", () => {
+    expect(plain("<a<b>c")).toBe("c");
+    expect(plain("<>x")).toBe("<>x");
+    expect(plain("a < b and c > d")).toBe("a d");
+    expect(plain("x < y")).toBe("x < y");
+  });
+  it("stays linear on long runs a board could send, each 50,000 characters in under 100 ms", () => {
+    for (const s of ["\r".repeat(50000), "\u00a0".repeat(50000), "\u2003".repeat(50000), " \r".repeat(25000),
+      "<".repeat(50000), "< ".repeat(25000), "&nbsp;".repeat(8000)]) {
+      const t0 = performance.now();
+      plain(s);
+      expect(performance.now() - t0).toBeLessThan(100);
+    }
+  });
 });
 
 describe("the three job boards", () => {
