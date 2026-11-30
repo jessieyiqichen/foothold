@@ -17,3 +17,16 @@ export function rankPeople(people: readonly Person[], family: string | null, sch
     .sort((a, b) => a.near - b.near || a.school - b.school || a.i - b.i)
     .map(({ p }) => p);
 }
+
+/** Up to `max` people, the schools taking turns (user, 2026-11-29, option B: the first three shown are not all from one
+ *  school; review: ranked by school order alone, the first school's five filled six places). Each school's best comes
+ *  first, and within a turn someone in the role's direction comes first. */
+export function pickAcrossSchools(people: readonly Person[], family: string | null, schools: readonly string[], max: number): Person[] {
+  const ranked = rankPeople(people, family, schools);
+  const groups = [...schools, null].map((school) => ranked.filter((p) => p.school === school)).filter((g) => g.length > 0);
+  const turns: Person[][] = [];
+  for (let turn = 0; groups.some((g) => g.length > turn); turn++) {
+    turns.push(rankPeople(groups.flatMap((g) => (g[turn] ? [g[turn]] : [])), family, schools));
+  }
+  return turns.flat().slice(0, max);
+}

@@ -28,6 +28,20 @@ export function alumniQuery(company: string, schools: readonly string[]): string
   return `${head} (${kept.join(" OR ")})`.slice(0, QUERY_MAX);
 }
 
+/** Schools asked about one by one; any after these share one search (user, 2026-11-29, 做法1: one search for all
+ *  schools let the first school's people fill the twenty results, so a second school's alumni were never seen). */
+export const SCHOOLS_ALONE = 3;
+
+/** The alumni searches for a person's schools: one a school for the first SCHOOLS_ALONE, then one for the rest. */
+export function alumniQueries(company: string, schools: readonly string[]): string[] {
+  // "The University of Chicago" and "University of Chicago" are one search (review, 2026-11-29: Brave bills both)
+  const keys = schools.map((s) => searchName(s).toLowerCase());
+  schools = schools.filter((_, i) => keys.indexOf(keys[i]) === i);
+  const alone = schools.slice(0, SCHOOLS_ALONE).map((s) => alumniQuery(company, [s]));
+  const rest = schools.slice(SCHOOLS_ALONE);
+  return rest.length > 0 ? [...alone, alumniQuery(company, rest)] : alone;
+}
+
 /** The words for the team a role belongs to, by its family; founders everywhere, since at a startup they hire. */
 const TEAM: Record<string, string[]> = {
   product: ["product manager", "head of product", "founder"],

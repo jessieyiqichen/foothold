@@ -1,8 +1,8 @@
 // SYNTHETIC resumes and search replies shaped like the real ones; nothing here calls Brave or a database.
 import { describe, expect, it } from "vitest";
-import { alumniQuery, QUERY_MAX, searchName, teamQuery } from "./query";
-import { peopleFrom } from "./parse";
-import { rankPeople } from "./rank";
+import { alumniQueries, alumniQuery, QUERY_MAX, searchName, teamQuery } from "./query";
+import { peopleFrom, profileUrl } from "./parse";
+import { pickAcrossSchools, rankPeople } from "./rank";
 import { cleanSchools, resumeSchools, MAX_SCHOOLS } from "./schools";
 
 const resume = [
@@ -87,7 +87,7 @@ describe("peopleFrom: names, headlines and links from Brave's web results", () =
   it("keeps profiles at the company, once each, with the school they mention", () => {
     expect(peopleFrom(reply, "Databricks", schools)).toEqual([
       { name: "Jane Doe", headline: "Product Manager - Databricks", url: "https://www.linkedin.com/in/janedoe", school: "The University of Chicago" },
-      { name: "John Roe", headline: "Data Scientist – Databricks", url: "https://www.linkedin.com/in/johnroe/", school: "The Chinese University of Hong Kong" },
+      { name: "John Roe", headline: "Data Scientist – Databricks", url: "https://www.linkedin.com/in/johnroe", school: "The Chinese University of Hong Kong" },
     ]);
   });
 
@@ -127,5 +127,42 @@ describe("rankPeople: people in the role's direction first, then by the order of
     const people = [p("a", "Engineer - Acme", null), p("b", "Data Scientist - Acme", null)];
     expect(rankPeople(people, "data", schools).map((x) => x.name)).toEqual(["b", "a"]);
     expect(rankPeople(people, null, schools).map((x) => x.name)).toEqual(["a", "b"]);
+  });
+});
+
+describe("pickAcrossSchools: every school gets a turn before the list is cut (review, 2026-11-29)", () => {
+  const p = (name: string, school: string) => ({ name, headline: "Engineer - Acme", url: `https://www.linkedin.com/in/${name}`, school });
+  const schools = ["UChicago", "CUHK", "LSE"];
+
+  it("takes people from each school in turn up to the cap", () => {
+    const people = [...["a1", "a2", "a3", "a4", "a5"].map((n) => p(n, "UChicago")), ...["b1", "b2", "b3", "b4", "b5"].map((n) => p(n, "CUHK")), p("c1", "LSE")];
+    const kept = pickAcrossSchools(people, null, schools, 6);
+    expect(kept).toHaveLength(6);
+    expect(new Set(kept.map((x) => x.school))).toEqual(new Set(schools));
+  });
+
+  it("lists them by turns, so the first three show more than one school (user, 2026-11-29, option B)", () => {
+    const people = [p("a1", "UChicago"), p("a2", "UChicago"), p("b1", "CUHK"), p("b2", "CUHK")];
+    expect(pickAcrossSchools(people, null, schools, 6).map((x) => x.name)).toEqual(["a1", "b1", "a2", "b2"]);
+    // Within a turn, someone in the role's direction comes first
+    const pm = { ...p("b1", "CUHK"), headline: "Product Manager - Acme" };
+    expect(pickAcrossSchools([p("a1", "UChicago"), p("a2", "UChicago"), pm], "product", schools, 6).map((x) => x.name)).toEqual(["b1", "a1", "a2"]);
+  });
+});
+
+describe("alumniQueries: one search a school, never the same school twice (review, 2026-11-29)", () => {
+  it("asks the first three alone and the rest together", () => {
+    const qs = alumniQueries("Databricks", ["A School", "B School", "C School", "D School", "E School"]);
+    expect(qs).toHaveLength(4);
+    expect(qs[3]).toContain('"D School" OR "E School"');
+  });
+  it("searches a school written two ways once", () => {
+    expect(alumniQueries("Databricks", ["The University of Chicago", "University of Chicago"])).toHaveLength(1);
+  });
+});
+
+describe("profileUrl: one link a profile (review, 2026-11-29)", () => {
+  it("drops a trailing slash and letter case", () => {
+    expect(profileUrl("https://www.linkedin.com/in/JaneDoe/")).toBe(profileUrl("https://linkedin.com/in/janedoe"));
   });
 });

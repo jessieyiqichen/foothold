@@ -2,20 +2,24 @@
 // person. Their schools (set on the profile, else read from their resume) and the company's name are read with their
 // own token, so row-level security decides what they reach. One search a company is taken through
 // fh_take_alumni_run (a per-person and an everyone limit per day: Brave bills per request); then LinkedIn profiles at
-// the company that name one of the schools, and only when there are none, people on the role's team. Nothing found is
-// stored.
+// the company that name one of the schools, one search a school, run together (user, 2026-11-29, 做法1: up to four
+// school searches and the team search, so up to five Brave requests a run; the user accepted the cost), and only when
+// there are none, people on the role's team. Nothing found is stored.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isJson } from "../connector/handle";
 import { FAMILIES } from "../profile/roles";
 import type { Search } from "./brave";
 import { peopleFrom, type Person } from "./parse";
-import { alumniQuery, teamQuery } from "./query";
-import { rankPeople } from "./rank";
+import { alumniQueries, teamQuery } from "./query";
+import { pickAcrossSchools, rankPeople } from "./rank";
 import { personSchools } from "./schools";
 
 export type AlumniDb = Pick<SupabaseClient, "from" | "rpc">;
 export const TAKE_ALUMNI_RUN_RPC = "fh_take_alumni_run";
+
+/** People kept from all the school searches: three shown, the rest behind "Show N more" (user, 2026-11-29). */
+export const ALUMNI_MAX = 6;
 
 export interface AlumniFound {
   schools: string[];
@@ -59,13 +63,20 @@ async function readInputs(db: AlumniDb, userId: string, companyId: number) {
   return { schools, name };
 }
 
+/** Every school search at once; the people they found, once each, the schools taking turns, or null when a
+ *  search failed and the rest found nobody (review, 2026-11-29: that is not "no alumni", and the team search would
+ *  spend one more request). */
+async function findAlumni(search: Search, name: string, family: string | null, schools: string[]): Promise<Person[] | null> {
+  const replies = await Promise.all(alumniQueries(name, schools).map((q) => search(q)));
+  const found = replies.flatMap((r) => (r.ok ? peopleFrom(r.reply, name, schools) : [])).filter((p) => p.school !== null);
+  if (found.length === 0 && replies.some((r) => !r.ok)) return null;
+  const once = found.filter((p, i) => found.findIndex((q) => q.url === p.url) === i);
+  return pickAcrossSchools(once, family, schools, ALUMNI_MAX);
+}
+
 async function find(search: Search, name: string, family: string | null, schools: string[]): Promise<AlumniFound | null> {
-  let alumni: Person[] = [];
-  if (schools.length > 0) {
-    const found = await search(alumniQuery(name, schools));
-    if (!found.ok) return null;
-    alumni = rankPeople(peopleFrom(found.reply, name, schools).filter((p) => p.school !== null), family, schools);
-  }
+  const alumni = schools.length > 0 ? await findAlumni(search, name, family, schools) : [];
+  if (alumni === null) return null;
   if (alumni.length > 0) return { schools, alumni, team: [] };
   const team = await search(teamQuery(name, family));
   if (!team.ok) return null;

@@ -28,7 +28,8 @@ export function profileUrl(raw: unknown): string | null {
   try {
     const url = new URL(raw);
     const onLinkedIn = url.hostname === "linkedin.com" || url.hostname.endsWith(".linkedin.com");
-    return url.protocol === "https:" && onLinkedIn && /^\/in\/[^/]+\/?$/.test(url.pathname) ? `https://www.linkedin.com${url.pathname}` : null;
+    // One form a profile, so a link with a trailing slash or other capitals is the same person (review, 2026-11-29)
+    return url.protocol === "https:" && onLinkedIn && /^\/in\/[^/]+\/?$/.test(url.pathname) ? `https://www.linkedin.com${url.pathname.replace(/\/$/, "").toLowerCase()}` : null;
   } catch {
     return null;
   }

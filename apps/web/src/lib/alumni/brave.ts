@@ -3,7 +3,8 @@
 
 export const BRAVE_ENDPOINT = "https://api.search.brave.com/res/v1/web/search";
 const RESULTS = 20;
-/** Two requests run one after the other inside the route's 30 seconds (review, 2026-11-29) */
+/** The school searches run together, then the team search after them: two rounds inside the route's 30 seconds
+ *  (review, 2026-11-29; one search a school since 做法1) */
 const TIMEOUT_MS = 10_000;
 
 export type SearchResult = { ok: true; reply: unknown } | { ok: false; reason: "rate_limited" | "unavailable" };

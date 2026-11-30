@@ -1,7 +1,7 @@
 // SYNTHETIC database and search replies; nothing here calls Brave or Supabase.
 import { describe, expect, it, vi } from "vitest";
 import { braveSearch, BRAVE_ENDPOINT, type Search } from "./brave";
-import { ALUMNI_ERRORS, handleAlumniRequest, TAKE_ALUMNI_RUN_RPC, type AlumniDb } from "./handle";
+import { ALUMNI_ERRORS, ALUMNI_MAX, handleAlumniRequest, TAKE_ALUMNI_RUN_RPC, type AlumniDb } from "./handle";
 
 const RESUME = "EDUCATION\nThe University of Chicago Chicago, IL\nM.A. Sep 2025 – Jul 2027 (Expected)\nSKILLS\nSQL";
 const result = (name: string, line: string) => ({ title: `${name} - ${line} | LinkedIn`, url: `https://www.linkedin.com/in/${name.replace(/\s/g, "").toLowerCase()}`, description: line });
@@ -52,6 +52,65 @@ describe("handleAlumniRequest: alumni first, the team only when there are none (
     const search = ok([]);
     await ask(db, search);
     expect(vi.mocked(search).mock.calls[0][0]).toContain('"Columbia Business School"');
+  });
+});
+
+describe("handleAlumniRequest: one search a school, so each school gets its own results (user, 2026-11-29, 做法1)", () => {
+  const TWO = { resume_text: RESUME, schools: ["University of Chicago", "Chinese University of Hong Kong"] };
+  const bySchool = (replies: Record<string, unknown[] | "fail">): Search =>
+    vi.fn(async (q: string) => {
+      const key = Object.keys(replies).find((k) => q.includes(`"${k}"`));
+      const r = key ? replies[key] : [];
+      return r === "fail" ? { ok: false as const, reason: "unavailable" as const } : { ok: true as const, reply: { web: { results: r } } };
+    });
+
+  it("asks once for each school, together, and merges the people found", async () => {
+    const search = bySchool({
+      "University of Chicago": [result("Jane Doe", "Product Manager at Databricks · University of Chicago")],
+      "Chinese University of Hong Kong": [result("Ann Lee", "Engineer at Databricks · Chinese University of Hong Kong")],
+    });
+    const answer = await ask(fakeDb({ profile: TWO }).db, search);
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(search).mock.calls.map((c) => c[0]).every((q) => !q.includes(" OR "))).toBe(true);
+    expect(answer.body).toMatchObject({ alumni: [{ name: "Jane Doe" }, { name: "Ann Lee" }], team: [] });
+  });
+
+  it("lists a person found by two searches once", async () => {
+    const both = result("Jane Doe", "Product Manager at Databricks · University of Chicago · Chinese University of Hong Kong");
+    const search = bySchool({ "University of Chicago": [both], "Chinese University of Hong Kong": [both] });
+    expect(((await ask(fakeDb({ profile: TWO }).db, search)).body as { alumni: unknown[] }).alumni).toHaveLength(1);
+  });
+
+  it("keeps at most six people, three shown and three behind Show more", async () => {
+    const many = (school: string) => Array.from({ length: 5 }, (_, i) => result(`P${school.length} N${i}`, `Analyst at Databricks · ${school}`));
+    const search = bySchool({ "University of Chicago": many("University of Chicago"), "Chinese University of Hong Kong": many("Chinese University of Hong Kong") });
+    const alumni = ((await ask(fakeDb({ profile: TWO }).db, search)).body as { alumni: { school: string }[] }).alumni;
+    expect(alumni).toHaveLength(ALUMNI_MAX);
+    // Both schools keep a share, not the first school's five and one more
+    expect(alumni.filter((p) => p.school === "University of Chicago")).toHaveLength(3);
+  });
+
+  it("uses the searches that worked when one fails, and fails only when all do", async () => {
+    const half = bySchool({ "University of Chicago": "fail", "Chinese University of Hong Kong": [result("Ann Lee", "Engineer at Databricks · Chinese University of Hong Kong")] });
+    expect((await ask(fakeDb({ profile: TWO }).db, half)).body).toMatchObject({ alumni: [{ name: "Ann Lee" }] });
+    const none = bySchool({ "University of Chicago": "fail", "Chinese University of Hong Kong": "fail" });
+    expect((await ask(fakeDb({ profile: TWO }).db, none)).status).toBe(502);
+  });
+
+  it("fails, rather than showing the team, when a school search failed and the rest found nobody", async () => {
+    const search = bySchool({ "University of Chicago": "fail", "Chinese University of Hong Kong": [] });
+    expect((await ask(fakeDb({ profile: TWO }).db, search)).status).toBe(502);
+    expect(search).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks the first three schools alone and the rest in one search", async () => {
+    const six = { resume_text: RESUME, schools: ["School One", "School Two", "School Three", "School Four", "School Five", "School Six"] };
+    const search = ok([]);
+    await ask(fakeDb({ profile: six }).db, search);
+    const queries = vi.mocked(search).mock.calls.map((c) => c[0]);
+    // Four school searches, then the team, since nobody was found
+    expect(queries).toHaveLength(5);
+    expect(queries[3]).toContain('"School Four" OR "School Five" OR "School Six"');
   });
 });
 
