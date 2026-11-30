@@ -41,6 +41,26 @@ describe("htmlToText", () => {
   it("turns paragraphs into lines, strips tags, decodes entities", () => {
     expect(htmlToText('A &amp; B<p>See <a href="https://x.io">x.io</a> &#x27;now&#x27;')).toBe("A & B\nSee x.io 'now'");
   });
+  it("folds a run of white space that holds a line break into one line break, and keeps the others", () => {
+    expect(htmlToText("a \r\n \u2003\n\n b")).toBe("a\nb");
+    expect(htmlToText("a\r\rb")).toBe("a\r\rb");
+    expect(htmlToText("a\u00a0\u00a0b  c")).toBe("a\u00a0\u00a0b c");
+  });
+  it("strips a tag from its first < to the next >", () => {
+    expect(htmlToText("<a<b>c")).toBe("c");
+    expect(htmlToText("<>x")).toBe("<>x");
+    expect(htmlToText("a < b and c > d")).toBe("a d");
+    expect(htmlToText("x < y")).toBe("x < y");
+  });
+  it("stays linear on long runs a comment could hold, each about 50,000 characters, in under 100 ms", () => {
+    // The old patterns took 1.8 to 5.3 s on each of these.
+    for (const s of ["\r".repeat(50000), "\u00a0".repeat(50000), "\u2003".repeat(50000), " \r".repeat(25000),
+      "<".repeat(50000), "< ".repeat(25000)]) {
+      const t0 = performance.now();
+      htmlToText(s);
+      expect(performance.now() - t0).toBeLessThan(100);
+    }
+  });
 });
 
 describe("parseHeader", () => {
