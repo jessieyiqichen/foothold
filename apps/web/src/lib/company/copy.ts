@@ -5,6 +5,8 @@ export const COMPANY_COPY = {
   loadFailed: "This company didn't load, check your connection and try again",
   notFound: "This company couldn't be found, go back to your list and try another",
   roleNoPage: "This role has no company page yet, open the posting instead",
+  roleNoPageFind: "This role has no company page yet, find it on Jobs, where its title opens the posting",
+  backToJobs: "Back to Jobs",
   openPosting: "Open the posting",
   tryAgain: "Try again",
 
@@ -35,3 +37,8 @@ export const aboutLine = (title: string): string => `${COMPANY_COPY.aboutRole}: 
 
 /** The header's key for a signed-out visitor. */
 export const SIGN_IN_LABEL = "Sign in";
+
+/** What a page with nothing to show says (design review, 2026-12-01): a signed-out visitor who opens such a role by its
+ *  address gets no posting link (fh_public_posting has none), so it is told where the role's link is instead. */
+export const missingMessage = (byRole: boolean, hasPosting: boolean): string =>
+  !byRole ? COMPANY_COPY.notFound : hasPosting ? COMPANY_COPY.roleNoPage : COMPANY_COPY.roleNoPageFind;

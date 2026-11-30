@@ -3,7 +3,10 @@
 import { useSessionDb } from "@/components/auth/useSessionDb";
 import { OutLink } from "@/components/cards/CardParts";
 import { Button } from "@/components/ui/Button";
-import { COMPANY_COPY } from "@/lib/company/copy";
+import Link from "next/link";
+import { COMPANY_COPY, missingMessage } from "@/lib/company/copy";
+import { MATCHES_PATH } from "@/lib/matches/constants";
+import { LINK_SMALL } from "@/components/ui/styles";
 import { fitWarnings } from "@/lib/company/fit";
 import { mustHaveRows } from "@/lib/company/mustHaves";
 import { glanceCells } from "@/lib/company/glance";
@@ -144,11 +147,14 @@ function Failed({ message, onRetry }: { message: string; onRetry: () => void }) 
   );
 }
 
+/** Nothing to show: the posting when there is a link, and always the way back to Jobs (design review, 2026-12-01: a
+ *  signed-out visitor who opened such a role by its address had neither). */
 function Missing({ byRole, postingUrl }: { byRole: boolean; postingUrl: string | null }) {
   return (
     <div className="flex flex-col items-start gap-3">
-      <p role="alert" className="font-bold text-ink">{byRole ? COMPANY_COPY.roleNoPage : COMPANY_COPY.notFound}</p>
+      <p role="alert" className="font-bold text-ink">{missingMessage(byRole, postingUrl !== null)}</p>
       {byRole && postingUrl && <OutLink href={postingUrl}>{COMPANY_COPY.openPosting}</OutLink>}
+      <Link href={MATCHES_PATH} className={LINK_SMALL}>{COMPANY_COPY.backToJobs}</Link>
     </div>
   );
 }
