@@ -64,3 +64,18 @@ export function stageCounts(cards: readonly SavedCard[]): StageCounts {
 /** One stage, or every one for null. */
 export const filterByStage = (cards: readonly SavedCard[], stage: Stage | null): SavedCard[] =>
   (stage === null ? [...cards] : cards.filter((card) => card.decision === stage));
+
+/** The row as the database will keep it after a stage change (the trigger in 20261130100000_foothold_tracker.sql):
+ *  a new stage moves decidedAt and clears the reminder; the reason only on Closed; Reached out starts the clock and
+ *  Saved clears it. The row keeps its place on the page, so nothing jumps. */
+export function applyStage(card: SavedCard, stage: Stage, reason: ClosedReason | null, now: Date): SavedCard {
+  const changed = stage !== card.decision;
+  const at = now.toISOString();
+  const reachedOutAt = stage === "saved" ? null : stage === "reached_out" ? card.reachedOutAt ?? at : card.reachedOutAt;
+  return {
+    ...card, decision: stage, closedReason: stage === "closed" ? reason : null, reachedOutAt,
+    decidedAt: changed ? at : card.decidedAt, remindAt: changed ? null : card.remindAt,
+  };
+}
+
+export const applyReminder = (card: SavedCard, at: Date): SavedCard => ({ ...card, remindAt: at.toISOString() });

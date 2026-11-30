@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SavedCard } from "../cards/types";
 import {
-  CLOSED_REASONS, filterByStage, FOLLOW_UP_DAYS, needsYou, needsYouLine, remindAt, stageCounts, stageLabel, trackerGroups, TRACKER_STAGES,
+  applyReminder, applyStage, CLOSED_REASONS, filterByStage, FOLLOW_UP_DAYS, needsYou, needsYouLine, remindAt, stageCounts, stageLabel, trackerGroups, TRACKER_STAGES,
 } from "./stages";
 
 const NOW = new Date("2026-11-29T15:00:00Z");
@@ -77,5 +77,31 @@ describe("the stage filter", () => {
   it("keeps one stage, or everything for null", () => {
     expect(filterByStage(cards, "saved").map((c) => c.companyId)).toEqual([1, 4]);
     expect(filterByStage(cards, null)).toHaveLength(4);
+  });
+});
+
+describe("applyStage: the row as the database will keep it (the trigger in 20261130100000_foothold_tracker.sql)", () => {
+  it("moves the date and clears the reminder when the stage changes, and starts the clock on Reached out", () => {
+    const saved = card(1, { remindAt: daysAgo(-3) });
+    expect(applyStage(saved, "reached_out", null, NOW)).toMatchObject({ decision: "reached_out", decidedAt: NOW.toISOString(), reachedOutAt: NOW.toISOString(), remindAt: null, closedReason: null });
+  });
+
+  it("keeps the reached-out date further along, and clears it back at Saved", () => {
+    const reached = card(1, { decision: "reached_out", reachedOutAt: daysAgo(9) });
+    expect(applyStage(reached, "replied", null, NOW).reachedOutAt).toBe(daysAgo(9));
+    expect(applyStage(reached, "saved", null, NOW).reachedOutAt).toBeNull();
+  });
+
+  it("keeps the reason only on Closed, and leaves the date alone when the stage is the same", () => {
+    const closed = applyStage(card(1, { decision: "replied" }), "closed", "turned_down", NOW);
+    expect(closed).toMatchObject({ decision: "closed", closedReason: "turned_down" });
+    const reasonOnly = applyStage({ ...closed, decidedAt: daysAgo(2) }, "closed", "passed", NOW);
+    expect(reasonOnly).toMatchObject({ closedReason: "passed", decidedAt: daysAgo(2) });
+    expect(applyStage(closed, "offer", null, NOW).closedReason).toBeNull();
+  });
+
+  it("sets a reminder without touching anything else", () => {
+    const reached = card(1, { decision: "reached_out", reachedOutAt: daysAgo(9) });
+    expect(applyReminder(reached, new Date("2026-12-06T15:00:00Z"))).toEqual({ ...reached, remindAt: "2026-12-06T15:00:00.000Z" });
   });
 });
