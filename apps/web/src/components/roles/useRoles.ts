@@ -51,9 +51,7 @@ export function useRoles(filters: RoleFilters, version: string, withDb: WithDb, 
         if (live) setFacets(result.ok ? result.value : null);
       });
     }
-    return () => {
-      live = false;
-    };
+    return () => { live = false; };
     // `filters` is read through `version`, which changes whenever they do
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, attempt, withDb]);
@@ -75,6 +73,5 @@ export function useRoles(filters: RoleFilters, version: string, withDb: WithDb, 
       : now));
   }, [state, more, withDb, filters, load]);
 
-  const refreshing = state.kind === "ready" && state.version !== version;
-  return { state, facets, more, refreshing, retry, showMore };
+  return { state, facets, more, refreshing: state.kind === "ready" && state.version !== version, retry, showMore };
 }
