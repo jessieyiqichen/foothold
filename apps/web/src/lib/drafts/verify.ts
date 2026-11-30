@@ -76,8 +76,31 @@ function askProblems(body: string, roles: readonly string[]): string[] {
   return problems;
 }
 
-function voiceProblems(body: string): string[] {
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Words after a role's title that make it name the role, not a person: "the Product Manager role". */
+const ROLE_NOUNS = "role|roles|position|opening|job|team|posting|opportunity|interview|candidate|candidates|hiring|work|track|program";
+
+/** The role's own title used as who the writer is (v2 walkthrough, 2026-11-30: "I'm a ... student ... and the Product
+ *  Manager for this role" passed the job-word check): in a sentence about the writer, the title after "I'm", "I am",
+ *  "be" or "and", with "the", "your", "a" or "an" before it and no role word after it. */
+export function roleClaim(body: string, roles: readonly string[]): string | null {
+  const sentences = body.split(/(?<=[.!?])\s+/).filter((s) => /\bI(?:'m|\s+am|\s+could|\s+would|'d)?\b/.test(s));
+  for (const title of roles) {
+    for (const name of roleNames(title)) {
+      const claim = new RegExp(`\\b(?:I'm|I am|be|and)\\s+(?:(?:the|your)(?:\\s+next)?|an?)\\s+${escapeRe(name)}\\b(?!\\s+(?:${ROLE_NOUNS})\\b)`, "i");
+      for (const sentence of sentences) {
+        const found = claim.exec(normal(sentence));
+        if (found) return found[0];
+      }
+    }
+  }
+  return null;
+}
+
+function voiceProblems(body: string, roles: readonly string[] = []): string[] {
   const problems: string[] = [];
+  const own = roleClaim(body, roles);
+  if (own) problems.push(`the body calls the writer "${own.replace(/^and\s+/i, "")}"; the writer is the applicant, not the person in the role; describe them only as the resume does (a student, an intern)`);
   const claim = OWN_TITLE.exec(body);
   if (claim) problems.push(`the body calls the writer "${claim[0].replace(/^[.!?]\s+/, "").trim()}"; describe them only as the resume does (a student, an intern)`);
   const text = normal(body);
@@ -136,7 +159,7 @@ export function checkDraft(d: DraftText, sources: { resume: string; company: str
   }
   if (ADDRESS_OR_LINK.test(d.body)) problems.push("the body must not contain an email address or a link");
   if (PHONE.test(d.body)) problems.push("the body must not contain a phone number");
-  problems.push(...askProblems(d.body, sources.roles ?? []), ...readingProblems(d, sources.company), ...voiceProblems(d.body), ...humanProblems(d.body, sources.allow ?? sources.roles ?? []));
+  problems.push(...askProblems(d.body, sources.roles ?? []), ...readingProblems(d, sources.company), ...voiceProblems(d.body, sources.roles ?? []), ...humanProblems(d.body, sources.allow ?? sources.roles ?? []));
   if (d.resumeQuote.length > CHARS.quote || d.companyQuote.length > CHARS.quote) problems.push(`a quote is longer than ${CHARS.quote} characters`);
   if (!quotedIn(d.resumeQuote, sources.resume)) problems.push("the resume quote is not word for word in the resume");
   if (!quotedIn(d.companyQuote, sources.company)) problems.push("the company quote is not word for word in the company description");

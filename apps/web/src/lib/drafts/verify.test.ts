@@ -101,6 +101,29 @@ describe("checkDraft: who the writer says they are, and stock phrases", () => {
       expect(problems(claim).some((p) => p.startsWith("the body calls the writer"))).toBe(true);
     }
   });
+  // The v2 walkthrough (2026-11-30): "I'm a computer science and economics student ... and the Product Manager for this
+  // role" passed, because the claim was the role's own title, not one of the usual job words
+  const withRole = (body: string) => checkDraft({ ...base, body: `${base.body}. ${body}` }, { resume, company, roles: ["Product Manager"] });
+  it("refuses the role's own title claimed as the writer's", () => {
+    for (const claim of [
+      "I'm a computer science and economics student at Northfield University and the Product Manager for this role.",
+      "I'm the Product Manager you are looking for.",
+      "I am your next Product Manager.",
+      "I could be the Product Manager for this team.",
+    ]) {
+      expect(withRole(claim).some((p) => p.startsWith("the body calls the writer")), claim).toBe(true);
+    }
+  });
+  it("keeps the role's title when it names the role, not the writer", () => {
+    for (const ok of [
+      "I'm applying for the Product Manager role at Mercor.",
+      "I'd like to hear how the Product Manager team works.",
+      "The Product Manager posting asks for user research, which I did for 12 interviews.",
+      "I'm a student, and the Product Manager opening fits what I did as an intern.",
+    ]) {
+      expect(withRole(ok).filter((p) => p.startsWith("the body calls the writer")), ok).toEqual([]);
+    }
+  });
   it("keeps a title in a true frame: an intern, a student, a role at the company", () => {
     for (const ok of ["As a PM intern at Droi I shipped", "I am a master's student who interned as a product manager.", "Your product manager role caught my eye"]) {
       expect(problems(ok)).toEqual([]);

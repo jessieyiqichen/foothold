@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/Button";
+import { TAG_STATUS } from "@/components/ui/styles";
 import type { Decision } from "@/lib/cards/constants";
 import { COMPANY_COPY } from "@/lib/company/copy";
 import { actionsView } from "@/lib/tracker/sent";
@@ -12,9 +13,9 @@ export function CompanyActions({ decision, busy, error, onDecide, quiet = false 
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         {kept && (
-          <span className="bg-tile-mustard px-2 py-1 font-mono text-note text-ink">
-            {tag}
-          </span>
+          // A status is a green tile everywhere (docs/design-system.md, "Tags"); mustard is the primary key's alone. The v2
+          // walkthrough (2026-11-30) found it mustard here and green on Saved
+          <span className={TAG_STATUS}>{tag}</span>
         )}
         {!kept && <Button variant={quiet ? "secondary" : "primary"} onClick={() => onDecide("saved")} disabled={busy}>{busy ? COMPANY_COPY.deciding : COMPANY_COPY.save}</Button>}
         {offerReached && <Button variant="secondary" onClick={() => onDecide("reached_out")} disabled={busy}>{COMPANY_COPY.reachedOut}</Button>}
