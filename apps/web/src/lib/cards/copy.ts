@@ -38,6 +38,8 @@ export const CARDS_COPY = {
   emptyTitle: "That's everyone for today",
   emptyLine: "No more companies fit you today, see every role while new ones come in",
   allRoles: "All roles",
+  savedTag: "Saved",
+  openTracker: "Open in Tracker",
 
   doneOutreach: "companies saved or reached out to",
   doneLooked: "companies looked at",

@@ -7,14 +7,16 @@ import { CARDS_COPY, decidedLine } from "@/lib/cards/copy";
 import { decide, loadToday, undecide } from "@/lib/cards/remote";
 import type { CompanyCard } from "@/lib/cards/types";
 import { TODAY_STEP, TODAY_MAX } from "@/lib/company/today";
+import { keepSaved, type Kept } from "@/lib/cards/keptToday";
 
 export type TodayListState =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
   | { kind: "ready"; cards: CompanyCard[] };
 
-/** Today's companies as one list (user, 2026-11-21): the best five the person has not decided on. Saving or "Not for
- *  me" takes a company off and the next one fills its place; Undo brings it back; "Show five more" lengthens the list. */
+/** Today's companies as one list (user, 2026-11-21): the best five the person has not decided on. "Not for me" takes a
+ *  company off and the next one fills its place, Undo brings it back; "Show five more" lengthens the list. Save keeps
+ *  the company in its place with a Saved tag (user, 2026-11-30, option A), and Remove takes the save back. */
 export function useTodayList(withDb: WithDb, enabled: boolean) {
   const [state, setState] = useState<TodayListState>({ kind: "loading" });
   const [limit, setLimit] = useState(TODAY_STEP);
@@ -22,6 +24,8 @@ export function useTodayList(withDb: WithDb, enabled: boolean) {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ card: CompanyCard; decision: Decision } | null>(null);
+  // Companies saved during this visit, kept on the list where they were
+  const [kept, setKept] = useState<Kept<CompanyCard>[]>([]);
 
   // Every read takes a number; only the newest one's answer is shown, so a slow earlier read never overwrites a later
   // one (review, 2026-11-21: Save and then "Show five more" could shrink the list back to five)
@@ -58,8 +62,29 @@ export function useTodayList(withDb: WithDb, enabled: boolean) {
     const result = await withDb(CARDS_COPY.decideFailed, (db) => decide(db, card.companyId, decision));
     setBusy(null);
     if (!result.ok) return setError(result.message);
+    if (decision === "saved") {
+      setKept((now) => {
+        const shown = state.kind === "ready" ? keepSaved(state.cards, now) : [];
+        const index = Math.max(0, shown.findIndex((c) => c.companyId === card.companyId));
+        return [...now.filter((k) => k.card.companyId !== card.companyId), { card, index }];
+      });
+      setUndo(null);
+      return;
+    }
     setUndo({ card, decision });
     setState((now) => (now.kind === "ready" ? { kind: "ready", cards: now.cards.filter((c) => c.companyId !== card.companyId) } : now));
+    await load();
+  }, [busy, withDb, load, state]);
+
+  /** Remove on a card saved here: the save is taken back and the card goes back to being one of today's. */
+  const unsave = useCallback(async (card: CompanyCard) => {
+    if (busy !== null) return;
+    setBusy(card.companyId);
+    setError(null);
+    const result = await withDb(CARDS_COPY.undoFailed, (db) => undecide(db, card.companyId));
+    setBusy(null);
+    if (!result.ok) return setError(result.message);
+    setKept((now) => now.filter((k) => k.card.companyId !== card.companyId));
     await load();
   }, [busy, withDb, load]);
 
@@ -74,7 +99,9 @@ export function useTodayList(withDb: WithDb, enabled: boolean) {
 
   const fiveMore = useCallback(() => setLimit((n) => Math.min(n + TODAY_STEP, TODAY_MAX)), []);
   const canShowMore = state.kind === "ready" && state.cards.length === limit && limit < TODAY_MAX;
+  const shown = state.kind === "ready" ? keepSaved(state.cards, kept) : [];
+  const keptIds = new Set(kept.map((k) => k.card.companyId));
   const undoMessage = undo ? decidedLine(undo.decision, undo.card.name) : null;
   const dismissUndo = useCallback(() => setUndo(null), []);
-  return { state, busy, error, retry, choose, undoLast, undoMessage, dismissUndo, fiveMore, canShowMore };
+  return { state, shown, keptIds, busy, error, retry, choose, unsave, undoLast, undoMessage, dismissUndo, fiveMore, canShowMore };
 }
