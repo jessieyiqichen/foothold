@@ -98,7 +98,7 @@ export function parseHeader(text: string): { companyName: string; title: string 
 }
 
 const LOOSE_NAME_MAX = 60;
-/** A first line without "|": "DuckDuckGo - we are looking…", "Acme is hiring a…", "telli (YF F24) - …". The company
+/** A first line without "|": "DuckDuckGo - we are looking...", "Acme is hiring a...", "telli (YF F24) - ...". The company
  *  is what comes before " is hiring", " - " or " (". Null when that part is empty, too long, or has no letter. */
 function looseHeader(first: string): { companyName: string; title: null; location: null } | null {
   const cut = first.search(/\s+(is|are)\s+hiring\b|\s+[-\u2013\u2014]\s+|\s*\(/i);
