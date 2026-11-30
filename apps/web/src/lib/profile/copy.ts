@@ -11,7 +11,7 @@ const PASTE_INSTEAD = "paste your resume as text below instead";
  *  (copy.test.ts). The limits are read from the constants so a line never disagrees with the check behind it. */
 export const PROFILE_COPY = {
   title: "Your profile",
-  intro: "Add your resume to see the skills roles are matched on",
+  intro: "What Foothold knows about you, and where each part came from",
   loading: "Loading your profile…",
   tryAgain: "Try again",
 
@@ -74,6 +74,7 @@ export const PROFILE_COPY = {
   tooManyFamilies: `That would be more than ${MAX_FAMILIES_WORD}, take one off to pick another`,
   familiesFailed: "That didn't save and your picks are as they were, check your connection and try again",
   levelsFailed: "That filter didn't save and your matches are as they were, check your connection and try again",
+  indexTitle: "On this page",
   pitchTitle: "Your one line",
   pitchIntro: "Who you are and what you want, in your own words: every message Foothold drafts opens from it",
   pitchLabel: "One line about you",
