@@ -11,16 +11,23 @@ export type CompaniesState = { kind: "loading" } | { kind: "failed"; message: st
 
 /** The companies for the filters, read again when they change (the old rows stay, dimmed, until the new ones come),
  *  and "Show more". Only the newest read's answer is shown. */
-export function useCompanies(filters: CompanyFilters, withDb: WithDb, enabled: boolean) {
-  const [state, setState] = useState<CompaniesState>({ kind: "loading" });
-  const [shownFor, setShownFor] = useState<string | null>(null);
+/** `initial`: the first page the server already has for these filters (a signed-out visitor's default Companies,
+ *  lib/public/cached.ts); shown at once and not read again until the filters change. */
+export function useCompanies(filters: CompanyFilters, withDb: WithDb, enabled: boolean, initial: CompaniesPage | null = null) {
+  const key = JSON.stringify(filters);
+  const [state, setState] = useState<CompaniesState>(initial ? { kind: "ready", page: initial, asked: COMPANIES_PAGE_SIZE } : { kind: "loading" });
+  const [shownFor, setShownFor] = useState<string | null>(initial ? key : null);
+  const served = useRef(initial !== null);
   const [more, setMore] = useState<"loading" | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify(filters);
   const latest = useRef(0);
 
   useEffect(() => {
     if (!enabled) return;
+    if (served.current) {
+      served.current = false;
+      return;
+    }
     const mine = ++latest.current;
     withDb(COMPANIES_COPY.loadFailed, (db) => loadCompanies(db, filters, 0)).then((r) => {
       if (mine !== latest.current) return;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { addPage } from "@/lib/matches/remote";
 import type { MatchesPage } from "@/lib/matches/types";
@@ -23,18 +23,25 @@ export type RolesState =
  *  a profile). */
 /** `levels`: the profile's, which decide whether roles needing years are hidden by default (the server reads a missing
  *  p_hide_years as off). A signed-out visitor has none. */
-export function useRoles(filters: RoleFilters, version: string, withDb: WithDb, mode: "mine" | "public" = "mine", levels: readonly string[] = []) {
+/** `initial`: the first page the server already has (a signed-out visitor's unfiltered Jobs, lib/public/cached.ts); it is
+ *  shown at once and not read again until the filters change. */
+export function useRoles(filters: RoleFilters, version: string, withDb: WithDb, mode: "mine" | "public" = "mine", levels: readonly string[] = [], initial: MatchesPage | null = null) {
   const load = useCallback(
     (db: Parameters<typeof loadRoles>[0], f: RoleFilters, offset: number) => (mode === "public" ? loadPublicRoles(db, f, offset) : loadRoles(db, f, offset, levels)),
     [mode, levels],
   );
-  const [state, setState] = useState<RolesState>({ kind: "loading" });
+  const [state, setState] = useState<RolesState>(initial ? { kind: "ready", page: initial, asked: ROLES_PAGE_SIZE, version } : { kind: "loading" });
+  const served = useRef(initial !== null);
   const [facets, setFacets] = useState<Facets | null>(null);
   const [more, setMore] = useState<"loading" | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
+    if (served.current) {
+      served.current = false;
+      return;
+    }
     withDb(MATCHES_COPY.loadFailed, (db) => load(db, filters, 0)).then((result) => {
       if (!live) return;
       setMore(null);

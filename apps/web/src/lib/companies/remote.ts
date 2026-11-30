@@ -41,13 +41,20 @@ export async function loadCompanies(db: CompaniesDb, f: CompanyFilters, offset: 
   try {
     const { data, error } = await rpcWithRetry(db, COMPANIES_RPC, companiesArgs(f, offset));
     if (error) throw new Error(error.message);
-    if (!Array.isArray(data)) throw new Error("the answer was not a list");
-    const rows = data.map(rowToCompany).filter((r): r is CompanyRow => r !== null);
-    if (rows.length < data.length) console.error(`Foothold: left out ${data.length - rows.length} rows from ${COMPANIES_RPC} that could not be read`);
-    const total = whole(isRecord(data[0]) ? data[0].total : 0) ?? rows.length;
-    return ok({ rows, total: Math.max(total, rows.length) });
+    const page = readCompaniesPage(data);
+    if (!page) throw new Error("the answer was not a list");
+    return ok(page);
   } catch (cause) {
     console.error(`Foothold: could not load ${COMPANIES_RPC}: ${cause instanceof Error ? cause.message : String(cause)}`);
     return fail(COMPANIES_COPY.loadFailed);
   }
+}
+
+/** fh_companies_list's answer as a page, checked row by row; null when it is not a list. Also reads the cached first page. */
+export function readCompaniesPage(data: unknown): CompaniesPage | null {
+  if (!Array.isArray(data)) return null;
+  const rows = data.map(rowToCompany).filter((r): r is CompanyRow => r !== null);
+  if (rows.length < data.length) console.error(`Foothold: left out ${data.length - rows.length} rows from ${COMPANIES_RPC} that could not be read`);
+  const total = whole(isRecord(data[0]) ? data[0].total : 0) ?? rows.length;
+  return { rows, total: Math.max(total, rows.length) };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSessionDb } from "@/components/auth/useSessionDb";
 import { Button } from "@/components/ui/Button";
 import { EmptySheet } from "@/components/ui/EmptySheet";
@@ -11,6 +11,7 @@ import { leadSentence } from "@/lib/cards/trim";
 import { companyHref } from "@/lib/company/constants";
 import { BACKERS, COMPANY_SORTS, STAGE_GROUPS, type CompanySort, type StageGroup } from "@/lib/companies/constants";
 import { companiesIntro, COMPANIES_COPY, companiesCount, newestLine, openRolesCount } from "@/lib/companies/copy";
+import { readCompaniesPage } from "@/lib/companies/remote";
 import type { CompanyFilters, CompanyRow } from "@/lib/companies/types";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
 import { SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
@@ -22,8 +23,11 @@ const SORT_LABEL: Record<CompanySort, string> = { recent: COMPANIES_COPY.recent,
 
 /** Companies (`/companies`, user 2026-11-21): every company, open to signed-out visitors. Search, stage, who backs them,
  *  hiring now, and the order; signed in, it starts in the order that fits the person. Each row opens the company page. */
-export function CompaniesScreen() {
+/** `publicStart`: set by the server when it saw a signed-out visitor (speed work, 2026-11-30): the list starts at once
+ *  instead of waiting for Clerk, from the server's cached first page when it has one. */
+export function CompaniesScreen({ publicStart = null }: { publicStart?: { rows: unknown[] | null } | null } = {}) {
   const { isLoaded, userId, withDb } = useSessionDb();
+  const initial = useMemo(() => (publicStart?.rows ? readCompaniesPage(publicStart.rows) : null), [publicStart]);
   const [filters, setFilters] = useState<Omit<CompanyFilters, "sort">>({ query: "", stage: "", backer: "", hiring: true });
   const [typed, setTyped] = useState("");
   // Signed in, the list starts in the order that fits the person; a choice they make stands. Fit needs a resume, so a
@@ -31,7 +35,7 @@ export function CompaniesScreen() {
   const [chosen, setChosen] = useState<CompanySort | null>(null);
   const wanted = chosen ?? (userId ? "fit" : "recent");
   const sort: CompanySort = wanted === "fit" && !userId ? "recent" : wanted;
-  const { state, more, refreshing, retry, showMore } = useCompanies({ ...filters, sort }, withDb, isLoaded);
+  const { state, more, refreshing, retry, showMore } = useCompanies({ ...filters, sort }, withDb, isLoaded || publicStart !== null, initial);
 
   useEffect(() => {
     const t = setTimeout(() => setFilters((f) => (f.query === typed ? f : { ...f, query: typed })), SEARCH_DEBOUNCE_MS);

@@ -7,9 +7,11 @@ import { loadStats, type Stats } from "@/lib/public/remote";
 
 /** The live numbers on the signed-out Jobs page (borrowed from fastaijobs, user 2026-11-21): open roles, added this
  *  week, companies hiring. If they don't load, a quiet line says so and the list below still shows. */
-export function NumbersStrip({ withDb }: { withDb: WithDb }) {
-  const [stats, setStats] = useState<Stats | "failed" | null>(null);
+export function NumbersStrip({ withDb, initial = null }: { withDb: WithDb; initial?: Stats | null }) {
+  const [stats, setStats] = useState<Stats | "failed" | null>(initial);
   useEffect(() => {
+    // The server's cached numbers (lib/public/cached.ts) need no read of their own
+    if (initial) return;
     let live = true;
     withDb(PUBLIC_COPY.statsFailed, loadStats).then((r) => {
       if (live) setStats(r.ok ? r.value : "failed");
@@ -17,7 +19,7 @@ export function NumbersStrip({ withDb }: { withDb: WithDb }) {
     return () => {
       live = false;
     };
-  }, [withDb]);
+  }, [withDb, initial]);
 
   if (stats === "failed") return <p className="font-mono text-note text-muted">{PUBLIC_COPY.statsFailed}</p>;
   const cells: [number | null, string, string][] = [
