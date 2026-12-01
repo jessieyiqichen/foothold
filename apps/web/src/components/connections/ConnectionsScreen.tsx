@@ -3,10 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useSessionDb } from "@/components/auth/useSessionDb";
+import { useFillHeight } from "@/components/matches/useFillHeight";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { FOCUS } from "@/components/ui/styles";
 import { ALUMNI_FIRST_DAY } from "@/lib/alumni/copy";
 import { CONNECTIONS_COPY } from "@/lib/connections/copy";
 import { companyFromQuery } from "@/lib/connections/lists";
@@ -19,6 +18,8 @@ import { useCompanyPages } from "./useCompanyPages";
 import { useCompanySearch, type SearchState } from "./useCompanySearch";
 import { useSearchesLeft, type Budget } from "./useSearchesLeft";
 import { useTracked } from "./useTracked";
+import { ResultsPane, ResultsSheet } from "./Results";
+import { useDesktop } from "@/lib/useDesktop";
 
 const FIELD = "min-h-11 w-full max-w-xl border-2 border-ink bg-surface px-3 text-body text-ink focus-visible:outline-3 focus-visible:outline-focus";
 
@@ -38,8 +39,13 @@ export function ConnectionsScreen() {
   const [opened, setOpened] = useState<Opened[]>(() => (fromAddress === null ? [] : openOne([], fromAddress)));
   const [picked, setPicked] = useState<Tile[]>([]);
   const [full, setFull] = useState(false);
-  const openedArea = useRef<HTMLElement>(null);
-  const searchBox = useRef<HTMLInputElement>(null);
+  const resultsPane = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  // Split view from `lg`, as Jobs: the companies on the left and the results on the right, each scrolling on its own
+  // in a frame that fills the window; on a phone the results open in a sheet
+  const desktop = useDesktop();
+  const height = useFillHeight(frame, desktop);
+  const [sheetOpen, setSheetOpen] = useState(fromAddress !== null);
 
   const room = roomFor(budget);
   const press = (tile: Tile) => {
@@ -52,40 +58,38 @@ export function ConnectionsScreen() {
     spend(picked.length);
     setPicked([]);
     setFull(false);
-    // The cards open above the tiles: take the person there once they are drawn
-    requestAnimationFrame(() => openedArea.current?.focus());
+    // Take the person to the results: the right-hand column, or the sheet on a phone
+    if (desktop) requestAnimationFrame(() => resultsPane.current?.focus());
+    else setSheetOpen(true);
   };
 
   // The server saw a session the browser no longer has (signed out in another tab): say what the page is, as signed out
   if (isLoaded && userId === null) return <ConnectionsSignedOut />;
   const pickedIds = new Set(picked.map((p) => p.companyId));
   const searchedIds = new Set(opened.filter((o) => isSearched(opened, o.companyId)).map((o) => o.companyId));
-  // A closed card takes its focused Close key with it: focus goes back to the search box, at the top of the page
+  // A closed card takes its focused Close key with it: focus goes to the results' column (the sheet keeps its own)
   const close = (companyId: number) => {
     setOpened((now) => closeOne(now, companyId));
-    searchBox.current?.focus();
+    if (desktop) resultsPane.current?.focus();
   };
   const lookedFor = (companyId: number) => {
     setOpened((now) => startSearch(now, companyId));
     spend(1);
   };
-  return (
-    <div className="flex w-full flex-col gap-5">
-      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} />
-      <input ref={searchBox} type="search" value={search.typed} maxLength={100} aria-label={CONNECTIONS_COPY.searchLabel} placeholder={CONNECTIONS_COPY.searchPlaceholder}
+
+  // Opened only once the session is there: read before it, fh_company is asked as a signed-out visitor and refused
+  const results = signedIn && opened.length > 0 && (
+    <ul className="flex flex-col gap-4">
+      {opened.map((o) => (
+        <OpenedCompany key={o.companyId} withDb={withDb} companyId={o.companyId} searchNow={o.search}
+          onSearch={() => lookedFor(o.companyId)} onClose={() => close(o.companyId)} />
+      ))}
+    </ul>
+  );
+  const picker = (
+    <div className="flex flex-col gap-5">
+      <input type="search" value={search.typed} maxLength={100} aria-label={CONNECTIONS_COPY.searchLabel} placeholder={CONNECTIONS_COPY.searchPlaceholder}
         onChange={(e) => search.type(e.target.value)} className={FIELD} />
-      {/* Opened only once the session is there: read before it, fh_company is asked as a signed-out visitor and refused */}
-      {signedIn && opened.length > 0 && (
-        <section ref={openedArea} tabIndex={-1} aria-labelledby="connections-opened" className={`flex scroll-mt-8 flex-col gap-3 ${FOCUS}`}>
-          <SectionHeading id="connections-opened">{CONNECTIONS_COPY.openedTitle}</SectionHeading>
-          <ul className="flex flex-col gap-4">
-            {opened.map((o) => (
-              <OpenedCompany key={o.companyId} withDb={withDb} companyId={o.companyId} searchNow={o.search}
-                onSearch={() => lookedFor(o.companyId)} onClose={() => close(o.companyId)} />
-            ))}
-          </ul>
-        </section>
-      )}
       {search.search.kind !== "idle" ? (
         <Found state={search.search} stages={stages} pickedIds={pickedIds} searchedIds={searchedIds} onPress={press} onRetry={search.retry} />
       ) : pages.state.kind === "loading" ? <p role="status" className="text-body text-muted">{CONNECTIONS_COPY.loading}</p>
@@ -95,7 +99,32 @@ export function ConnectionsScreen() {
             pickedIds={pickedIds} searchedIds={searchedIds} onPress={press}
             more={pages.state.rows.length < pages.state.total ? { loading: pages.state.more === "loading", failed: pages.state.more === "failed", onPress: () => void pages.showMore() } : null} />
         )}
-      <PickBar picked={picked.length} budgetLine={budgetLine(budget)} notice={notice(budget, full, room)} onFind={find} onClear={() => { setPicked([]); setFull(false); }} />
+    </div>
+  );
+  const bar = (phone: boolean) => (
+    <PickBar picked={picked.length} budgetLine={budgetLine(budget)} notice={notice(budget, full, room)} onFind={find}
+      onClear={() => { setPicked([]); setFull(false); }} phone={phone ? { results: opened.length, onOpen: () => setSheetOpen(true) } : null} />
+  );
+
+  return (
+    <div className="flex w-full flex-col gap-5">
+      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} />
+      {desktop ? (
+        <div ref={frame} style={height ? { height } : undefined} className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6">
+          <div className="flex min-h-0 min-w-0 flex-col border-2 border-ink bg-page">
+            {/* Room on every side for a card's lift and hard shadow inside the scrolling column */}
+            <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 pr-4">{picker}</div>
+            {bar(false)}
+          </div>
+          <ResultsPane ref={resultsPane} count={opened.length}>{results}</ResultsPane>
+        </div>
+      ) : (
+        <>
+          {picker}
+          {bar(true)}
+          <ResultsSheet open={sheetOpen && opened.length > 0} count={opened.length} onClose={() => setSheetOpen(false)}>{results}</ResultsSheet>
+        </>
+      )}
     </div>
   );
 }

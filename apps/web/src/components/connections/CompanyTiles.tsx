@@ -33,13 +33,14 @@ interface Props {
   more: { loading: boolean; failed: boolean; onPress: () => void } | null;
 }
 
-/** The companies as poster cards (user, 2026-12-01, style 1): three across on a wide screen, two on a tablet, one on
- *  a phone. Each card is a key that stays pressed while picked. */
+/** The companies as poster cards (user, 2026-12-01, style 1): two across from a tablet up (on a wide screen they
+ *  share the width with the results, user's split view), one on a phone. Each card is a key that stays pressed while
+ *  picked. */
 export function CompanyTiles({ heading, tiles, pickedIds, searchedIds, onPress, more }: Props) {
   return (
     <section aria-labelledby="connections-tiles" className="flex flex-col gap-4">
       <SectionHeading id="connections-tiles">{heading}</SectionHeading>
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {tiles.map((tile) => (
           <li key={tile.companyId} className="flex">
             <PosterCard tile={tile} picked={pickedIds.has(tile.companyId)} searched={searchedIds.has(tile.companyId)} onPress={onPress} />

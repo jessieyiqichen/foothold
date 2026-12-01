@@ -30,7 +30,7 @@ export function ConnectionCard({ company, searchNow = false, onSearch, onClose }
   }, [pressed]);
   const ways = contactWays(card);
   return (
-    <li className={`${PRESSABLE_CARD} flex flex-col gap-3 border-2 border-ink bg-surface p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-start md:gap-x-10 md:p-5`}>
+    <li className={`${PRESSABLE_CARD} flex flex-col gap-3 border-2 border-ink bg-surface p-4 @2xl:grid @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @2xl:items-start @2xl:gap-x-10 @2xl:p-5`}>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-item font-black tracking-[-0.01em] break-words">
@@ -49,7 +49,7 @@ export function ConnectionCard({ company, searchNow = false, onSearch, onClose }
         {ways.founders && <OutLink href={ways.founders} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{CONNECTIONS_COPY.founders} ↗</OutLink>}
         {ways.website && <OutLink href={ways.website} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{CONNECTIONS_COPY.website} ↗</OutLink>}
       </div>
-      <div className="flex min-w-0 flex-col gap-2 md:border-l md:border-hairline md:pl-6">
+      <div className="flex min-w-0 flex-col gap-2 @2xl:border-l @2xl:border-hairline @2xl:pl-6">
         {ask === 0 ? (
           <Button variant="secondary" className={`${PRESSABLE_KEYS} self-start`} onClick={() => { setPressed(true); onSearch?.(); }}>
             {CONNECTIONS_COPY.lookForAlumni}<span className="sr-only"> at {card.name}</span>
