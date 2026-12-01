@@ -6,7 +6,7 @@ Before you start: sign in to the demo account on foothold.vercel.app, at 1440 wi
 Jobs, Thinking Machines Lab, Research, Model Behavior (`/roles/94967`), Tracker.
 Backup role: Prime Intellect, Applied Researcher, Scientific AI (`/roles/10634`). Both open on 2026-12-01; the nightly
 refresh closes roles a company takes down, so check both again the morning of the fair.
-Open Jobs at `/matches`, not `/jobs`: the old address redirects and drops the filters.
+Jobs lives at `/matches`; the old `/jobs` address redirects there and keeps its filters (fixed 2026-12-01).
 
 Lines in quotes are what to say. Lines in [brackets] are what to click. One sentence a screen is enough; let people
 click.
