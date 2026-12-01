@@ -7,16 +7,16 @@ import { WhoToWrite } from "@/components/company/WhoToWrite";
 import { Button } from "@/components/ui/Button";
 import { FOCUS, PRESSABLE_CARD, PRESSABLE_KEYS, PRESSABLE_LINK, TAG_STATUS } from "@/components/ui/styles";
 import { contactWays } from "@/lib/cards/contact";
-import type { PeopleCompany } from "@/lib/people/companies";
-import { PEOPLE_COPY } from "@/lib/people/copy";
+import type { ConnectionCompany } from "@/lib/connections/lists";
+import { CONNECTIONS_COPY } from "@/lib/connections/copy";
 
-/** One company on the People page: its name opens the company page (the whole card does, docs/design-system.md),
+/** One company on Connections: its name opens the company page (the whole card does, docs/design-system.md),
  *  where Write my first message is. Beside it, what the company page's Reach out card holds: the person who posted the
  *  role, as they published it, with where it was found; the founders' YC page or the website; and the same alumni
  *  search, run only when the person presses Look for alumni (one search a company while the tab is open, under the
  *  route's daily limits). Only the links, keys and the person's lines sit above the card's link (review, 2026-12-01:
  *  whole columns above it left most of the card dead to a click while it still lifted under the pointer). */
-export function PeopleCard({ company }: { company: PeopleCompany }) {
+export function ConnectionCard({ company }: { company: ConnectionCompany }) {
   const { card, stage, family, href } = company;
   const [ask, setAsk] = useState(0);
   const found = useRef<HTMLDivElement>(null);
@@ -32,16 +32,16 @@ export function PeopleCard({ company }: { company: PeopleCompany }) {
           <Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link>
         </h3>
         {stage && <span className={`${TAG_STATUS} self-start`}>{stage}</span>}
-        <p className="font-mono text-note text-muted">{PEOPLE_COPY.contact}</p>
+        <p className="font-mono text-note text-muted">{CONNECTIONS_COPY.contact}</p>
         {card.person ? <div className={`${PRESSABLE_KEYS} self-start`}><PersonLines person={card.person} /></div>
-          : <p className="text-body text-ink">{PEOPLE_COPY.noContact}</p>}
-        {ways.founders && <OutLink href={ways.founders} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{PEOPLE_COPY.founders} ↗</OutLink>}
-        {ways.website && <OutLink href={ways.website} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{PEOPLE_COPY.website} ↗</OutLink>}
+          : <p className="text-body text-ink">{CONNECTIONS_COPY.noContact}</p>}
+        {ways.founders && <OutLink href={ways.founders} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{CONNECTIONS_COPY.founders} ↗</OutLink>}
+        {ways.website && <OutLink href={ways.website} className={`${PRESSABLE_KEYS} self-start text-secondary`}>{CONNECTIONS_COPY.website} ↗</OutLink>}
       </div>
       <div className="flex min-w-0 flex-col gap-2 md:border-l md:border-hairline md:pl-6">
         {ask === 0 ? (
           <Button variant="secondary" className={`${PRESSABLE_KEYS} self-start`} onClick={() => setAsk(1)}>
-            {PEOPLE_COPY.findAlumni}<span className="sr-only"> at {card.name}</span>
+            {CONNECTIONS_COPY.findAlumni}<span className="sr-only"> at {card.name}</span>
           </Button>
         ) : (
           <div ref={found} tabIndex={-1} className={`${PRESSABLE_KEYS} ${FOCUS}`}>

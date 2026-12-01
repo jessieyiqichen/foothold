@@ -15,7 +15,7 @@ import { Tape } from "./art/Tape";
 const FRAME = "max-w-xl md:max-w-[100rem] md:px-8 lg:px-12";
 const WIDTHS = { narrow: FRAME, medium: FRAME, wide: FRAME };
 
-/** The shell, signed in or out (a signed-out visitor sees Jobs, People and Sign in): the wordmark on the left, taped on at a slight tilt with its shape (the one front-facing piece
+/** The shell, signed in or out (a signed-out visitor sees Jobs, Connections and Sign in): the wordmark on the left, taped on at a slight tilt with its shape (the one front-facing piece
  *  of the header), the navigation keys beside it, the account button on the right, an ink rule under them, then the
  *  page. Tape & Tile (user, 2026-11-13). */
 export function AppShell({ children, width = "narrow" }: { children: ReactNode; width?: keyof typeof WIDTHS }) {
@@ -40,7 +40,7 @@ export function AppShell({ children, width = "narrow" }: { children: ReactNode; 
         <div className="ml-auto flex min-w-9 items-center justify-center">
           <Show when="signed-in"><UserButton /></Show>
           <Show when="signed-out">
-            {/* A signed-out visitor (Jobs and People are open): sign in in a dialog and stay on this page */}
+            {/* A signed-out visitor (Jobs and Connections are open): sign in in a dialog and stay on this page */}
             <SignInButton mode="modal" forceRedirectUrl={HOME_PATH} signUpForceRedirectUrl={HOME_PATH}>
               <button type="button" className="keycap inline-flex min-h-10 items-center border-2 border-line bg-ink px-3 text-secondary font-bold text-surface focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus">
                 {SIGN_IN_LABEL}

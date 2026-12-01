@@ -10,7 +10,7 @@ import { isCurrentLink, NAV_LINKS, PUBLIC_NAV_LINKS, type NavLink } from "@/lib/
 /** The links themselves, as keys (Tape & Tile); `pathname` is null while it isn't known yet (prerender fallback). The
  *  page you are on is the key pressed in, in mustard, and `aria-current`: never colour alone. On a phone the four keys
  *  take a row of their own under the wordmark, each an equal share of the width (four did not fit beside it at 375px).
- *  A signed-out visitor sees Jobs and People only. */
+ *  A signed-out visitor sees Jobs and Connections only. */
 export function NavLinks({ pathname, links = NAV_LINKS }: { pathname: string | null; links?: NavLink[] }) {
   return (
     <nav aria-label="Main" className="order-last w-full sm:order-none sm:w-auto">
