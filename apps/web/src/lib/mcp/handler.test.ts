@@ -66,6 +66,27 @@ describe("POST /api/mcp: real JSON-RPC to the route's handler", () => {
     expect(role).not.toHaveProperty("posting_text");
   });
 
+  it("gets a company with its open roles, and says plainly when a role or company is not there", async () => {
+    const { json } = await call(rpc(41, "tools/call", { name: "get_company", arguments: { company_id: 4677, roles_limit: 1 } }));
+    expect(json.result.structuredContent).toMatchObject({ id: 4677, name: "Acme AI", open_roles_count: 2 });
+    expect(json.result.structuredContent.roles).toHaveLength(1);
+    const missing = await call(rpc(42, "tools/call", { name: "get_role", arguments: { role_id: "9" } }));
+    expect(missing.json.result).toMatchObject({ isError: true, content: [{ text: MCP_COPY.roleNotFound("9") }] });
+  });
+
+  it("gives the drafting rules with the role's facts as a tool, for clients without prompts", async () => {
+    const { json } = await call(rpc(43, "tools/call", { name: "get_drafting_rules", arguments: { role_id: "68783" } }));
+    expect(json.result.structuredContent.role.id).toBe("68783");
+    expect(json.result.structuredContent.rules.length).toBeGreaterThan(5);
+  });
+
+  it("lists the prompt, and refuses it for a role that is not there", async () => {
+    const list = await call(rpc(44, "prompts/list"));
+    expect(list.json.result.prompts.map((p: { name: string }) => p.name)).toEqual(["draft_first_message"]);
+    const gone = await call(rpc(45, "prompts/get", { name: "draft_first_message", arguments: { role_id: "9" } }));
+    expect(gone.json.error.message).toMatch(/No open role with id 9/);
+  });
+
   it("refuses input past its caps before reading anything", async () => {
     const d = deps();
     const { json } = await call(rpc(5, "tools/call", { name: "search_roles", arguments: { limit: 500, offset: 10_000_000 } }), d.deps);
