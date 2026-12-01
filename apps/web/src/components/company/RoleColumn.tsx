@@ -17,6 +17,7 @@ import { roleChips, salaryHeadline, similarRolesHref } from "@/lib/company/roleH
 import { BackLink } from "./BackLink";
 import { LineIcon } from "./Icons";
 import type { PostingState } from "./usePosting";
+import { Monogram } from "@/components/ui/Monogram";
 import { LINK_SMALL, TAG_FACT } from "@/components/ui/styles";
 
 /** The quiet tag on the Jobs rows: a wash tile, no edge. */
@@ -31,8 +32,14 @@ export function RoleHeader({ card, role, location, titleId, back = true }: { car
   return (
     <header className="flex flex-col gap-2">
       {back && <BackLink />}
-      {role && <p className="text-secondary font-bold text-ink">{card.name}</p>}
-      <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
+      {/* The company's initial square (user, 2026-12-01): it keeps its size and the title wraps beside it */}
+      <div className="flex min-w-0 items-start gap-4">
+        <Monogram name={card.name} size="lg" />
+        <div className="flex min-w-0 flex-col gap-1">
+          {role && <p className="text-secondary font-bold text-ink">{card.name}</p>}
+          <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
+        </div>
+      </div>
       {pay && <p className="text-item font-bold text-ink">{pay}</p>}
       {chips.length > 0 && <ul className="flex flex-wrap gap-1.5">{chips.map((chip) => <li key={chip} className={CHIP}>{chip}</li>)}</ul>}
       {/* Applying happens on the company's own site (user, 2026-11-30: "no place to click apply"); the name says where */}

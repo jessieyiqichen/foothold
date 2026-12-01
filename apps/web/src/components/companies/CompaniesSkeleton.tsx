@@ -1,9 +1,10 @@
+import { Skeleton } from "@/components/ui/Skeleton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { companiesIntro, COMPANIES_COPY } from "@/lib/companies/copy";
 
 const ROWS = 6;
 
-/** Grey blocks in the shape of the company rows (the name and its sentence on the left; the count, the date and the
+/** Grey blocks in the shape of the company rows (the initial square, the name and its sentence on the left; the count, the date and the
  *  tags on the right), so a slow answer reads as loading, not stuck (speed work, 2026-11-30). Square, no frame and no
  *  shadow: nothing here can be pressed (docs/design-system.md). The words are for screen readers. */
 export function CompanyRowsSkeleton() {
@@ -14,9 +15,12 @@ export function CompanyRowsSkeleton() {
       <ul aria-hidden aria-busy="true" className="flex flex-col">
         {Array.from({ length: ROWS }, (_, i) => (
           <li key={i} className="flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10">
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className="h-5 w-40 animate-pulse bg-wash motion-reduce:animate-none" />
-              <span className="h-4 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
+            <div className="flex min-w-0 items-start gap-3">
+              <Skeleton className="size-10 flex-none" />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="h-5 w-40 animate-pulse bg-wash motion-reduce:animate-none" />
+                <span className="h-4 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
+              </div>
             </div>
             <div className="flex min-w-0 flex-col gap-2">
               <span className="h-4 w-28 animate-pulse bg-wash motion-reduce:animate-none" />
