@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { robotsVerdict } from "./robots";
+import { parseRobots, robotsVerdict, verdictOf } from "./robots";
 
 // robots.txt files read 2026-11-30, cut: Figma names ClaudeBot and GPTBot and shuts them out of everything but its
 // pricing pages; Retool names them and allows them; Ramp shuts every robot out of a few paths.
@@ -63,7 +63,43 @@ describe("robotsVerdict rules", () => {
   it("stays fast on a hostile pattern", () => {
     const txt = `User-agent: *\nDisallow: /${"*a".repeat(200)}b\n`;
     const t = Date.now();
-    expect(robotsVerdict(txt, `/${"a".repeat(2000)}`)).toBe("allowed");
+    expect(robotsVerdict(txt, `/${"a".repeat(2000)}`)).toBe("disallowed"); // cut at 5 stars, a Disallow matches more
     expect(Date.now() - t).toBeLessThan(500);
+  });
+});
+
+describe("robots.txt limits (review 2026-11-30)", () => {
+  const hostile = (n: number) => `User-agent: *\n${Array.from({ length: n }, (_, i) => `Disallow: /*${"a".repeat(150 + i)}b\n`).join("")}`;
+  it("parses once and checks 2,000-character paths against a hostile file fast", () => {
+    const paths = Array.from({ length: 6 }, (_, i) => `/${"a".repeat(2000 + i)}`);
+    const t = Date.now();
+    const big = parseRobots(hostile(500));
+    for (const p of paths) verdictOf(big, p);
+    const capped = parseRobots(hostile(200));
+    for (const p of paths) verdictOf(capped, p);
+    expect(Date.now() - t).toBeLessThan(300);
+  });
+  it("treats a file with more than 200 rules for us as shutting us out", () => {
+    expect(verdictOf(parseRobots(hostile(500)), "/careers")).toBe("disallowed");
+    expect(verdictOf(parseRobots(`User-agent: Googlebot\n${"Disallow: /x\n".repeat(500)}User-agent: *\nAllow: /\n`), "/careers")).toBe("allowed");
+  });
+  it("cuts a Disallow at 100 characters or 5 stars, so it matches more, and drops an Allow that long", () => {
+    const longDisallow = parseRobots(`User-agent: *\nDisallow: /${"c".repeat(150)}\n`);
+    expect(verdictOf(longDisallow, `/${"c".repeat(99)}`)).toBe("disallowed");
+    const stars = parseRobots("User-agent: *\nDisallow: /a*b*c*d*e*f*g\n");
+    expect(verdictOf(stars, "/a-b-c-d-e-f-zzz")).toBe("disallowed"); // the original needs a g
+    const longAllow = parseRobots(`User-agent: *\nDisallow: /\nAllow: /${"c".repeat(150)}\n`);
+    expect(verdictOf(longAllow, `/${"c".repeat(150)}`)).toBe("disallowed");
+  });
+  it("checks only the first 512 characters of a path", () => {
+    const r = parseRobots(`User-agent: *\nDisallow: /*.pdf$\n`);
+    expect(verdictOf(r, `/${"a".repeat(600)}.pdf`)).toBe("allowed");
+    expect(verdictOf(r, "/a.pdf")).toBe("disallowed");
+  });
+  it("matches stars greedily from the left, as before", () => {
+    const r = parseRobots("User-agent: *\nDisallow: /*/jobs/*/apply$\n");
+    expect(verdictOf(r, "/en/jobs/123/apply")).toBe("disallowed");
+    expect(verdictOf(r, "/en/jobs/123/apply/x")).toBe("allowed");
+    expect(verdictOf(r, "/jobs/apply")).toBe("allowed");
   });
 });

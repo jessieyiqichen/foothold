@@ -35,10 +35,11 @@ describe("the careers migration", () => {
   });
   it("claims like fh_claim_companies: definer, empty search_path, skip locked, capped, service role only", () => {
     expect(code).toMatch(/create or replace function public\.fh_claim_careers\(n integer\)/);
-    expect(code).toMatch(/returns table \(id bigint, name text, website text, domain text, slug text\)/);
+    expect(code).toMatch(/drop function if exists public\.fh_claim_careers\(integer\);/);
+    expect(code).toMatch(/returns table \(id bigint, name text, website text, domain text, slug text, previous timestamptz\)/);
     expect(code).toMatch(/security definer set search_path = ''/);
     expect(code).toMatch(/for update skip locked/);
-    expect(code).toMatch(/limit least\(greatest\(n, 1\), 25\)/);
+    expect(code).toMatch(/limit least\(greatest\(n, 1\), 10\)/); // the worker's own cap (lib/request.ts) is 10 too
     expect(code).toMatch(/revoke all on function public\.fh_claim_careers\(integer\) from public, anon, authenticated;/);
     expect(code).toMatch(/grant execute on function public\.fh_claim_careers\(integer\) to service_role;/);
   });
@@ -48,5 +49,33 @@ describe("the careers migration", () => {
       /x\.ats is null/, /x\.ats_checked_at is not null/, /x\.source <> 'hn'/, /x\.website ~\* '\^https:\/\/'/,
       /x\.careers_checked_at is null or x\.careers_checked_at < now\(\) - interval '30 days'/, /set careers_checked_at = now\(\)/,
     ]) expect(claim).toMatch(rule);
+  });
+  it("returns the stamp each company had before, so an unfinished one can be put back", () => {
+    expect(code).toMatch(/x\.careers_checked_at as previous/);
+    expect(code).toMatch(/returning c\.id, c\.name, c\.website, c\.domain, c\.slug, due\.previous;/);
+  });
+});
+
+describe("fh_set_board_if_free", () => {
+  const fn = code.slice(code.indexOf("create or replace function public.fh_set_board_if_free"));
+  it("is a definer function with an empty search_path that only the service role may run", () => {
+    expect(fn).toMatch(/^create or replace function public\.fh_set_board_if_free\(p_company bigint, p_ats text, p_slug text\)\s+returns boolean/);
+    expect(fn).toMatch(/security definer set search_path = ''/);
+    expect(code).toMatch(/revoke all on function public\.fh_set_board_if_free\(bigint, text, text\) from public, anon, authenticated;/);
+    expect(code).toMatch(/grant execute on function public\.fh_set_board_if_free\(bigint, text, text\) to service_role;/);
+  });
+  it("locks on the board, in lower case, before looking, and refuses a board another company has in any case", () => {
+    const lock = fn.indexOf("pg_advisory_xact_lock(hashtext(p_ats || ':' || lower(p_slug)))");
+    const look = fn.indexOf("o.id <> p_company and o.ats = p_ats and lower(o.ats_slug) = lower(p_slug)");
+    expect(lock).toBeGreaterThan(-1);
+    expect(look).toBeGreaterThan(lock);
+    expect(fn).toMatch(/then\s+return false;/);
+  });
+  it("sets only ats and ats_slug, only on a company with no board yet, and says whether it did", () => {
+    expect(fn).toMatch(/update public\.fh_companies set ats = p_ats, ats_slug = p_slug where id = p_company and ats is null;/);
+    expect(fn).toMatch(/return found;/);
+  });
+  it("adds no unique index: the guessing task already left duplicate boards in live data", () => {
+    expect(code).not.toMatch(/create unique index/i);
   });
 });

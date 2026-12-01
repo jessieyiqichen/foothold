@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type CareersCompany, discover, FETCHES_MAX } from "./discover";
+import { type CareersCompany, discover, REQUESTS_MAX } from "./discover";
+import type { Lookup } from "./dns";
 import type { Fetcher } from "./fetch-page";
 
 // The saved pages of Linear, Vercel, Retool and Plaid and the robots.txt files of Figma and Ramp (2026-11-30), served
@@ -10,6 +11,7 @@ const html = (body: string) => () => new Response(body, { headers: { "content-ty
 const text = (body: string, status = 200) => () => new Response(body, { status, headers: { "content-type": "text/plain" } });
 const moved = (location: string) => () => new Response(null, { status: 302, headers: { location } });
 const OPEN = text("User-agent: *\nDisallow: /api/\n");
+const PUBLIC: Lookup = async () => ["76.76.21.21"];
 
 function site(table: Record<string, () => Response>) {
   const calls: string[] = [];
@@ -22,7 +24,7 @@ function site(table: Record<string, () => Response>) {
   return { f, calls };
 }
 const company = (website: string | null, name = "Acme"): CareersCompany => ({ name, website, domain: null, slug: null });
-const run = (c: CareersCompany, f: Fetcher) => discover(c, f, "Foothold-test");
+const run = (c: CareersCompany, f: Fetcher, lookup: Lookup = PUBLIC) => discover(c, f, "Foothold-test", { lookup });
 
 describe("discover", () => {
   it("Linear: robots.txt, the home page's Careers link, then the Ashby board on the careers page", async () => {
@@ -37,7 +39,7 @@ describe("discover", () => {
   });
   it("stops at the home page when it already links the board", async () => {
     const { f, calls } = site({ "https://vercel.com/robots.txt": OPEN, "https://vercel.com/": html(fixture("vercel-careers.html")) });
-    expect(await run(company("https://vercel.com"), f)).toEqual({ result: { kind: "read", system: "greenhouse", slug: "vercel", where: "home" }, fetches: 2 });
+    expect(await run(company("https://vercel.com", "Vercel"), f)).toEqual({ result: { kind: "read", system: "greenhouse", slug: "vercel", where: "home" }, fetches: 2 });
     expect(calls).toHaveLength(2);
   });
   it("Plaid: follows /careers/ from the home page and reports no link found on a page that has none", async () => {
@@ -84,41 +86,87 @@ describe("discover", () => {
     const { f } = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": text("oops", 500) });
     expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "none", reason: "no site answer" }, fetches: 2 });
   });
-  it("names a detection-only system without reading it, and refuses to pick among strangers' boards", async () => {
+  it("names a detection-only system without reading it, and refuses to pick between two boards named like the company", async () => {
     const tailor = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='https://acme.teamtailor.com/jobs'>Jobs</a>") });
     expect((await run(company("https://acme.ai"), tailor.f)).result).toEqual({ kind: "unread", system: "teamtailor", slug: "acme", where: "home" });
+    const two = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("https://jobs.lever.co/acme https://jobs.ashbyhq.com/acme-ai") });
+    expect((await run(company("https://acme.ai"), two.f)).result).toEqual({ kind: "none", reason: "several boards" });
+  });
+  it("never takes a board not named like the company: a portfolio page's boards come back as unnamed", async () => {
     const portfolio = site({
       "https://acme.vc/robots.txt": OPEN, "https://acme.vc/": html("https://jobs.lever.co/one https://jobs.ashbyhq.com/two https://boards.greenhouse.io/three"),
     });
-    expect((await run(company("https://acme.vc"), portfolio.f)).result).toEqual({ kind: "none", reason: "several boards" });
+    expect((await run(company("https://acme.vc"), portfolio.f)).result).toEqual({ kind: "unnamed", system: "lever", slug: "one", where: "home" });
+    const stripe = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='/careers'>Careers</a>"), "https://acme.ai/careers": moved("https://jobs.lever.co/stripe") });
+    expect((await run(company("https://acme.ai"), stripe.f)).result).toEqual({ kind: "unnamed", system: "lever", slug: "stripe", where: "careers" });
   });
-  it("does not fetch a careers link on another subdomain, whose robots.txt it has not read", async () => {
-    const { f, calls } = site({
-      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='https://careers.acme.ai/'>Careers</a>"),
-    });
-    await run(company("https://acme.ai"), f);
-    expect(calls).toEqual(["https://acme.ai/robots.txt", "https://acme.ai/", "https://acme.ai/careers"]);
-  });
-  it("a home page that moved to another subdomain leaves no careers page it may fetch, and says so", async () => {
-    const { f, calls } = site({
-      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": moved("https://app.acme.ai/"), "https://app.acme.ai/": html("<a href='/careers'>Careers</a>"),
-    });
-    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "none", reason: "no careers page" }, fetches: 2 });
-    expect(calls).toHaveLength(3); // robots.txt, the home page and its one same-site redirect
-  });
-  it("refuses a website that is not safe or is a denied site, before any request", async () => {
-    for (const w of [null, "", "http://acme.ai", "https://www.linkedin.com/company/acme", "https://wellfound.com/company/acme", "https://10.0.0.1/"]) {
+  it("refuses a website that is not safe, is a denied site or is longer than 2,000 characters, before any request", async () => {
+    for (const w of [null, "", "http://acme.ai", "https://www.linkedin.com/company/acme", "https://wellfound.com/company/acme", "https://10.0.0.1/",
+      `https://acme.ai/${"a".repeat(2000)}`]) {
       const { f, calls } = site({});
-      expect(await run(company(w), f), String(w)).toEqual({ result: { kind: "none", reason: "bad website" }, fetches: 0 });
+      expect(await run(company(w), f), String(w).slice(0, 40)).toEqual({ result: { kind: "none", reason: "bad website" }, fetches: 0 });
       expect(calls).toEqual([]);
     }
   });
-  it(`never makes more than ${FETCHES_MAX} page requests, whatever the site answers`, async () => {
+});
+
+describe("discover limits (review 2026-11-30)", () => {
+  it("reads robots.txt again when the home page moves to www, then the page there", async () => {
     const { f, calls } = site({
-      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='/careers'>Careers</a><a href='/jobs'>Jobs</a><a href='/join'>Join us</a>"),
+      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": moved("https://www.acme.ai/"),
+      "https://www.acme.ai/robots.txt": OPEN, "https://www.acme.ai/": html("<a href='https://jobs.ashbyhq.com/acme'>Jobs</a>"),
     });
-    const r = await run(company("https://acme.ai"), f);
-    expect(r.fetches).toBe(FETCHES_MAX);
-    expect(calls).toHaveLength(FETCHES_MAX);
+    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "read", system: "ashby", slug: "acme", where: "home" }, fetches: 4 });
+    expect(calls).toEqual(["https://acme.ai/robots.txt", "https://acme.ai/", "https://www.acme.ai/robots.txt", "https://www.acme.ai/"]);
+  });
+  it("does not read it twice when robots.txt itself moved to www", async () => {
+    const { f, calls } = site({
+      "https://acme.ai/robots.txt": moved("https://www.acme.ai/robots.txt"), "https://www.acme.ai/robots.txt": OPEN,
+      "https://acme.ai/": moved("https://www.acme.ai/"), "https://www.acme.ai/": html("<a href='/careers'>Careers</a>"),
+      "https://www.acme.ai/careers": html("https://jobs.lever.co/acme"),
+    });
+    expect((await run(company("https://acme.ai"), f)).result).toEqual({ kind: "read", system: "lever", slug: "acme", where: "careers" });
+    expect(calls).toEqual(["https://acme.ai/robots.txt", "https://www.acme.ai/robots.txt", "https://acme.ai/", "https://www.acme.ai/", "https://www.acme.ai/careers"]);
+  });
+  it("stops when the new host's robots.txt shuts us out", async () => {
+    const { f, calls } = site({
+      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": moved("https://www.acme.ai/"), "https://www.acme.ai/robots.txt": text("User-agent: *\nDisallow: /\n"),
+    });
+    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "none", reason: "robots" }, fetches: 3 });
+    expect(calls).not.toContain("https://www.acme.ai/");
+  });
+  it("reads a careers subdomain's robots.txt before its page", async () => {
+    const { f, calls } = site({
+      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='https://careers.acme.ai/'>Careers</a>"),
+      "https://careers.acme.ai/": html("https://jobs.ashbyhq.com/acme"),
+    });
+    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "read", system: "ashby", slug: "acme", where: "careers" }, fetches: 4 });
+    expect(calls).toEqual(["https://acme.ai/robots.txt", "https://acme.ai/", "https://careers.acme.ai/robots.txt", "https://careers.acme.ai/"]);
+  });
+  it(`never makes more than ${REQUESTS_MAX} requests, redirects and robots.txt included`, async () => {
+    const table: Record<string, () => Response> = {};
+    for (let i = 0; i < 20; i++) {
+      table[`https://h${i}.acme.ai/`] = moved(`https://h${i + 1}.acme.ai/`);
+      table[`https://h${i}.acme.ai/robots.txt`] = OPEN;
+    }
+    const { f, calls } = site(table);
+    const r = await run(company("https://h0.acme.ai"), f);
+    expect(r.fetches).toBe(REQUESTS_MAX);
+    expect(calls).toHaveLength(REQUESTS_MAX);
+    expect(r.result).toMatchObject({ kind: "none" });
+  });
+  it("checks at most 5 careers candidates", async () => {
+    const links = ["a", "b", "c", "d", "e", "f"].map((x) => `<a href='/careers-${x}'>Careers</a>`).join("");
+    const robots = text("User-agent: *\nDisallow: /careers\nDisallow: /jobs\nAllow: /careers-f\n");
+    const { f, calls } = site({ "https://acme.ai/robots.txt": robots, "https://acme.ai/": html(links), "https://acme.ai/careers-f": html("https://jobs.lever.co/acme") });
+    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "none", reason: "robots" }, fetches: 2 });
+    expect(calls).not.toContain("https://acme.ai/careers-f");
+  });
+  it("refuses a site whose name resolves to a private address, and fails closed with no resolver", async () => {
+    const { f, calls } = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("https://jobs.lever.co/acme") });
+    expect(await run(company("https://acme.ai"), f, async () => ["169.254.169.254"])).toEqual({ result: { kind: "none", reason: "private address" }, fetches: 0 });
+    expect(await discover(company("https://acme.ai"), f, "Foothold-test", {})).toEqual({ result: { kind: "none", reason: "dns-unchecked" }, fetches: 0 });
+    expect(await run(company("https://acme.ai"), f, async () => { throw new Error("denied"); })).toEqual({ result: { kind: "none", reason: "dns-unchecked" }, fetches: 0 });
+    expect(calls).toEqual([]);
   });
 });

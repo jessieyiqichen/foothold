@@ -24,11 +24,18 @@ const VENDOR_LABELS = new Set([
   "partners", "partner", "go", "info", "resources", "community", "login", "jobs", "careers", "apply",
 ]);
 
+/** Path words the systems use for their own pages, never a customer's board name (compared in lower case). */
+const RESERVED_PATHS = new Set([
+  "embed", "api", "jobs", "job", "careers", "career", "job-boards", "job_board", "job-board", "boards", "board", "apply",
+  "application", "search", "login", "signin", "signup", "home", "about", "static", "assets", "cdn", "widget", "js", "css",
+  "images", "v0", "v1", "v2", "postings", "posting-api", "en", "www", "index", "help", "support", "privacy", "terms", "oneclick-ui",
+]);
+
 const pathSlug = (seg: string | undefined): string | null => {
   if (seg === undefined) return null;
   let s: string;
   try { s = decodeURIComponent(seg); } catch { return null; }
-  return PATH_SLUG.test(s) && !/^\.+$/.test(s) ? s : null;
+  return PATH_SLUG.test(s) && !/^\.+$/.test(s) && !RESERVED_PATHS.has(s.toLowerCase()) ? s : null;
 };
 const labelSlug = (label: string): string | null => (LABEL_SLUG.test(label) && !VENDOR_LABELS.has(label) ? label : null);
 
@@ -128,6 +135,7 @@ export function boardsInHtml(html: string): CountedRef[] {
 export type Choice =
   | { kind: "read"; system: Ats; slug: string }
   | { kind: "unread"; system: BoardSystem; slug: string }
+  | { kind: "unnamed"; system: Ats; slug: string }
   | { kind: "several"; count: number }
   | { kind: "none" };
 
@@ -139,16 +147,20 @@ function namedLike(slug: string, c: { name: string; domain: string | null; slug:
   return names.some((n) => s === n || s.includes(n) || (s.length >= 3 && n.includes(s)));
 }
 
-/** Which found board to take. One readable board is taken; among several, only one named like the company, else none
- *  (a page linking several companies' boards is a portfolio or a vendor page, not this company's). Workable and the
- *  detection-only systems are named, not read. */
+/** Which found board to take: only a readable board named like the company, and only when exactly one is (review,
+ *  2026-11-30: a page can link a customer's, a partner's or a portfolio company's board). A readable board not named
+ *  like the company is never taken; it comes back as "unnamed" so a person can look. Workable and the detection-only
+ *  systems are named, not read. */
 export function chooseBoard(refs: CountedRef[], c: { name: string; domain: string | null; slug: string | null }): Choice {
   const readable = refs.filter((r): r is CountedRef & { system: Ats } => READ_SYSTEMS.has(r.system as Ats));
-  if (readable.length === 1) return { kind: "read", system: readable[0].system, slug: readable[0].slug };
-  if (readable.length > 1) {
-    const named = readable.filter((r) => namedLike(r.slug, c));
-    return named.length === 1 ? { kind: "read", system: named[0].system, slug: named[0].slug } : { kind: "several", count: readable.length };
-  }
+  const named = readable.filter((r) => namedLike(r.slug, c));
+  if (named.length === 1) return { kind: "read", system: named[0].system, slug: named[0].slug };
+  if (named.length > 1) return { kind: "several", count: named.length };
+  if (readable.length > 0) return { kind: "unnamed", system: readable[0].system, slug: readable[0].slug };
   const other = refs[0];
   return other ? { kind: "unread", system: other.system, slug: other.slug } : { kind: "none" };
 }
+
+/** A board name as an ilike pattern that matches only itself, in any letter case: LIKE's _ and %, PostgREST's * (its
+ *  alias for %) and the backslash are escaped. */
+export const likeExactly = (slug: string): string => slug.replace(/[\\_%*]/g, (c) => `\\${c}`);

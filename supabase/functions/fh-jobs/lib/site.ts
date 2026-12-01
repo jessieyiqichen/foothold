@@ -50,7 +50,11 @@ export function safeUrl(raw: string | URL, base?: URL): URL | null {
 }
 
 /** Where the careers task starts: the company's website, without its query and fragment. */
+/** Longest website accepted (review, 2026-11-30). */
+export const WEBSITE_MAX = 2000;
+
 export function startUrl(website: string): URL | null {
+  if (typeof website !== "string" || website.length > WEBSITE_MAX) return null;
   const u = safeUrl(website);
   return u ? new URL(`${u.origin}${u.pathname}`) : null;
 }
@@ -71,7 +75,7 @@ const CAREERS_WORDS = /\b(?:careers?|jobs|join (?:us|the team|our team)|we(?:'re
 /** The paths tried after the home page's own careers links, in this order. */
 export const CAREERS_PATHS = ["/careers", "/jobs", "/careers/", "/company/careers"];
 /** Anchors read on one page, and how far a tag or its text may run; past these a page is treated as having no more. */
-const ANCHORS_MAX = 5000;
+const ANCHORS_MAX = 1000;
 const TAG_MAX = 2000;
 const TEXT_MAX = 500;
 

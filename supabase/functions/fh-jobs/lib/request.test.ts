@@ -10,9 +10,10 @@ describe("readTask", () => {
 });
 
 describe("pickLimit", () => {
-  it("caps what a caller may ask for: ats 25, tag 300, refresh 25, careers 25", () => {
+  it("caps what a caller may ask for: ats 25, tag 300, refresh 25, careers 10", () => {
     expect(pickLimit("ats", 1000)).toBe(25);
-    expect(pickLimit("careers", 1000)).toBe(25);
+    expect(pickLimit("careers", 1000)).toBe(10);
+    expect(pickLimit("careers", 25)).toBe(10);
     expect(pickLimit("careers", undefined)).toBe(10);
     expect(pickLimit("tag", 1000)).toBe(300);
     expect(pickLimit("refresh", 1000)).toBe(25);
@@ -27,9 +28,12 @@ describe("pickLimit", () => {
 });
 
 describe("readDry", () => {
-  it("is true only for the boolean true", () => {
+  it("is true for the boolean true, false when dry is false or absent", () => {
     expect(readDry({ dry: true })).toBe(true);
-    for (const body of [{ dry: "true" }, { dry: 1 }, { dry: false }, {}, null, "dry", [true]]) expect(readDry(body)).toBe(false);
+    for (const body of [{ dry: false }, {}, { task: "careers" }]) expect(readDry(body)).toBe(false);
+  });
+  it("is null (the call gets a 400) for any other value, so a typo never turns a dry run into a real one", () => {
+    for (const body of [{ dry: "true" }, { dry: 1 }, { dry: "false" }, { dry: 0 }, { dry: null }, { dry: [] }]) expect(readDry(body), JSON.stringify(body)).toBeNull();
   });
 });
 

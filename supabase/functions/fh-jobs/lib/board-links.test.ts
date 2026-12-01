@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { boardFromUrl, boardsInHtml, chooseBoard, READ_SYSTEMS } from "./board-links";
+import { boardFromUrl, boardsInHtml, chooseBoard, likeExactly, READ_SYSTEMS } from "./board-links";
 import { ATS_ORDER } from "./parse";
 
 // Pages saved 2026-11-30 with the worker's User-Agent, after reading each site's robots.txt, cut to a few rows:
@@ -71,6 +71,10 @@ describe("boardFromUrl: not a board", () => {
     "https://www.workable.com/", "https://jobs.workable.com/search", "https://apply.workable.com/j/1A2B3C4D5E",
     "https://www.teamtailor.com/en/", "https://app.recruitee.com/", "https://www.breezy.hr/", "https://www.myworkdayjobs.com/",
     "https://jobs.ashbyhq.com/a%2Fb", "https://jobs.ashbyhq.com/..", "https://jobs.ashbyhq.com/bad%20name",
+    // reserved path words are not board names (review 2026-11-30)
+    "https://jobs.ashbyhq.com/embed", "https://jobs.ashbyhq.com/api/x", "https://jobs.lever.co/jobs", "https://jobs.lever.co/Careers",
+    "https://boards.greenhouse.io/job-boards", "https://boards.greenhouse.io/embed/job_board?for=embed", "https://jobs.gem.com/job_board",
+    "https://ats.rippling.com/jobs", "https://apply.workable.com/apply/", "https://jobs.smartrecruiters.com/search",
     "https://jobs.lever.co/" + "x".repeat(120),
     "https://jobs.ashbyhq.com.evil.example/linear", "https://evil.example/jobs.ashbyhq.com/linear",
     "https://user:pw@jobs.lever.co/palantir", "https://jobs.lever.co:8443/palantir",
@@ -127,18 +131,28 @@ describe("boardsInHtml", () => {
 
 describe("chooseBoard", () => {
   const company = { name: "Acme Robotics", domain: "acme.ai", slug: "acme-robotics" };
-  it("takes the one board the worker reads", () => {
+  it("takes the one board the worker reads when it is named like the company", () => {
     expect(chooseBoard([{ system: "lever", slug: "acmeco", count: 1 }], company)).toEqual({ kind: "read", system: "lever", slug: "acmeco" });
+    expect(chooseBoard([{ system: "ashby", slug: "AcmeRobotics", count: 1 }], company)).toEqual({ kind: "read", system: "ashby", slug: "AcmeRobotics" });
+  });
+  it("never takes a board not named like the company, even the only one: it is named for a person to look at", () => {
+    expect(chooseBoard([{ system: "greenhouse", slug: "stripe", count: 4 }], company)).toEqual({ kind: "unnamed", system: "greenhouse", slug: "stripe" });
+    const strangers = [{ system: "greenhouse" as const, slug: "foo", count: 5 }, { system: "lever" as const, slug: "bar", count: 1 }];
+    expect(chooseBoard(strangers, company)).toEqual({ kind: "unnamed", system: "greenhouse", slug: "foo" });
   });
   it("prefers a readable board to a detection-only one", () => {
     const refs = [{ system: "workday" as const, slug: "acme", count: 9 }, { system: "ashby" as const, slug: "acmehq", count: 1 }];
     expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acmehq" });
   });
-  it("among several readable boards takes the one named like the company, else refuses to guess", () => {
+  it("among several readable boards takes the one named like the company, and refuses when two are", () => {
     const refs = [{ system: "greenhouse" as const, slug: "partnerco", count: 5 }, { system: "ashby" as const, slug: "acme", count: 1 }];
     expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acme" });
-    const strangers = [{ system: "greenhouse" as const, slug: "foo", count: 5 }, { system: "lever" as const, slug: "bar", count: 1 }];
-    expect(chooseBoard(strangers, company)).toEqual({ kind: "several", count: 2 });
+    const twins = [{ system: "greenhouse" as const, slug: "acme", count: 5 }, { system: "lever" as const, slug: "acme-robotics", count: 1 }];
+    expect(chooseBoard(twins, company)).toEqual({ kind: "several", count: 2 });
+  });
+  it("does not call a board named by two letters of the company named like it", () => {
+    expect(chooseBoard([{ system: "lever", slug: "ac", count: 1 }], company)).toEqual({ kind: "unnamed", system: "lever", slug: "ac" });
+    expect(chooseBoard([{ system: "lever", slug: "acme", count: 1 }], { name: "AI", domain: null, slug: null })).toMatchObject({ kind: "unnamed" });
   });
   it("names a Workable board or a detection-only system without reading it", () => {
     expect(chooseBoard([{ system: "workable", slug: "acme", count: 1 }], company)).toEqual({ kind: "unread", system: "workable", slug: "acme" });
@@ -146,5 +160,13 @@ describe("chooseBoard", () => {
   });
   it("finds nothing in an empty list", () => {
     expect(chooseBoard([], company)).toEqual({ kind: "none" });
+  });
+});
+
+describe("likeExactly", () => {
+  it("escapes LIKE's wildcards and its escape, so an ilike matches the board name in any case and nothing else", () => {
+    expect(likeExactly("acme")).toBe("acme");
+    expect(likeExactly("acme_ai")).toBe("acme\\_ai");
+    expect(likeExactly("a%b\\c*")).toBe("a\\%b\\\\c\\*");
   });
 });

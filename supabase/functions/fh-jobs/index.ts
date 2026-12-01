@@ -10,11 +10,12 @@
 //   {"task":"hn-companies"}        links HN posts with no company to the company with their domain, or creates one
 //                                  (source 'hn') only for a domain that is the company's own name; then runs people.
 //                                  A repeat with nothing to link writes nothing, not even a run row
-//   {"task":"careers","limit":10}  takes companies (at most 25) with a website and no board found by guessing, finds
-//                                  the board their own site links to (robots.txt, home page, one careers page), reads
-//                                  it and writes its roles as "ats" does. With "dry":true (and an optional "offset") it
-//                                  reads a plain sample and writes nothing at all, not even a run row (careers.ts,
-//                                  lib/careers-run.ts)
+//   {"task":"careers","limit":10}  takes companies (at most 10) with a website and no board found by guessing, finds
+//                                  the board their own site links to (robots.txt, home page, one careers page; at most
+//                                  5 requests a company), and only for a board named like the company reads it and
+//                                  writes its roles as "ats" does. With "dry":true (and an optional "offset") it reads
+//                                  a plain sample and writes nothing at all, not even a run row; "dry" must be true or
+//                                  false (careers.ts, lib/careers-run.ts)
 // Only company lists come from the VC boards; the roles always come from the company's own board.
 // It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
 // own, so every call must carry the worker key (header x-fh-worker-key, checked against the Vault; ../_shared/workerKey.ts)
@@ -31,6 +32,7 @@ import { settleLimited } from "./lib/pool.ts";
 import { pickLimit, pickOffset, readDry, readTask, type Task } from "./lib/request.ts";
 import { careersStore } from "./careers.ts";
 import { type CareersIo, runCareers } from "./lib/careers-run.ts";
+import { lookupWith } from "./lib/dns.ts";
 import { reply } from "../_shared/reply.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 import { labelled, listedCount, listedIds, planRefresh, type StoredRole } from "./lib/refresh.ts";
@@ -185,9 +187,15 @@ async function writeRoles(db: SupabaseClient, c: { id: number; name: string }, a
   return rows.length;
 }
 
+/** Host lookups for the careers task's address check (lib/dns.ts), when this runtime offers Deno.resolveDns. Without
+ *  it every site is refused as dns-unchecked, which a dry run shows. */
+const dnsLookup = typeof Deno.resolveDns === "function"
+  ? lookupWith((host, type) => (type === "A" ? Deno.resolveDns(host, "A") : Deno.resolveDns(host, "AAAA")))
+  : undefined;
+
 /** What the careers task reads and writes with: the same board reads and role writes as board discovery. */
 const careersIo = (db: SupabaseClient): CareersIo => ({
-  userAgent: USER_AGENT, fetch: (url, init) => fetch(url, init), getBoard, withText,
+  userAgent: USER_AGENT, fetch: (url, init) => fetch(url, init), lookup: dnsLookup, getBoard, withText,
   writeRoles: (c, ats, slug, jobs) => writeRoles(db, c, ats, slug, jobs),
 });
 
@@ -314,7 +322,9 @@ Deno.serve(async (req) => {
   const task = readTask(body);
   if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people", "hn-companies" or "careers"' }, 400);
   const args = body as Args;
-  const dry = task === "careers" && readDry(body); // a dry run writes nothing, not even its run row
+  const dry = readDry(body); // a dry run writes nothing, not even its run row
+  if (dry === null) return json({ ok: false, error: "dry must be true or false" }, 400);
+  if (dry && task !== "careers") return json({ ok: false, error: 'only "careers" has a dry run' }, 400);
 
   const started = new Date();
   let done: Done = { written: 0, did: false, out: {}, failure: null };

@@ -45,6 +45,11 @@ describe("startUrl", () => {
     expect(startUrl("http://acme.ai")).toBeNull();
     expect(startUrl("https://www.linkedin.com/company/acme")).toBeNull();
   });
+  it("is null for a website longer than 2,000 characters", () => {
+    const base = "https://acme.ai/";
+    expect(startUrl(base + "a".repeat(2000 - base.length))?.hostname).toBe("acme.ai");
+    expect(startUrl(base + "a".repeat(2001 - base.length))).toBeNull();
+  });
 });
 
 describe("siteKey and sameSite", () => {
@@ -89,6 +94,12 @@ describe("careersCandidates", () => {
     expect(careersCandidates(html, new URL("https://acme.ai/")).map((u) => u.href).slice(0, 3)).toEqual([
       "https://acme.ai/work-with-us", "https://careers.acme.ai/", "https://acme.ai/team-up",
     ]);
+  });
+  it("reads at most 1,000 links of a page", () => {
+    const html = '<a href="/x">x</a>'.repeat(1000) + '<a href="/careers-late">Careers</a>';
+    expect(careersCandidates(html, new URL("https://acme.ai/"))[0].href).toBe("https://acme.ai/careers");
+    const early = '<a href="/x">x</a>'.repeat(999) + '<a href="/careers-late">Careers</a>';
+    expect(careersCandidates(early, new URL("https://acme.ai/"))[0].href).toBe("https://acme.ai/careers-late");
   });
   it("ignores bad input and stays fast on a page of unclosed tags", () => {
     expect(careersCandidates(null as unknown as string, new URL("https://acme.ai/")).map((u) => u.href)).toEqual([
