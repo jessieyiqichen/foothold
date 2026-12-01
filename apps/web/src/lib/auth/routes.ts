@@ -1,5 +1,6 @@
 import { COMPANIES_PATH, ROLES_PATH } from "../company/constants";
 import { MATCHES_PATH } from "../matches/constants";
+import { MCP_PATH } from "../mcp/constants";
 import { LANDING_PATHS } from "../roles/constants";
 
 /** Where Clerk's own pages live; also passed to ClerkProvider and the proxy, so a redirect never leaves for Clerk's hosted pages. */
@@ -20,6 +21,8 @@ export function isPublicPath(pathname: string): boolean {
   // The three Jobs landing pages exactly (user, 2026-11-22), and /jobs exactly, which only redirects to Jobs now
   // (user, 2026-11-30: the old Nudge page is gone)
   if (pathname === "/" || pathname === "/jobs" || LANDING_PATHS.includes(pathname)) return true;
+  // The read-only MCP server for people's own AI agents, exactly (user, 2026-12-01; docs/mcp.md): public data only
+  if (pathname === MCP_PATH) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 

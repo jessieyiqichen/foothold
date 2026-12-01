@@ -51,6 +51,14 @@ describe("isPublicPath: which pages a signed-out visitor may open", () => {
     expect(isPublicPath(PROFILE_PATH)).toBe(false);
   });
 
+  // The read-only MCP server (user, 2026-12-01; docs/mcp.md): /api/mcp exactly, and no other API route
+  it("opens /api/mcp exactly, and keeps every other API route behind sign-in", () => {
+    expect(isPublicPath("/api/mcp")).toBe(true);
+    for (const path of ["/api/mcp/", "/api/mcp/x", "/api/mcpx", "/api/drafts", "/api/alumni", "/api/pitch", "/api/jobs/search", "/API/mcp"]) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
+  });
+
   it("does not open a page that only starts with the same letters", () => {
     for (const path of ["/sign-inside", "/sign-up-later", "/goals/sign-in"]) {
       expect(isPublicPath(path), path).toBe(false);
