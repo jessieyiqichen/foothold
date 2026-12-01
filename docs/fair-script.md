@@ -62,7 +62,8 @@ click a pay figure, which shows its sentence the same way.)
 
 ## 3. Write my first message (60 s): the draft harness
 
-[Click Write my first message, then Write a draft]
+[Click Write my first message: the box opens and the draft starts writing by itself. If a draft is already saved, it
+shows that one; click Write again for a fresh one]
 
 "It drafts a short note to someone at the company. It plans first: which role, which angle, which line from my
 resume, and that plan is checked against my resume. Then code checks the draft: no title I don't have, no copying the
@@ -70,6 +71,22 @@ company's words, no asking for a referral in a first note. If a draft fails, a s
 
 "To tune it I built an eval: 12 real roles, and a second model judges each draft: true to the resume, sounds like a
 person, fits the role."
+
+## 3a. Connections (30 s): who to write to
+
+[Connections tab. Click two company cards, then Find alumni at the bottom]
+
+"A message needs a person. Here I pick the companies I care about, my best fits come first, and Foothold searches
+the web for people from my schools who work there. Every name is a public search result with a link, and it says so:
+nothing is scraped from LinkedIn."
+
+[Point at a result card, then "Write a message"]
+
+"Each search costs money, so everyone gets a few a day, and the page shows how many I have left."
+
+(Searches reset at 18:00 Chicago time, midnight UTC. The demo account's were used up on 2026-12-01, so before 18:00
+show the picking only and do not press Find alumni: results are kept only while a tab stays open, never stored, so a
+reload cannot bring them back. After 18:00 the press works again.)
 
 ## 4. Tracker (30 s): what happens after
 
@@ -106,3 +123,4 @@ boards we couldn't guess."
 | A page is slow | "Cold start." Keep talking, it comes |
 | The role page won't load, or the role is closed | Switch to the Prime Intellect backup tab |
 | A filter shows nothing | Click "Clear all" above the list |
+| "That's today's searches used up" | "Each alumni search is paid for, so there is a daily cap. It resets at 6 pm." Move on to the Tracker |

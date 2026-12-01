@@ -62,6 +62,27 @@ board, one column a stage (2026-11-30).
 | "没有自动跑的，全部改成自动吧" | Every worker task runs on its own each day: board refresh, board discovery, tags, the posting reader, the level labels |
 | The data was not big or new enough | A careers task reads each company's own careers page (robots.txt first, AI opt-outs respected, at most 7 requests a company) and takes only a board named like the company. First real runs: 123 roles at 4 companies with no board before; it finishes its first pass over 4,781 companies in about four days. A Brave search task for the rest waits on the user's key |
 
+## 4b. Connections and the last polish (2026-12-01)
+
+Connections began as a second list of the saved companies, and the user said it repeated the Tracker. It is now the
+place to choose who to look for: about 1,350 hiring companies as poster cards, the person's best fits first, with a
+name search. The person picks cards, as many as they have alumni searches left today, and one Find alumni key shows
+who they could write to at each, on the right of a split view (a sheet on a phone). A Tracker card's Find people
+arrives with that company already picked. Searches are paid for, so the page reads the person's own count and never
+offers more than the server allows; the server still counts for real.
+
+| The user said | What changed |
+|---|---|
+| Connections and the Tracker were basically the same page | Connections became the company picker above |
+| The result cards jumped in size when alumni arrived | Result cards keep one height while searching and after; waiting rows hold the place |
+| Two Find alumni keys were a repeat | One key, in the pick bar |
+| Today was rigid and plain | A top pick as a large card and the other four as poster cards; the date and how many are saved under the title; waiting blocks instead of a line of "Loading" |
+| Could pages look less like text | Every company carries the same coloured initial square on Today, Tracker, Companies, Connections and the role page; page titles carry a small poster shape; the chosen row in Jobs has a mustard bar |
+| The first-message box grew when the message showed, then opened empty | The box has one size, the fields are there from the start, and the key that opens it starts the writing |
+
+The last polish was built by three sessions working at once on separate files, then merged, tested and checked in the
+browser by the lead session.
+
 ## 5. Design and speed
 
 - A design system written down and applied to every Foothold page (`docs/design-system.md`): one link style, keys vs
@@ -77,4 +98,6 @@ board, one column a stage (2026-11-30).
 - Clerk's production instance needs a domain the user owns; the fair runs on the development instance.
 - The model pass over about 770 unclear visa sentences waits on a new worker key; until then those show as "unclear"
   with their sentence.
+- Company logos: the data has no logo field yet, so companies show a coloured initial; the shared component is where
+  a logo would go.
 - Security: see `docs/security-pass.md`.
