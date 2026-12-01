@@ -22,17 +22,21 @@ export const EXPERIENCE_COPY = {
 /** The bucket rule, in the order it is applied. To change it, change this and fh_experience_bucket together (the
  *  migration test fails until both agree):
  *  1. titleFirst: a title level that wins whatever the years;
- *  2. yearsCuts: the years the posting states (fh_posting_signals.years_min), each cut "up to N", then yearsAbove;
- *  3. titleFallback: with no years stated, the title's level (senior went to 3–5 on the user's word, 2026-11-30);
- *  4. none: neither. */
+ *  2. fewYearsTitle: a title level whose posting states up to `upTo` years still goes to this bucket, never New grad
+ *     (a Senior, Staff or management title asking 2 years or fewer: 3–5, the user's word, 2026-11-30);
+ *  3. yearsCuts: the years the posting states (fh_posting_signals.years_min), each cut "up to N", then yearsAbove;
+ *  4. titleFallback: with no years stated, the title's level (senior went to 3–5 on the user's word, 2026-11-30);
+ *  5. none: neither. */
 export const EXPERIENCE_RULE = {
   titleFirst: { intern: "intern" },
+  fewYearsTitle: { upTo: 2, titles: { senior: "years_3_5", management: "years_3_5" } },
   yearsCuts: [{ upTo: 2, bucket: "new_grad" }, { upTo: 5, bucket: "years_3_5" }],
   yearsAbove: "years_6_plus",
   titleFallback: { entry: "new_grad", senior: "years_3_5", management: "years_6_plus" },
   none: "not_stated",
 } as const satisfies {
   titleFirst: Record<string, Experience>;
+  fewYearsTitle: { upTo: number; titles: Record<string, Experience> };
   yearsCuts: readonly { upTo: number; bucket: Experience }[];
   yearsAbove: Experience;
   titleFallback: Record<string, Experience>;
@@ -50,6 +54,8 @@ export function experienceOf(level: string | null, yearsMin: number | null): Exp
   const rule = EXPERIENCE_RULE;
   const first = lookup(rule.titleFirst, level);
   if (first) return first;
+  const floor = lookup(rule.fewYearsTitle.titles, level);
+  if (floor && yearsMin !== null && yearsMin <= rule.fewYearsTitle.upTo) return floor;
   if (yearsMin !== null) return rule.yearsCuts.find((cut) => yearsMin <= cut.upTo)?.bucket ?? rule.yearsAbove;
   return lookup(rule.titleFallback, level) ?? rule.none;
 }

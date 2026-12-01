@@ -29,12 +29,21 @@ describe("experienceOf: the same rule as fh_experience_bucket", () => {
   });
 
   it("lets the years the posting states win over the title", () => {
-    expect(experienceOf("senior", 0)).toBe("new_grad");
-    expect(experienceOf("senior", 2)).toBe("new_grad");
+    expect(experienceOf("entry", 1)).toBe("new_grad");
+    expect(experienceOf("unspecified", 2)).toBe("new_grad");
+    expect(experienceOf("senior", 7)).toBe("years_6_plus");
     expect(experienceOf("entry", 3)).toBe("years_3_5");
     expect(experienceOf("unspecified", 5)).toBe("years_3_5");
     expect(experienceOf("unspecified", 6)).toBe("years_6_plus");
     expect(experienceOf("management", 12)).toBe("years_6_plus");
+  });
+
+  it("never puts a Senior, Staff or management title in New grad: 2 years or fewer stated goes to 3–5", () => {
+    expect(experienceOf("senior", 0)).toBe("years_3_5");
+    expect(experienceOf("senior", 2)).toBe("years_3_5");
+    expect(experienceOf("management", 1)).toBe("years_3_5");
+    expect(experienceOf("management", 4)).toBe("years_3_5");
+    expect(experienceOf("intern", 1)).toBe("intern");
   });
 
   it("lets the title decide when no years are stated", () => {

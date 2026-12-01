@@ -31,8 +31,10 @@ function sqlRule() {
   const years = sql.indexOf("when p_years_min is not null");
   const inner = sql.indexOf("end", years);
   const cuts = [...sql.slice(years, inner).matchAll(/p_years_min <= (\d+) then '(\w+)'/g)].map((m) => ({ upTo: Number(m[1]), bucket: m[2] }));
+  const few = [...sql.slice(0, years).matchAll(/when p_years_min <= (\d+) and p_level = '(\w+)' then '(\w+)'/g)];
   return {
     titleFirst: pairs(sql.slice(0, years), TITLE),
+    fewYearsTitle: { upTo: few.length > 0 && few.every((m) => m[1] === few[0][1]) ? Number(few[0][1]) : NaN, titles: Object.fromEntries(few.map((m) => [m[2], m[3]])) },
     yearsCuts: cuts,
     yearsAbove: /else '(\w+)'\s*$/.exec(sql.slice(years, inner))?.[1],
     titleFallback: pairs(sql.slice(inner), TITLE),
@@ -41,7 +43,7 @@ function sqlRule() {
 }
 
 describe("fh_experience_bucket says what EXPERIENCE_RULE says", () => {
-  it("in the same order: an intern title first, then years cut at 2 and 5, then the title, then Not stated", () => {
+  it("in the same order: an intern title first, then Senior or management asking 2 years or fewer, then years cut at 2 and 5, then the title, then Not stated", () => {
     expect(sqlRule()).toEqual(EXPERIENCE_RULE);
   });
 
@@ -50,6 +52,8 @@ describe("fh_experience_bucket says what EXPERIENCE_RULE says", () => {
     const fromSql = (level: string | null, years: number | null): string => {
       const first = level !== null ? rule.titleFirst[level] : undefined;
       if (first) return first;
+      const floor = level !== null ? rule.fewYearsTitle.titles[level] : undefined;
+      if (floor && years !== null && years <= rule.fewYearsTitle.upTo) return floor;
       if (years !== null) return rule.yearsCuts.find((cut) => years <= cut.upTo)?.bucket ?? rule.yearsAbove ?? "";
       return (level !== null ? rule.titleFallback[level] : undefined) ?? rule.none ?? "";
     };
