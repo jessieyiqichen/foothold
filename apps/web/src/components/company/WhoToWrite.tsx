@@ -71,7 +71,7 @@ function Found({ found, companyName }: { found: AlumniFound; companyName: string
       {alumni.length > 0 && <People title={ALUMNI_COPY.alumniAt(companyName)} people={alumni} />}
       {team.length > 0 && <People title={ALUMNI_COPY.teamAt(companyName)} people={team} />}
       {alumni.length === 0 && team.length === 0 && <p className="text-secondary text-muted">{ALUMNI_COPY.nobody}</p>}
-      {(alumni.length > 0 || team.length > 0) && <p className="font-mono text-[11px] leading-4 text-muted">{ALUMNI_COPY.found}</p>}
+      {(alumni.length > 0 || team.length > 0) && <p className="font-mono text-note leading-4 text-muted">{ALUMNI_COPY.found}</p>}
     </>
   );
 }

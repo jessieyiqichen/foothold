@@ -7,7 +7,6 @@ export const PEOPLE_COPY = {
   tracker: "From your Tracker",
   today: "From today's five",
   loading: "Gathering who you could write to…",
-  failed: "Your companies didn't load. Try again in a moment",
   todayFailed: "Today's five didn't load",
   tryAgain: CARDS_COPY.tryAgain,
   contact: CARDS_COPY.contact,

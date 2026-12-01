@@ -9,13 +9,16 @@ import { TODAY_PATH } from "@/lib/cards/constants";
 import { isEmpty, type PeopleCompany } from "@/lib/people/companies";
 import { countedHeading, PEOPLE_COPY } from "@/lib/people/copy";
 import { PeopleCard } from "./PeopleCard";
+import { PeopleSignedOut } from "./PeopleSignedOut";
 import { usePeople } from "./usePeople";
 
 /** People (`/people`, user 2026-12-01), signed in: who the person could write to at the companies in their Tracker,
  *  then at today's five. Nothing is looked up when the page opens; the alumni search runs per company, on a key. */
 export function PeopleScreen() {
   const { isLoaded, userId, withDb } = useSessionDb();
-  const { state, retry } = usePeople(withDb, isLoaded && userId !== null);
+  const { state, retry, retryToday } = usePeople(withDb, isLoaded && userId !== null);
+  // The server saw a session the browser no longer has (signed out in another tab): say what the page is, as signed out
+  if (isLoaded && userId === null) return <PeopleSignedOut />;
   return (
     <div className="flex w-full flex-col gap-5">
       <PageHeader title={PEOPLE_COPY.title} intro={PEOPLE_COPY.intro} back={null} />
@@ -32,7 +35,7 @@ export function PeopleScreen() {
           )}
           <Group id="people-tracker" heading={PEOPLE_COPY.tracker} companies={state.lists.tracker} />
           <Group id="people-today" heading={PEOPLE_COPY.today} companies={state.lists.today} />
-          {state.todayFailed && <Problem message={PEOPLE_COPY.todayFailed} onRetry={retry} />}
+          {state.todayFailed && <Problem message={PEOPLE_COPY.todayFailed} onRetry={retryToday} />}
         </>
       )}
     </div>
