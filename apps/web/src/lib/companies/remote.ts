@@ -27,23 +27,22 @@ export function rowToCompany(row: unknown): CompanyRow | null {
   return { companyId: id, name, oneLiner: text(row.one_liner), stage: text(row.stage), batch: text(row.batch), investors, openRoles: roles, lastPostedAt: at };
 }
 
-/** `limit`: the page's 50 unless a caller wants fewer (Connections' company search, 2026-12-01). */
-export const companiesArgs = (f: CompanyFilters, offset: number, limit: number = COMPANIES_PAGE_SIZE) => ({
+export const companiesArgs = (f: CompanyFilters, offset: number) => ({
   p_query: f.query.trim().slice(0, 100) || null,
   p_stages: f.stage ? [...(STAGE_GROUPS.find((g) => g.id === f.stage)?.codes ?? [])] : [],
   p_lists: f.backer ? [f.backer] : [],
   p_hiring: f.hiring,
   p_sort: f.sort,
-  p_limit: limit,
+  p_limit: COMPANIES_PAGE_SIZE,
   p_offset: offset,
 });
 
 /** `retry`: ask once more after a statement timeout (the browser, where the first read can pass the limit while the
  *  database loads from disk). The server asks once: a retry there would run while the browser takes over. */
 /** `signal` (with `retry: false`): the request is abandoned when it aborts, so a read nobody waits for stops. */
-export async function loadCompanies(db: CompaniesDb, f: CompanyFilters, offset: number, { retry = true, signal, limit }: { retry?: boolean; signal?: AbortSignal; limit?: number } = {}): Promise<Result<CompaniesPage>> {
+export async function loadCompanies(db: CompaniesDb, f: CompanyFilters, offset: number, { retry = true, signal }: { retry?: boolean; signal?: AbortSignal } = {}): Promise<Result<CompaniesPage>> {
   try {
-    const args = companiesArgs(f, offset, limit);
+    const args = companiesArgs(f, offset);
     const once = () => (signal ? db.rpc(COMPANIES_RPC, args).abortSignal(signal) : db.rpc(COMPANIES_RPC, args));
     const { data, error } = retry ? await rpcWithRetry(db, COMPANIES_RPC, args) : await once();
     if (error) throw new Error(error.message);

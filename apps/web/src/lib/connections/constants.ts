@@ -6,3 +6,4 @@ export const OLD_PEOPLE_PATH = "/people";
 /** Companies a search lists, and the fewest letters it waits for. */
 export const SEARCH_RESULTS = 6;
 export const SEARCH_MIN_CHARS = 2;
+export const SEARCH_MAX_CHARS = 100;

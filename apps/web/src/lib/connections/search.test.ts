@@ -1,15 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { rowToCard } from "../cards/rows";
 import { row } from "../cards/testRow";
-import type { CompanyRow } from "../companies/types";
-import { companiesArgs } from "../companies/remote";
 import type { CompanyPage } from "../company/types";
 import { SEARCH_RESULTS } from "./constants";
-import { connectionFromPage, rankByName, readyToSearch, SEARCH_FETCH, searchFilters } from "./search";
-
-const company = (companyId: number, name: string, oneLiner: string | null = null): CompanyRow => ({
-  companyId, name, oneLiner, stage: null, batch: null, investors: [], openRoles: 0, lastPostedAt: null,
-});
+import { COMPANIES_TABLE, connectionFromPage, likeLiteral, mergeFound, readyToSearch, rowToFound, searchCompanies, searchWords, type SearchDb } from "./search";
 
 const page = (over: Partial<CompanyPage> = {}): CompanyPage => {
   const card = rowToCard(row, 200);
@@ -17,33 +11,96 @@ const page = (over: Partial<CompanyPage> = {}): CompanyPage => {
   return { card, bestRole: null, decision: null, decidedAt: null, ...over };
 };
 
-describe("the company search's request", () => {
-  it("asks for any company by name, hiring or not, a short list from the first row", () => {
-    expect(companiesArgs(searchFilters("  Acme "), 0, SEARCH_FETCH)).toEqual({
-      p_query: "Acme", p_stages: [], p_lists: [], p_hiring: false, p_sort: "recent", p_limit: SEARCH_FETCH, p_offset: 0,
-    });
-  });
+type Answer = { data: unknown; error: { message: string } | null };
 
-  it("keeps the Companies page's 50 when no limit is given", () => {
-    expect(companiesArgs(searchFilters("acme"), 0).p_limit).toBe(50);
-  });
+/** A stand-in for the table: records each read's pattern and limit, answers by pattern. */
+function fakeDb(answer: (pattern: string) => Answer) {
+  const reads: { table: string; columns: string; pattern: string; orders: string[]; limit: number; aborted: boolean }[] = [];
+  const db = {
+    from(table: string) {
+      const read = { table, columns: "", pattern: "", orders: [] as string[], limit: 0, aborted: false };
+      reads.push(read);
+      const query = {
+        select(columns: string) { read.columns = columns; return query; },
+        ilike(_column: string, pattern: string) { read.pattern = pattern; return query; },
+        order(column: string) { read.orders.push(column); return query; },
+        limit(n: number) { read.limit = n; return query; },
+        abortSignal() { read.aborted = true; return query; },
+        then(resolve: (a: Answer) => unknown, reject: (e: unknown) => unknown) { return Promise.resolve(answer(read.pattern)).then(resolve, reject); },
+      };
+      return query;
+    },
+  } as unknown as SearchDb;
+  return { db, reads };
+}
 
-  it("waits for two letters", () => {
+const company = (id: number, name: string) => ({ id, name, one_liner: `${name} does things` });
+
+describe("the words searched", () => {
+  it("are trimmed and wait for two letters", () => {
+    expect(searchWords("  Acme  ")).toBe("Acme");
     expect(readyToSearch("a")).toBe(false);
     expect(readyToSearch("  a ")).toBe(false);
     expect(readyToSearch("ac")).toBe(true);
   });
+
+  it("are a literal inside the pattern: %, _ and \\ escaped, PostgREST's * dropped", () => {
+    expect(likeLiteral("100%_a\\b*")).toBe("100\\%\\_a\\\\b");
+  });
 });
 
-describe("rankByName: names that match first", () => {
-  it("puts names starting with the words first, then names containing them, then one-liner matches", () => {
-    const rows = [company(1, "Billing Co", "acme of billing"), company(2, "Super Acme"), company(3, "Acme AI"), company(4, "acmeworks")];
-    expect(rankByName(rows, "acme").map((r) => r.companyId)).toEqual([3, 4, 2, 1]);
+describe("searchCompanies: names that start with the words first, then names that contain them", () => {
+  it("reads fh_companies by name twice, starts-with then contains, ordered by name", async () => {
+    const { db, reads } = fakeDb((pattern) => ({ data: pattern.startsWith("%") ? [company(2, "Super Acme"), company(1, "Acme AI")] : [company(1, "Acme AI")], error: null }));
+    const result = await searchCompanies(db, " acme ", "failed");
+    expect(result).toEqual({ ok: true, value: [{ companyId: 1, name: "Acme AI", oneLiner: "Acme AI does things" }, { companyId: 2, name: "Super Acme", oneLiner: "Super Acme does things" }] });
+    expect(reads.map((r) => [r.table, r.columns, r.pattern, r.limit])).toEqual([
+      [COMPANIES_TABLE, "id, name, one_liner", "acme%", SEARCH_RESULTS],
+      [COMPANIES_TABLE, "id, name, one_liner", "%acme%", SEARCH_RESULTS * 2],
+    ]);
+    expect(reads[0].orders).toEqual(["name", "id"]);
   });
 
-  it("shows at most SEARCH_RESULTS", () => {
-    const rows = Array.from({ length: 20 }, (_, i) => company(i + 1, `Acme ${i}`));
-    expect(rankByName(rows, "acme")).toHaveLength(SEARCH_RESULTS);
+  it("never matches on a one-liner: only the name is read against the words", async () => {
+    const { db, reads } = fakeDb(() => ({ data: [], error: null }));
+    await searchCompanies(db, "data", "failed");
+    expect(reads.every((r) => r.pattern.includes("data"))).toBe(true);
+  });
+
+  it("fails with the page's words when the database refuses, and logs why", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db } = fakeDb(() => ({ data: null, error: { message: "timeout" } }));
+    expect(await searchCompanies(db, "acme", "failed")).toEqual({ ok: false, message: "failed" });
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it("passes the signal on, and logs nothing for a search abandoned for newer words", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const abort = new AbortController();
+    abort.abort();
+    const { db, reads } = fakeDb(() => ({ data: null, error: { message: "AbortError: This operation was aborted" } }));
+    expect(await searchCompanies(db, "acme", "failed", abort.signal)).toEqual({ ok: false, message: "failed" });
+    expect(reads.every((r) => r.aborted)).toBe(true);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+});
+
+describe("mergeFound and rowToFound", () => {
+  it("keeps each company once, starts-with first, at most SEARCH_RESULTS", () => {
+    const starts = [company(1, "Acme"), company(2, "Acme Two")];
+    const contains = [company(2, "Acme Two"), ...Array.from({ length: 10 }, (_, i) => company(10 + i, `Big Acme ${i}`))];
+    const found = mergeFound(starts, contains);
+    expect(found.map((f) => f.companyId)).toEqual([1, 2, 10, 11, 12, 13]);
+    expect(found).toHaveLength(SEARCH_RESULTS);
+  });
+
+  it("drops a row with no name or id, reads a bigint id sent as text, and empties a blank one-liner", () => {
+    expect(rowToFound({ id: 3, name: "  " })).toBeNull();
+    expect(rowToFound({ id: 0, name: "Zero" })).toBeNull();
+    expect(rowToFound(null)).toBeNull();
+    expect(rowToFound({ id: "44", name: " Acme ", one_liner: " " })).toEqual({ companyId: 44, name: "Acme", oneLiner: null });
   });
 });
 

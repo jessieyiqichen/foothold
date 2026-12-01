@@ -21,9 +21,11 @@ export const CONNECTIONS_COPY = {
   searchLabel: "Company name",
   searchPlaceholder: "Type a company's name",
   searching: "Searching…",
+  searchFailed: "The search didn't work",
+  found: (n: number) => `${n} ${n === 1 ? "company" : "companies"} found`,
   noMatch: "No company by that name in Foothold yet",
   opening: "Opening…",
-  pickFailed: "That company didn't open. Try again",
+  pickFailed: "That company didn't open",
   signedOutWhy: "Sign in to search any company and see who you could write to there: the person who posted the role and the alumni Foothold can find. Your Tracker and today's five are gathered here too",
   signIn: "Sign in to find connections",
 } as const;
