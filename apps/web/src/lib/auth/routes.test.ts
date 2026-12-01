@@ -30,10 +30,13 @@ describe("isPublicPath: which pages a signed-out visitor may open", () => {
     }
   });
 
-  // People (user, 2026-12-01): signed out, a short page with a sign-in key and no data; only the exact path
-  it("opens /people exactly, and nothing under it", () => {
-    expect(isPublicPath("/people")).toBe(true);
-    for (const path of ["/people/", "/people/1", "/peoples", "/People"]) expect(isPublicPath(path), path).toBe(false);
+  // Connections (user, 2026-12-01): signed out, a short page with a sign-in key and no data; only the exact path, and
+  // its first name /people exactly, which redirects to it
+  it("opens /connections and /people exactly, and nothing under them", () => {
+    for (const path of ["/connections", "/people"]) expect(isPublicPath(path), path).toBe(true);
+    for (const path of ["/connections/", "/connections/1", "/connectionsx", "/Connections", "/people/", "/people/1", "/peoples", "/People"]) {
+      expect(isPublicPath(path), path).toBe(false);
+    }
   });
 
   it("opens \"/\" itself, which sends each visitor on, and nothing that only starts with a slash", () => {

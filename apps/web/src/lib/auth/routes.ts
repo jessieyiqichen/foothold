@@ -1,7 +1,7 @@
 import { COMPANIES_PATH, ROLES_PATH } from "../company/constants";
 import { MATCHES_PATH } from "../matches/constants";
 import { MCP_PATH } from "../mcp/constants";
-import { PEOPLE_PATH } from "../people/constants";
+import { CONNECTIONS_PATH, OLD_PEOPLE_PATH } from "../connections/constants";
 import { LANDING_PATHS } from "../roles/constants";
 
 /** Where Clerk's own pages live; also passed to ClerkProvider and the proxy, so a redirect never leaves for Clerk's hosted pages. */
@@ -21,8 +21,9 @@ export function isPublicPath(pathname: string): boolean {
   // "/" exactly, so app/page.tsx can send a signed-out visitor to Jobs (review, 2026-11-22: the proxy sent them to sign in)
   // The three Jobs landing pages exactly (user, 2026-11-22), and /jobs exactly, which only redirects to Jobs now
   // (user, 2026-11-30: the old Nudge page is gone)
-  // People exactly (user, 2026-12-01): signed out it says what the page is and offers sign-in, with no data
-  if (pathname === "/" || pathname === "/jobs" || pathname === PEOPLE_PATH || LANDING_PATHS.includes(pathname)) return true;
+  // Connections exactly (user, 2026-12-01): signed out it says what the page is and offers sign-in, with no data; its
+  // first name, /people, exactly too, so a signed-out visitor is redirected there rather than asked to sign in
+  if (pathname === "/" || pathname === "/jobs" || pathname === CONNECTIONS_PATH || pathname === OLD_PEOPLE_PATH || LANDING_PATHS.includes(pathname)) return true;
   // The read-only MCP server for people's own AI agents, exactly (user, 2026-12-01; docs/mcp.md): public data only
   if (pathname === MCP_PATH) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
