@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyRow } from "../companies/types";
-import { appendRows, closeOne, startSearch, isSearched, monogram, MONOGRAM_COLOURS, openForSearch, openOne, tilesFromFound, tilesFromRows, togglePick, type Tile } from "./tiles";
+import { appendRows, closeOne, monogram, MONOGRAM_COLOURS, openForSearch, pickedElsewhere, tileFromTracked, tilesFromFound, tilesFromRows, togglePick, type Tile } from "./tiles";
 
 const companyRow = (companyId: number, openRoles = 2): CompanyRow => ({
   companyId, name: `Company ${companyId}`, oneLiner: null, stage: null, batch: null, investors: [], openRoles, lastPostedAt: null,
@@ -57,34 +57,21 @@ describe("togglePick: never more picks than searches left", () => {
   });
 });
 
-describe("the companies opened above the tiles", () => {
-  it("Find alumni puts the picked ones on top with their search on", () => {
-    expect(openForSearch([{ companyId: 9, search: false }], [tile(1), tile(2)])).toEqual([
-      { companyId: 1, search: true }, { companyId: 2, search: true }, { companyId: 9, search: false },
-    ]);
+describe("the companies whose alumni are shown", () => {
+  it("Find alumni puts the picked ones on top, once each", () => {
+    expect(openForSearch([9], [tile(1), tile(9), tile(2)])).toEqual([1, 2, 9]);
   });
 
-  it("a company open from Find people moves up and starts its search; one already searching stays", () => {
-    const opened = [{ companyId: 5, search: true }, { companyId: 9, search: false }];
-    expect(openForSearch(opened, [tile(9), tile(5)])).toEqual([{ companyId: 9, search: true }, { companyId: 5, search: true }]);
+  it("closes one", () => {
+    expect(closeOne([1, 7], 1)).toEqual([7]);
   });
 
-  it("Find people opens a company once, on top, without searching", () => {
-    const once = openOne([{ companyId: 1, search: true }], 7);
-    expect(once).toEqual([{ companyId: 7, search: false }, { companyId: 1, search: true }]);
-    expect(openOne(once, 7)).toEqual(once);
+  it("keeps picks that are not among the cards shown, so they stay in sight", () => {
+    expect(pickedElsewhere([tile(1), tile(5)], [tile(1), tile(2)])).toEqual([tile(5)]);
   });
 
-  it("Look for alumni on an open card turns its search on, and only its", () => {
-    const opened = [{ companyId: 1, search: false }, { companyId: 2, search: false }];
-    expect(startSearch(opened, 2)).toEqual([{ companyId: 1, search: false }, { companyId: 2, search: true }]);
-    expect(opened[1].search).toBe(false);
-  });
-
-  it("closes one, and knows which are searching", () => {
-    const opened = [{ companyId: 1, search: true }, { companyId: 7, search: false }];
-    expect(closeOne(opened, 1)).toEqual([{ companyId: 7, search: false }]);
-    expect(isSearched(opened, 1)).toBe(true);
-    expect(isSearched(opened, 7)).toBe(false);
+  it("makes a tracked company a card to pick, with its stage", () => {
+    expect(tileFromTracked({ companyId: 4, name: "Acme", oneLiner: "acme", roles: [1, 2] }, "Saved"))
+      .toEqual({ companyId: 4, name: "Acme", oneLiner: "acme", stage: "Saved", openRoles: 2 });
   });
 });

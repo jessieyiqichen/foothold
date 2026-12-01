@@ -11,9 +11,9 @@ import { ConnectionCard } from "./ConnectionCard";
 
 type Load = { kind: "opening" } | { kind: "failed"; message: string; canRetry: boolean } | { kind: "ready"; company: ConnectionCompany };
 
-/** One company opened above the tiles: read through the company page's reader (fh_company), which holds who to
- *  contact there, then shown as a card. `searchNow` starts its alumni search at once (Find alumni). */
-export function OpenedCompany({ withDb, companyId, searchNow, onSearch, onClose }: { withDb: WithDb; companyId: number; searchNow: boolean; onSearch: () => void; onClose: () => void }) {
+/** One company's result: read through the company page's reader (fh_company), which holds who to contact there, then
+ *  shown as a compact card whose alumni search starts at once (it opens only from Find alumni). */
+export function OpenedCompany({ withDb, companyId, onClose }: { withDb: WithDb; companyId: number; onClose: () => void }) {
   const [load, setLoad] = useState<Load>({ kind: "opening" });
   const [attempt, setAttempt] = useState(0);
 
@@ -32,9 +32,9 @@ export function OpenedCompany({ withDb, companyId, searchNow, onSearch, onClose 
     };
   }, [withDb, companyId, attempt]);
 
-  if (load.kind === "ready") return <ConnectionCard company={load.company} searchNow={searchNow} onSearch={onSearch} onClose={onClose} />;
+  if (load.kind === "ready") return <ConnectionCard company={load.company} onClose={onClose} />;
   return (
-    <li className="flex flex-col items-start gap-3 border-2 border-hairline bg-surface p-4">
+    <li className="flex flex-col items-start gap-3 border-2 border-hairline bg-surface p-3">
       {load.kind === "opening" ? <p role="status" className="text-body text-muted">{CONNECTIONS_COPY.opening}</p> : (
         <>
           <p role="alert" className="font-bold text-danger">{load.message}</p>

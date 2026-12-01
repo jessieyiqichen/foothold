@@ -28,13 +28,6 @@ export function monogram(name: string): { letter: string; colour: MonogramColour
   return { letter, colour: MONOGRAM_COLOURS[hash % MONOGRAM_COLOURS.length] };
 }
 
-/** A company opened as a card above the tiles: from a Tracker card's Find people (`search` false: its contacts, and
- *  alumni on a key) or from Find alumni (`search` true: the alumni search starts at once). */
-export interface Opened {
-  companyId: number;
-  search: boolean;
-}
-
 export const tilesFromRows = (rows: readonly CompanyRow[], stages: ReadonlyMap<number, string>): Tile[] =>
   rows.map((row) => ({ companyId: row.companyId, name: row.name, oneLiner: row.oneLiner, stage: stages.get(row.companyId) ?? null, openRoles: row.openRoles }));
 
@@ -56,26 +49,23 @@ export function togglePick(picked: readonly Tile[], tile: Tile, room: number): {
   return { picked: [...picked, tile], full: false };
 }
 
-/** The companies opened after Find alumni: the picked ones first, newest on top, each with its search on. A company
- *  already open (from Find people) moves up and starts its search; one already searching stays where it is. */
-export function openForSearch(opened: readonly Opened[], picked: readonly Tile[]): Opened[] {
-  const ids = new Set(picked.map((p) => p.companyId));
-  const searching = new Set(opened.filter((o) => o.search).map((o) => o.companyId));
-  const fresh = picked.filter((p) => !searching.has(p.companyId)).map((p) => ({ companyId: p.companyId, search: true }));
-  return [...fresh, ...opened.filter((o) => !ids.has(o.companyId) || searching.has(o.companyId))];
+/** The companies whose alumni are shown, newest search on top: Find alumni adds the picked ones not already there.
+ *  The only way a search starts (user, 2026-12-01: one Find alumni key, not one on each result too). */
+export function openForSearch(opened: readonly number[], picked: readonly Tile[]): number[] {
+  const shown = new Set(opened);
+  return [...picked.map((p) => p.companyId).filter((id) => !shown.has(id)), ...opened];
 }
 
-/** A company a link opens (Find people): on top, its search off; nothing changes when it is open already. */
-export function openOne(opened: readonly Opened[], companyId: number): Opened[] {
-  return opened.some((o) => o.companyId === companyId) ? [...opened] : [{ companyId, search: false }, ...opened];
-}
+/** Closing a result. */
+export const closeOne = (opened: readonly number[], companyId: number): number[] => opened.filter((id) => id !== companyId);
 
-/** Look for alumni pressed on an open card: its search is on now, so its tile says so and cannot be picked. */
-export const startSearch = (opened: readonly Opened[], companyId: number): Opened[] =>
-  opened.map((o) => (o.companyId === companyId ? { ...o, search: true } : o));
+/** The picked companies not among the cards shown (picked from a search since cleared, or brought by Find people),
+ *  kept on top of the list so a pick never goes out of sight. */
+export const pickedElsewhere = (picked: readonly Tile[], shown: readonly Tile[]): Tile[] => {
+  const ids = new Set(shown.map((t) => t.companyId));
+  return picked.filter((p) => !ids.has(p.companyId));
+};
 
-/** Closing a card. */
-export const closeOne = (opened: readonly Opened[], companyId: number): Opened[] => opened.filter((o) => o.companyId !== companyId);
-
-/** A tile whose company is already searching above: it cannot be picked again (that would spend nothing new). */
-export const isSearched = (opened: readonly Opened[], companyId: number): boolean => opened.some((o) => o.companyId === companyId && o.search);
+/** A tracked company as a card to pick (Find people from the Tracker). */
+export const tileFromTracked = (card: { companyId: number; name: string; oneLiner: string | null; roles: readonly unknown[] }, stage: string | null): Tile =>
+  ({ companyId: card.companyId, name: card.name, oneLiner: card.oneLiner, stage, openRoles: card.roles.length });

@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { ALUMNI_FIRST_DAY } from "@/lib/alumni/copy";
 import { CONNECTIONS_COPY } from "@/lib/connections/copy";
 import { companyFromQuery } from "@/lib/connections/lists";
-import { closeOne, isSearched, openForSearch, openOne, startSearch, tilesFromFound, tilesFromRows, togglePick, type Opened, type Tile } from "@/lib/connections/tiles";
+import { closeOne, openForSearch, pickedElsewhere, tileFromTracked, tilesFromFound, tilesFromRows, togglePick, type Tile } from "@/lib/connections/tiles";
 import { CompanyTiles } from "./CompanyTiles";
 import { ConnectionsSignedOut } from "./ConnectionsSignedOut";
 import { OpenedCompany } from "./OpenedCompany";
@@ -23,21 +23,24 @@ import { useDesktop } from "@/lib/useDesktop";
 
 const FIELD = "min-h-11 w-full max-w-xl border-2 border-ink bg-surface px-3 text-body text-ink focus-visible:outline-3 focus-visible:outline-focus";
 
-/** Connections (`/connections`, user 2026-12-01, layout A), signed in: many companies as tiles, the person's best fits
- *  first, or the ones a name search finds. The person presses tiles to pick them, as many as they have alumni searches
- *  left today, then Find alumni opens each above the tiles with its search running. A Tracker card's Find people
- *  (`?company=`) opens its company there too, with its contacts and the alumni search on a key, so nothing is spent
- *  until the person asks. The Tracker keeps the stages; a tile only names a tracked company's stage. */
+/** Connections (`/connections`, user 2026-12-01): many companies as poster cards on the left, the person's best fits
+ *  first, or the ones a name search finds; the person picks cards, as many as they have alumni searches left today,
+ *  and Find alumni shows who they could write to at each on the right (a sheet on a phone). That key is the only way a
+ *  search starts (user: "两边都有find alumni，这不是有重复吗"). A Tracker card's Find people (`?company=`) arrives with
+ *  that company already picked, on top of the list, and nothing is spent until the person presses Find alumni. */
 export function ConnectionsScreen() {
   const { isLoaded, userId, withDb } = useSessionDb();
   const signedIn = isLoaded && userId !== null;
-  const stages = useTracked(withDb, signedIn);
+  const tracked = useTracked(withDb, signedIn);
+  const stages = tracked.stages;
   const pages = useCompanyPages(withDb, signedIn);
   const search = useCompanySearch(withDb, signedIn);
   const { budget, spend } = useSearchesLeft(withDb, signedIn);
   const fromAddress = companyFromQuery(useSearchParams().get("company"));
-  const [opened, setOpened] = useState<Opened[]>(() => (fromAddress === null ? [] : openOne([], fromAddress)));
+  const [opened, setOpened] = useState<number[]>([]);
   const [picked, setPicked] = useState<Tile[]>([]);
+  // The company Find people brought is picked until the person unpicks it, clears, or searches it
+  const [addressOff, setAddressOff] = useState(false);
   const [full, setFull] = useState(false);
   const resultsPane = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -45,19 +48,34 @@ export function ConnectionsScreen() {
   // in a frame that fills the window; on a phone the results open in a sheet
   const desktop = useDesktop();
   const height = useFillHeight(frame, desktop);
-  const [sheetOpen, setSheetOpen] = useState(fromAddress !== null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const room = roomFor(budget);
+  const addressCard = fromAddress === null ? undefined : tracked.saved?.find((card) => card.companyId === fromAddress);
+  const addressTile = addressCard ? tileFromTracked(addressCard, stages.get(addressCard.companyId) ?? null) : null;
+  const addressPicked = addressTile !== null && !addressOff && !opened.includes(addressTile.companyId)
+    && !picked.some((p) => p.companyId === addressTile.companyId) && (budget.kind === "reading" || room > picked.length);
+  const allPicked = addressPicked && addressTile ? [addressTile, ...picked] : picked;
+
   const press = (tile: Tile) => {
-    const next = togglePick(picked, tile, room);
+    if (addressPicked && tile.companyId === addressTile?.companyId) {
+      setAddressOff(true);
+      setFull(false);
+      return;
+    }
+    const next = togglePick(picked, tile, room - (addressPicked ? 1 : 0));
     setPicked(next.picked);
     setFull(next.full);
   };
-  const find = () => {
-    setOpened((now) => openForSearch(now, picked));
-    spend(picked.length);
+  const clear = () => {
     setPicked([]);
+    setAddressOff(true);
     setFull(false);
+  };
+  const find = () => {
+    setOpened((now) => openForSearch(now, allPicked));
+    spend(allPicked.length);
+    clear();
     // Take the person to the results: the right-hand column, or the sheet on a phone
     if (desktop) requestAnimationFrame(() => resultsPane.current?.focus());
     else setSheetOpen(true);
@@ -65,45 +83,42 @@ export function ConnectionsScreen() {
 
   // The server saw a session the browser no longer has (signed out in another tab): say what the page is, as signed out
   if (isLoaded && userId === null) return <ConnectionsSignedOut />;
-  const pickedIds = new Set(picked.map((p) => p.companyId));
-  const searchedIds = new Set(opened.filter((o) => isSearched(opened, o.companyId)).map((o) => o.companyId));
+  const pickedIds = new Set(allPicked.map((p) => p.companyId));
+  const searchedIds = new Set(opened);
   // A closed card takes its focused Close key with it: focus goes to the results' column (the sheet keeps its own)
   const close = (companyId: number) => {
     setOpened((now) => closeOne(now, companyId));
     if (desktop) resultsPane.current?.focus();
   };
-  const lookedFor = (companyId: number) => {
-    setOpened((now) => startSearch(now, companyId));
-    spend(1);
-  };
 
   // Opened only once the session is there: read before it, fh_company is asked as a signed-out visitor and refused
   const results = signedIn && opened.length > 0 && (
     <ul className="flex flex-col gap-4">
-      {opened.map((o) => (
-        <OpenedCompany key={o.companyId} withDb={withDb} companyId={o.companyId} searchNow={o.search}
-          onSearch={() => lookedFor(o.companyId)} onClose={() => close(o.companyId)} />
-      ))}
+      {opened.map((id) => <OpenedCompany key={id} withDb={withDb} companyId={id} onClose={() => close(id)} />)}
     </ul>
   );
+  const shownTiles = search.search.kind === "ready" ? tilesFromFound(search.search.rows, stages)
+    : search.search.kind === "idle" && pages.state.kind === "ready" ? tilesFromRows(pages.state.rows, stages) : [];
+  const pinned = pickedElsewhere(allPicked, shownTiles);
   const picker = (
     <div className="flex flex-col gap-5">
       <input type="search" value={search.typed} maxLength={100} aria-label={CONNECTIONS_COPY.searchLabel} placeholder={CONNECTIONS_COPY.searchPlaceholder}
         onChange={(e) => search.type(e.target.value)} className={FIELD} />
+      {pinned.length > 0 && <CompanyTiles heading={CONNECTIONS_COPY.pickedTitle} tiles={pinned} pickedIds={pickedIds} searchedIds={searchedIds} onPress={press} more={null} />}
       {search.search.kind !== "idle" ? (
         <Found state={search.search} stages={stages} pickedIds={pickedIds} searchedIds={searchedIds} onPress={press} onRetry={search.retry} />
       ) : pages.state.kind === "loading" ? <p role="status" className="text-body text-muted">{CONNECTIONS_COPY.loading}</p>
         : pages.state.kind === "failed" ? <Problem message={pages.state.message} onRetry={pages.retry} />
         : (
-          <CompanyTiles heading={CONNECTIONS_COPY.counted(CONNECTIONS_COPY.allTitle, pages.state.total)} tiles={tilesFromRows(pages.state.rows, stages)}
+          <CompanyTiles heading={CONNECTIONS_COPY.counted(CONNECTIONS_COPY.allTitle, pages.state.total)} tiles={shownTiles}
             pickedIds={pickedIds} searchedIds={searchedIds} onPress={press}
             more={pages.state.rows.length < pages.state.total ? { loading: pages.state.more === "loading", failed: pages.state.more === "failed", onPress: () => void pages.showMore() } : null} />
         )}
     </div>
   );
   const bar = (phone: boolean) => (
-    <PickBar picked={picked.length} budgetLine={budgetLine(budget)} notice={notice(budget, full, room)} onFind={find}
-      onClear={() => { setPicked([]); setFull(false); }} phone={phone ? { results: opened.length, onOpen: () => setSheetOpen(true) } : null} />
+    <PickBar picked={allPicked.length} budgetLine={budgetLine(budget)} notice={notice(budget, full, room)} onFind={find}
+      onClear={clear} phone={phone ? { results: opened.length, onOpen: () => setSheetOpen(true) } : null} />
   );
 
   return (

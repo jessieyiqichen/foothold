@@ -4,16 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FOCUS, TAG_FACT, TAG_STATUS } from "@/components/ui/styles";
 import { CONNECTIONS_COPY } from "@/lib/connections/copy";
-import { monogram, type MonogramColour, type Tile } from "@/lib/connections/tiles";
-
-/** The initial square's colours: the palette's tiles, with ink on mustard where light text would not read. */
-const MONOGRAM_CLASS: Record<MonogramColour, string> = {
-  red: "bg-tile-red text-tile-off",
-  cobalt: "bg-tile-cobalt text-tile-off",
-  green: "bg-tile-green text-tile-off",
-  navy: "bg-tile-navy text-tile-off",
-  mustard: "bg-tile-mustard text-ink",
-};
+import type { Tile } from "@/lib/connections/tiles";
+import { Monogram } from "./Monogram";
 
 /** A poster card that is a key: quiet at rest, lifted with the hard shadow under the pointer, and held lifted with a
  *  mustard tick while picked (docs/design-system.md: mustard is a chosen key). A company already searching above is
@@ -60,14 +52,13 @@ export function CompanyTiles({ heading, tiles, pickedIds, searchedIds, onPress, 
 }
 
 function PosterCard({ tile, picked, searched, onPress }: { tile: Tile; picked: boolean; searched: boolean; onPress: (tile: Tile) => void }) {
-  const { letter, colour } = monogram(tile.name);
   return (
     <button type="button" aria-pressed={picked} aria-disabled={searched || undefined} onClick={() => { if (!searched) onPress(tile); }} className={CARD}>
       {picked && (
         <span aria-hidden="true" className="absolute -top-2.5 -right-2.5 flex size-6 items-center justify-center border-2 border-ink bg-primary text-note font-black text-ink">✓</span>
       )}
       <span className="flex w-full min-w-0 items-start gap-3">
-        <span aria-hidden="true" className={`flex size-10 flex-none items-center justify-center text-item font-black ${MONOGRAM_CLASS[colour]}`}>{letter}</span>
+        <Monogram name={tile.name} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-secondary font-bold break-words text-ink">{tile.name}</span>
           {tile.oneLiner && <span className="line-clamp-2 text-note leading-snug text-muted">{tile.oneLiner}</span>}
