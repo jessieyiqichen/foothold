@@ -7,8 +7,8 @@ import { describe, expect, it } from "vitest";
 import { EXPERIENCE, EXPERIENCE_RULE, experienceOf } from "./experience";
 
 const read = (name: string) => readFileSync(new URL(`../../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
-const part1 = read("20261201400000_foothold_experience_filter.sql");
-const part2 = read("20261201400100_foothold_experience_public_counts.sql");
+const part1 = read("20261201420000_foothold_experience_filter.sql");
+const part2 = read("20261201420100_foothold_experience_public_counts.sql");
 const before = ["20261129300100_foothold_requirements_filters.sql", "20261129300200_foothold_requirement_facets.sql", "20261129300300_foothold_roles_loosen.sql"]
   .map(read).join("\n");
 const IDS = EXPERIENCE.map((o) => o.id);

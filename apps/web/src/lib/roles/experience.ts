@@ -1,6 +1,6 @@
 // One Experience filter on Jobs (user, 2026-11-30): it replaces Level (read from the title) and Up to N years (read
 // from the posting). Five buckets; the rule is the database's fh_experience_bucket
-// (supabase/migrations/20261201400000_foothold_experience_filter.sql), written here once as data (EXPERIENCE_RULE) so
+// (supabase/migrations/20261201420000_foothold_experience_filter.sql), written here once as data (EXPERIENCE_RULE) so
 // experience-migration.test.ts can check the SQL says the same. The profile's levels give the default picks; an old
 // link with level, maxyears or years still loads. Pure.
 

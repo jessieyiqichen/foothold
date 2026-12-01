@@ -1,6 +1,6 @@
 -- Foothold: one Experience filter on Jobs, part 1 of 2 (the signed-in list and its counts). NOT APPLIED: written on
 -- 2026-11-30 (experience-filter branch) for the lead to apply, then part 2
--- (20261201400100_foothold_experience_public_counts.sql: the signed-out list, the Work rights counts and the "why so
+-- (20261201420100_foothold_experience_public_counts.sql: the signed-out list, the Work rights counts and the "why so
 -- few" counts), then the web deploy. These functions read the caller's own profile and serve signed-out visitors, so
 -- the files go to `reviewer` first. Two files only to keep each under 400 lines; apply both, in order, in one go.
 --

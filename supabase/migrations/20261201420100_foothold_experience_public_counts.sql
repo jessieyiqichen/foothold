@@ -1,6 +1,6 @@
 -- Foothold: one Experience filter on Jobs, part 2 of 2 (the signed-out list, the Work rights counts and the "why so
 -- few" counts). NOT APPLIED: written on 2026-11-30 (experience-filter branch) for the lead to apply right after part 1
--- (20261201400000_foothold_experience_filter.sql, which has the user's decision, the bucket rule, the reasons for a
+-- (20261201420000_foothold_experience_filter.sql, which has the user's decision, the bucket rule, the reasons for a
 -- computed bucket and the rollback). Reads the caller's own profile, so it goes to `reviewer` with part 1.
 --
 -- All three take p_experience text[] default null, appended last, cleaned by fh_experience_filter (part 1):
