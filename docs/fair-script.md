@@ -23,7 +23,7 @@ Foothold reads every posting for you, and always shows the sentence it read."
 
 [Jobs tab]
 
-"About 16,000 roles from the last 60 days, from about 1,700 startups' own job boards, refreshed every morning. When a
+"About 32,000 open roles, from about 1,600 startups' own job boards, refreshed every morning. When a
 company takes a role down, it disappears here the next day."
 
 [Experience: pick New grad, 0-2 years, then Show roles]
@@ -39,7 +39,8 @@ counted as new grad."
 
 "The role opens on the right, so I can go down the list without losing my place."
 
-(Neither demo role is in New grad: both state no years. To open the Thinking Machines role, use its tab.)
+(Both demo roles state no years, so they sit under Not stated. Signed in, the profile's Experience includes Not
+stated by default, so they are in the list; picking only New grad hides them, so to open Thinking Machines use its tab.)
 
 ## 2. A role page (60 s): the AI reads the posting
 
