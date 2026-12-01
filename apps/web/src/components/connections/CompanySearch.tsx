@@ -25,6 +25,12 @@ export function CompanySearch({ withDb, enabled }: { withDb: WithDb; enabled: bo
     picked.current?.focus();
     void choose(row);
   };
+  // The key goes away while the company opens, so focus stays on the area it is in (review, 2026-12-01)
+  const onRetryPick = (row: FoundCompany | null) => {
+    if (!row) return;
+    picked.current?.focus();
+    void choose(row);
+  };
   return (
     <section aria-labelledby="connections-search" className="flex flex-col gap-3">
       <SectionHeading id="connections-search">{CONNECTIONS_COPY.searchTitle}</SectionHeading>
@@ -36,7 +42,7 @@ export function CompanySearch({ withDb, enabled }: { withDb: WithDb; enabled: bo
         {pick.kind === "failed" && (
           <div className="flex flex-col items-start gap-3">
             <p role="alert" className="font-bold text-danger">{pick.message}</p>
-            <Button variant="secondary" onClick={() => void choose(pick.row)}>{CONNECTIONS_COPY.tryAgain}</Button>
+            {pick.row && <Button variant="secondary" onClick={() => onRetryPick(pick.row)}>{CONNECTIONS_COPY.tryAgain}</Button>}
           </div>
         )}
         {pick.kind === "ready" && <ul><ConnectionCard key={pick.company.card.companyId} company={pick.company} /></ul>}

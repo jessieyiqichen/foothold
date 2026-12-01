@@ -3,7 +3,15 @@ import { rowToCard } from "../cards/rows";
 import { row } from "../cards/testRow";
 import type { CompanyPage } from "../company/types";
 import { SEARCH_RESULTS } from "./constants";
-import { COMPANIES_TABLE, connectionFromPage, likeLiteral, mergeFound, readyToSearch, rowToFound, searchCompanies, searchWords, type SearchDb } from "./search";
+import { afterTyping, COMPANIES_TABLE, connectionFromPage, likeLiteral, mergeFound, readyToSearch, rowToFound, searchCompanies, searchWords, shownSearch, type SearchAnswer, type SearchDb } from "./search";
+
+/** Saved from fh_companies on 2026-12-01 (`select id, name, one_liner ... where name ilike 'scale%' order by name, id
+ *  limit 3`); the third one-liner shortened. Two companies share a name, each its own row. */
+const SAVED_ROWS = [
+  { id: 328, name: "Scale AI", one_liner: "Data-centric infrastructure to accelerate the development of AI" },
+  { id: 7237, name: "Scale AI", one_liner: "Scale AI develops a data-oriented platform that provides training and validation data for artificial intelligence applications." },
+  { id: 5194, name: "Scaled Cognition", one_liner: "Scaled Cognition offers a model that ensures customer interactions are based on verified answers that adhere to company policies, eliminating guesswork." },
+];
 
 const page = (over: Partial<CompanyPage> = {}): CompanyPage => {
   const card = rowToCard(row, 200);
@@ -15,14 +23,14 @@ type Answer = { data: unknown; error: { message: string } | null };
 
 /** A stand-in for the table: records each read's pattern and limit, answers by pattern. */
 function fakeDb(answer: (pattern: string) => Answer) {
-  const reads: { table: string; columns: string; pattern: string; orders: string[]; limit: number; aborted: boolean }[] = [];
+  const reads: { table: string; columns: string; column: string; pattern: string; orders: string[]; limit: number; aborted: boolean }[] = [];
   const db = {
     from(table: string) {
-      const read = { table, columns: "", pattern: "", orders: [] as string[], limit: 0, aborted: false };
+      const read = { table, columns: "", column: "", pattern: "", orders: [] as string[], limit: 0, aborted: false };
       reads.push(read);
       const query = {
         select(columns: string) { read.columns = columns; return query; },
-        ilike(_column: string, pattern: string) { read.pattern = pattern; return query; },
+        ilike(column: string, pattern: string) { read.column = column; read.pattern = pattern; return query; },
         order(column: string) { read.orders.push(column); return query; },
         limit(n: number) { read.limit = n; return query; },
         abortSignal() { read.aborted = true; return query; },
@@ -44,8 +52,16 @@ describe("the words searched", () => {
     expect(readyToSearch("ac")).toBe(true);
   });
 
-  it("are a literal inside the pattern: %, _ and \\ escaped, PostgREST's * dropped", () => {
-    expect(likeLiteral("100%_a\\b*")).toBe("100\\%\\_a\\\\b");
+  it("do not count a * as a letter", () => {
+    expect(readyToSearch("**")).toBe(false);
+    expect(readyToSearch("a*")).toBe(false);
+    expect(readyToSearch("a*b")).toBe(true);
+  });
+
+  it("are a literal inside the pattern: %, _ and \\ escaped, a * one character wide", () => {
+    expect(likeLiteral("100%_a\\b")).toBe("100\\%\\_a\\\\b");
+    expect(likeLiteral("a*b")).toBe("a_b");
+    expect(likeLiteral("**")).toBe("__");
   });
 });
 
@@ -64,7 +80,13 @@ describe("searchCompanies: names that start with the words first, then names tha
   it("never matches on a one-liner: only the name is read against the words", async () => {
     const { db, reads } = fakeDb(() => ({ data: [], error: null }));
     await searchCompanies(db, "data", "failed");
-    expect(reads.every((r) => r.pattern.includes("data"))).toBe(true);
+    expect(reads.map((r) => r.column)).toEqual(["name", "name"]);
+  });
+
+  it("reads saved fh_companies rows, keeping two companies of the same name apart", async () => {
+    const { db } = fakeDb((pattern) => ({ data: pattern.startsWith("%") ? [] : SAVED_ROWS, error: null }));
+    const result = await searchCompanies(db, "scale", "failed");
+    expect(result.ok && result.value.map((c) => [c.companyId, c.name])).toEqual([[328, "Scale AI"], [7237, "Scale AI"], [5194, "Scaled Cognition"]]);
   });
 
   it("fails with the page's words when the database refuses, and logs why", async () => {
@@ -84,6 +106,36 @@ describe("searchCompanies: names that start with the words first, then names tha
     expect(reads.every((r) => r.aborted)).toBe(true);
     expect(log).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+});
+
+describe("what the search box shows", () => {
+  const failed = (words: string, attempt = 0): SearchAnswer => ({ words, attempt, value: { kind: "failed", message: "no" } });
+  const ready = (words: string): SearchAnswer => ({ words, attempt: 0, value: { kind: "ready", rows: [] } });
+
+  it("shows nothing signed out or with too little typed", () => {
+    expect(shownSearch(false, "acme", 0, ready("acme"))).toEqual({ kind: "idle" });
+    expect(shownSearch(true, "a", 0, null)).toEqual({ kind: "idle" });
+  });
+
+  it("shows an answer only for its own words and try, else Searching", () => {
+    expect(shownSearch(true, " acme ", 0, ready("acme"))).toEqual({ kind: "ready", rows: [] });
+    expect(shownSearch(true, "acmex", 0, ready("acme"))).toEqual({ kind: "searching" });
+    expect(shownSearch(true, "acme", 1, failed("acme", 0))).toEqual({ kind: "searching" });
+  });
+
+  // Review, 2026-12-01: a space after a failure dropped it while no read was on its way, so Searching never ended
+  it("keeps a failure, with its Try again, through a keystroke that leaves the words as they were", () => {
+    const answer = failed("data");
+    expect(afterTyping(answer, "data ")).toBe(answer);
+    expect(shownSearch(true, "data ", 0, afterTyping(answer, "data "))).toEqual({ kind: "failed", message: "no" });
+  });
+
+  it("drops a failure once the words change, and never drops a found answer", () => {
+    expect(afterTyping(failed("data"), "datab")).toBeNull();
+    const found = ready("data");
+    expect(afterTyping(found, "datab")).toBe(found);
+    expect(afterTyping(null, "x")).toBeNull();
   });
 });
 

@@ -28,12 +28,13 @@ export type SearchDb = Pick<SupabaseClient, "from">;
 /** The words as searched: trimmed, at most SEARCH_MAX_CHARS. Answers are kept under this, so "acme " is "acme". */
 export const searchWords = (typed: string): string => typed.trim().slice(0, SEARCH_MAX_CHARS);
 
-/** Whether there is enough typed to search: one letter matches most of the list. */
-export const readyToSearch = (typed: string): boolean => searchWords(typed).length >= SEARCH_MIN_CHARS;
+/** Whether there is enough typed to search: one letter matches most of the list, and a `*` is not a letter (review,
+ *  2026-12-01: "**" listed the first six names). */
+export const readyToSearch = (typed: string): boolean => searchWords(typed).replace(/\*/g, "").length >= SEARCH_MIN_CHARS;
 
-/** The words as a literal inside an ilike pattern: the pattern's own characters escaped, and PostgREST's `*` (which it
- *  reads as `%`) dropped. */
-export const likeLiteral = (words: string): string => words.replace(/\*/g, "").replace(/[\\%_]/g, (c) => `\\${c}`);
+/** The words as a literal inside an ilike pattern: the pattern's own characters escaped, and a `*` (which PostgREST
+ *  reads as `%`, so it cannot be written as itself) as `_`, one character wide, which still matches a real `*`. */
+export const likeLiteral = (words: string): string => words.replace(/[\\%_]/g, (c) => `\\${c}`).replace(/\*/g, "_");
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -81,6 +82,33 @@ export async function searchCompanies(db: SearchDb, typed: string, message: stri
     console.error(`Foothold: could not search ${COMPANIES_TABLE}: ${cause instanceof Error ? cause.message : String(cause)}`);
     return fail(message);
   }
+}
+
+export type SearchState =
+  | { kind: "idle" }
+  | { kind: "searching" }
+  | { kind: "failed"; message: string }
+  | { kind: "ready"; rows: FoundCompany[] };
+
+/** An answer with the words and the try it answered. */
+export interface SearchAnswer {
+  words: string;
+  attempt: number;
+  value: SearchState;
+}
+
+/** What the box shows: nothing until there is enough typed, an answer only while its words and try are still the
+ *  current ones, else Searching (a read is on its way). */
+export function shownSearch(enabled: boolean, typed: string, attempt: number, answer: SearchAnswer | null): SearchState {
+  if (!enabled || !readyToSearch(typed)) return { kind: "idle" };
+  return answer && answer.words === searchWords(typed) && answer.attempt === attempt ? answer.value : { kind: "searching" };
+}
+
+/** After a keystroke: a failure is dropped once the words searched change, so it is not shown again for words being
+ *  searched afresh; a keystroke that leaves the words as they were (a space) keeps it, with its Try again (review,
+ *  2026-12-01: dropping it there left Searching with no read on its way). */
+export function afterTyping(answer: SearchAnswer | null, typed: string): SearchAnswer | null {
+  return answer?.value.kind === "failed" && answer.words !== searchWords(typed) ? null : answer;
 }
 
 const isStage = (value: unknown): value is Stage => (TRACKER_STAGES as readonly unknown[]).includes(value);

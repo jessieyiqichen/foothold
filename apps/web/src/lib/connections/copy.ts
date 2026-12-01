@@ -26,6 +26,7 @@ export const CONNECTIONS_COPY = {
   noMatch: "No company by that name in Foothold yet",
   opening: "Opening…",
   pickFailed: "That company didn't open",
+  pickGone: "That company isn't in Foothold any more",
   signedOutWhy: "Sign in to search any company and see who you could write to there: the person who posted the role and the alumni Foothold can find. Your Tracker and today's five are gathered here too",
   signIn: "Sign in to find connections",
 } as const;
