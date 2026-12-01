@@ -26,7 +26,7 @@ export function MatchRow({ match, selected = false, onSelect, save }: {
     onSelect(match.id);
   };
   return (
-    <li className={`${PRESSABLE} flex min-w-0 flex-col gap-0.5 border-b border-l-4 border-b-hairline px-3 py-3 ${selected ? "border-l-ink bg-wash" : "border-l-transparent hover:bg-wash"}`}>
+    <li className={`${PRESSABLE} flex min-w-0 flex-col gap-0.5 border-b border-l-8 border-b-hairline py-3 pr-3 pl-2 ${selected ? "border-l-primary bg-wash" : "border-l-transparent hover:bg-wash"}`}>
       <div className="flex items-start justify-between gap-2">
       <h3 className="min-w-0 text-item font-bold tracking-[-0.01em]">
         {match.companyId === null ? (
