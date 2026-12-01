@@ -3,7 +3,7 @@ import { HOME_PATH } from "./auth/routes";
 import { TODAY_PATH, TRACKER_PATH } from "./cards/constants";
 import { MATCHES_PATH } from "./matches/constants";
 import { isCurrentLink, NAV_LINKS, PUBLIC_NAV_LINKS, WORDMARK } from "./nav";
-import { COMPANIES_PATH } from "./company/constants";
+import { PEOPLE_PATH } from "./people/constants";
 import { PROFILE_PATH } from "./profile/constants";
 
 describe("the signed-in shell", () => {
@@ -14,21 +14,23 @@ describe("the signed-in shell", () => {
 
   // The Saved page is the tracker, and "Saved" is its first stage: the v2 walkthrough (2026-11-30) read "Saved 0" on a
   // page called Saved right after saving, so the page is named for what it is (user, 2026-11-30)
-  it("links to Today, Jobs, Companies, Tracker and Profile, Today first because it is the front door", () => {
+  // People took Companies' place (user, 2026-12-01): a company card already opens its roles
+  it("links to Today, Jobs, People, Tracker and Profile, Today first because it is the front door", () => {
     expect(NAV_LINKS).toEqual([
-      { href: TODAY_PATH, label: "Today" }, { href: MATCHES_PATH, label: "Jobs" }, { href: COMPANIES_PATH, label: "Companies" },
+      { href: TODAY_PATH, label: "Today" }, { href: MATCHES_PATH, label: "Jobs" }, { href: PEOPLE_PATH, label: "People" },
       { href: TRACKER_PATH, label: "Tracker" }, { href: PROFILE_PATH, label: "Profile" },
     ]);
     expect(NAV_LINKS[0].href).toBe(HOME_PATH);
   });
 
-  it("shows a signed-out visitor Jobs and Companies only", () => {
-    expect(PUBLIC_NAV_LINKS).toEqual([{ href: MATCHES_PATH, label: "Jobs" }, { href: COMPANIES_PATH, label: "Companies" }]);
+  it("shows a signed-out visitor Jobs and People only, and Companies to nobody", () => {
+    expect(PUBLIC_NAV_LINKS).toEqual([{ href: MATCHES_PATH, label: "Jobs" }, { href: PEOPLE_PATH, label: "People" }]);
+    expect([...NAV_LINKS, ...PUBLIC_NAV_LINKS].map((link) => link.label)).not.toContain("Companies");
   });
 });
 
 describe("isCurrentLink: which link is marked as the page you are on", () => {
-  const [today, roles, , tracker, profile] = NAV_LINKS;
+  const [today, roles, people, tracker, profile] = NAV_LINKS;
 
   it("marks the link of the page and of anything under it", () => {
     expect(isCurrentLink(today, "/today")).toBe(true);
@@ -36,6 +38,11 @@ describe("isCurrentLink: which link is marked as the page you are on", () => {
     expect(isCurrentLink(roles, "/matches")).toBe(true);
     expect(isCurrentLink(profile, "/profile")).toBe(true);
     expect(isCurrentLink(profile, "/profile/anything")).toBe(true);
+    expect(isCurrentLink(people, "/people")).toBe(true);
+  });
+
+  it("marks no link on a company page, now that Companies is out of the navigation", () => {
+    for (const link of NAV_LINKS) expect(isCurrentLink(link, "/companies/4677"), link.label).toBe(false);
   });
 
   it("marks nothing on another page, on one that only starts with the same letters, or before the path is known", () => {

@@ -1,5 +1,6 @@
 import { COMPANIES_PATH, ROLES_PATH } from "../company/constants";
 import { MATCHES_PATH } from "../matches/constants";
+import { PEOPLE_PATH } from "../people/constants";
 import { LANDING_PATHS } from "../roles/constants";
 
 /** Where Clerk's own pages live; also passed to ClerkProvider and the proxy, so a redirect never leaves for Clerk's hosted pages. */
@@ -19,7 +20,8 @@ export function isPublicPath(pathname: string): boolean {
   // "/" exactly, so app/page.tsx can send a signed-out visitor to Jobs (review, 2026-11-22: the proxy sent them to sign in)
   // The three Jobs landing pages exactly (user, 2026-11-22), and /jobs exactly, which only redirects to Jobs now
   // (user, 2026-11-30: the old Nudge page is gone)
-  if (pathname === "/" || pathname === "/jobs" || LANDING_PATHS.includes(pathname)) return true;
+  // People exactly (user, 2026-12-01): signed out it says what the page is and offers sign-in, with no data
+  if (pathname === "/" || pathname === "/jobs" || pathname === PEOPLE_PATH || LANDING_PATHS.includes(pathname)) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
