@@ -1,19 +1,22 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { CompanyScreen } from "@/components/company/CompanyScreen";
 import { chosenRole } from "@/lib/matches/card";
 import type { Match } from "@/lib/matches/types";
 import { useDesktop } from "@/lib/useDesktop";
 import { MatchRow } from "./MatchRow";
+import { useFillHeight } from "./useFillHeight";
 
 /** The URL parameter that names the role shown beside the list, so back, refresh and a shared link keep it. */
 const ROLE_PARAM = "role";
 
 /** The Jobs list (user, 2026-11-30, after Simplify). On a phone, a column of cards, each opening its role's page. From
- *  `lg`, the cards on the left and the chosen role's page on the right, scrolling on its own, so the list stays where
- *  it was; choosing a card puts it in the address (a new history entry, so back returns to the role before).
+ *  `lg`, the cards on the left and the chosen role's page on the right, the two filling the window under the filters
+ *  and each scrolling on its own, while the page itself stays still (user, 2026-11-30: the page and the pane scrolling
+ *  together were hard to use). Choosing a card puts it in the address (a new history entry, so back returns to the
+ *  role before) and starts the pane at its top.
  *  `footer`: Show more, under the cards. */
 export function JobsList({ matches, footer }: { matches: readonly Match[]; footer?: ReactNode }) {
   const desktop = useDesktop();
@@ -21,6 +24,10 @@ export function JobsList({ matches, footer }: { matches: readonly Match[]; foote
   const router = useRouter();
   const pathname = usePathname();
   const chosen = desktop ? chosenRole(matches, params.get(ROLE_PARAM)) : null;
+  const frame = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  const height = useFillHeight(frame, desktop);
+  useEffect(() => { pane.current?.scrollTo({ top: 0 }); }, [chosen?.id]);
   const select = useCallback((id: string) => {
     const next = new URLSearchParams(params.toString());
     next.set(ROLE_PARAM, id);
@@ -34,9 +41,10 @@ export function JobsList({ matches, footer }: { matches: readonly Match[]; foote
   );
   if (!desktop) return <>{list}{footer}</>;
   return (
-    <div className="grid grid-cols-[24rem_minmax(0,1fr)] items-start gap-6">
-      <div className="flex min-w-0 flex-col gap-2">{list}{footer}</div>
-      <div className="sticky top-4 max-h-[calc(100vh-2rem)] min-w-0 overflow-y-auto border-2 border-ink bg-surface p-5">
+    <div ref={frame} style={height ? { height } : undefined} className="grid grid-cols-[24rem_minmax(0,1fr)] gap-6">
+      <div className="relative flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain border-t border-hairline">{list}{footer}</div>
+      {/* relative: the hidden screen-reader words inside are absolute, and would stretch the page if not held here */}
+      <div ref={pane} className="relative min-h-0 min-w-0 overflow-y-auto overscroll-contain border-2 border-ink bg-surface p-5">
         {chosen && <CompanyScreen key={chosen.id} by={{ role: Number(chosen.id) }} askedRole={chosen.id} pane />}
       </div>
     </div>
