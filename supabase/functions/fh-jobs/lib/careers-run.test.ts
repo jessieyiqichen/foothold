@@ -157,6 +157,16 @@ describe("runCareers, for real", () => {
     expect(db.calls.at(-1)).toBe("hand back 1 to null");
     expect(r.errors).toEqual(["Acme: fh_postings: refused"]);
   });
+  it("reads Workable boards, at most two a call; a third company is handed back for the next call", async () => {
+    const pages = { "https://a.io/": "https://apply.workable.com/a-co/", "https://b.io/": "https://apply.workable.com/b-co/", "https://c.io/": "https://apply.workable.com/c-co/" };
+    const db = store([target(1, "https://a.io", "A Co"), target(2, "https://b.io", "B Co"), target(3, "https://c.io", "C Co")]);
+    const one = { raw: { jobs: [{ shortcode: "X1", title: "Engineer", url: "https://apply.workable.com/j/X1" }] }, limited: false };
+    const web = io(pages, { "workable:a-co": one, "workable:b-co": one, "workable:c-co": one });
+    const r = await runCareers(db.s, web.x, { limit: 3, dry: false, offset: 0 });
+    expect(web.calls.filter((c) => c.startsWith("board"))).toHaveLength(2);
+    expect(r.reasons).toEqual({ found: 2, "workable, next call": 1 });
+    expect(db.calls.filter((c) => c.startsWith("hand back"))).toHaveLength(1);
+  });
   it("claims nothing and returns zeros when no company is due", async () => {
     const db = store([]);
     const r = await runCareers(db.s, io({}, {}).x, { limit: 5, dry: false, offset: 0 });

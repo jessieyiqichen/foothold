@@ -11,8 +11,9 @@ export type BoardSystem = Ats | Detected;
 export interface BoardRef { system: BoardSystem; slug: string }
 export interface CountedRef extends BoardRef { count: number }
 
-/** The systems the careers task reads a found board on: the same six board discovery tries. */
-export const READ_SYSTEMS: ReadonlySet<Ats> = new Set(ATS_ORDER);
+/** The systems the careers and search tasks read a found board on: the six board discovery tries, and Workable, which
+ *  only these tasks read (one request at a time, 11 s apart; board-take.ts). */
+export const READ_SYSTEMS: ReadonlySet<Ats> = new Set<Ats>([...ATS_ORDER, "workable"]);
 
 /** A board name in a path: letters, digits, dot, dash, underscore, at most 100, never "." or "..". */
 const PATH_SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -147,6 +148,9 @@ function namedLike(slug: string, c: { name: string; domain: string | null; slug:
   return names.some((n) => s === n || s.includes(n) || (s.length >= 3 && n.includes(s)));
 }
 
+const namedExactly = (slug: string, c: { name: string; domain: string | null; slug: string | null }) =>
+  [squash(c.name), squash(c.domain?.split(".")[0]), squash(c.slug)].some((n) => n.length >= 2 && n === squash(slug));
+
 /** Which found board to take: only a readable board named like the company, and only when exactly one is (review,
  *  2026-11-30: a page can link a customer's, a partner's or a portfolio company's board). A readable board not named
  *  like the company is never taken; it comes back as "unnamed" so a person can look. Workable and the detection-only
@@ -154,7 +158,9 @@ function namedLike(slug: string, c: { name: string; domain: string | null; slug:
 export function chooseBoard(refs: CountedRef[], c: { name: string; domain: string | null; slug: string | null }): Choice {
   const readable = refs.filter((r): r is CountedRef & { system: Ats } => READ_SYSTEMS.has(r.system as Ats));
   const named = readable.filter((r) => namedLike(r.slug, c));
-  if (named.length === 1) return { kind: "read", system: named[0].system, slug: named[0].slug };
+  // Among several named boards, the one whose name is exactly the company's ("linear", not "linearhealth")
+  const exact = named.length > 1 ? named.filter((r) => namedExactly(r.slug, c)) : named;
+  if (exact.length === 1) return { kind: "read", system: exact[0].system, slug: exact[0].slug };
   if (named.length > 1) return { kind: "several", count: named.length };
   if (readable.length > 0) return { kind: "unnamed", system: readable[0].system, slug: readable[0].slug };
   const other = refs[0];

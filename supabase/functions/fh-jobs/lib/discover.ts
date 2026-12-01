@@ -22,14 +22,14 @@ const MAX_REDIRECTS = 2;
 const CANDIDATES_MAX = 5;
 
 export interface CareersCompany { name: string; website: string | null; domain: string | null; slug: string | null }
-export type Where = "website" | "home" | "careers";
+export type Where = "website" | "home" | "careers" | "search";
 export type Miss =
   | "bad website" | "robots" | "robots-ai" | "no site answer" | "no link found" | "no careers page" | "several boards"
   | "request budget" | "dns-unchecked" | "private address";
 export type Discovery =
   | { kind: "read"; system: Ats; slug: string; where: Where }
   | { kind: "unread"; system: BoardSystem; slug: string; where: Where }
-  | { kind: "unnamed"; system: Ats; slug: string; where: Where }
+  | { kind: "unnamed"; system: BoardSystem; slug: string; where: Where }
   | { kind: "none"; reason: Miss };
 /** `fetches`: requests made to the company's site, redirects included. */
 export interface Discovered { result: Discovery; fetches: number }

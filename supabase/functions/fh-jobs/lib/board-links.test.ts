@@ -89,8 +89,9 @@ describe("boardFromUrl: not a board", () => {
 });
 
 describe("READ_SYSTEMS", () => {
-  it("is exactly the six systems board discovery reads", () => {
-    expect([...READ_SYSTEMS].sort()).toEqual([...ATS_ORDER].sort());
+  it("is the six systems board discovery reads, plus Workable, which the guessing loop leaves out", () => {
+    expect([...READ_SYSTEMS].sort()).toEqual([...ATS_ORDER, "workable"].sort());
+    expect(ATS_ORDER).not.toContain("workable");
   });
 });
 
@@ -149,14 +150,17 @@ describe("chooseBoard", () => {
     expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acme" });
     const twins = [{ system: "greenhouse" as const, slug: "acme", count: 5 }, { system: "lever" as const, slug: "acme-robotics", count: 1 }];
     expect(chooseBoard(twins, company)).toEqual({ kind: "several", count: 2 });
+    const health = [{ system: "greenhouse" as const, slug: "linearhealth", count: 3 }, { system: "ashby" as const, slug: "linear", count: 1 }];
+    expect(chooseBoard(health, { name: "Linear", domain: "linear.app", slug: null })).toEqual({ kind: "read", system: "ashby", slug: "linear" });
   });
   it("does not call a board named by two letters of the company named like it", () => {
     expect(chooseBoard([{ system: "lever", slug: "ac", count: 1 }], company)).toEqual({ kind: "unnamed", system: "lever", slug: "ac" });
     expect(chooseBoard([{ system: "lever", slug: "acme", count: 1 }], { name: "AI", domain: null, slug: null })).toMatchObject({ kind: "unnamed" });
   });
-  it("names a Workable board or a detection-only system without reading it", () => {
-    expect(chooseBoard([{ system: "workable", slug: "acme", count: 1 }], company)).toEqual({ kind: "unread", system: "workable", slug: "acme" });
+  it("reads a Workable board named like the company, and names a detection-only system without reading it", () => {
+    expect(chooseBoard([{ system: "workable", slug: "acme", count: 1 }], company)).toEqual({ kind: "read", system: "workable", slug: "acme" });
     expect(chooseBoard([{ system: "teamtailor", slug: "acme", count: 2 }], company)).toEqual({ kind: "unread", system: "teamtailor", slug: "acme" });
+    expect(chooseBoard([{ system: "smartrecruiters", slug: "Acme", count: 1 }], company)).toEqual({ kind: "unread", system: "smartrecruiters", slug: "Acme" });
   });
   it("finds nothing in an empty list", () => {
     expect(chooseBoard([], company)).toEqual({ kind: "none" });

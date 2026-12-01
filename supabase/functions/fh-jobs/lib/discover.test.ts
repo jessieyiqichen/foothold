@@ -89,7 +89,7 @@ describe("discover", () => {
   it("names a detection-only system without reading it, and refuses to pick between two boards named like the company", async () => {
     const tailor = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='https://acme.teamtailor.com/jobs'>Jobs</a>") });
     expect((await run(company("https://acme.ai"), tailor.f)).result).toEqual({ kind: "unread", system: "teamtailor", slug: "acme", where: "home" });
-    const two = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("https://jobs.lever.co/acme https://jobs.ashbyhq.com/acme-ai") });
+    const two = site({ "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("https://jobs.lever.co/acme https://jobs.ashbyhq.com/Acme") });
     expect((await run(company("https://acme.ai"), two.f)).result).toEqual({ kind: "none", reason: "several boards" });
   });
   it("never takes a board not named like the company: a portfolio page's boards come back as unnamed", async () => {
