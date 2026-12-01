@@ -31,6 +31,7 @@ import { MATCHES_PATH } from "@/lib/matches/constants";
 import { LANDING_COPY, landingById, type LandingId, type LandingPage } from "@/lib/roles/landing";
 import { LandingLinks } from "./LandingLinks";
 import { JobsList } from "./JobsList";
+import { useDesktop } from "@/lib/useDesktop";
 import { WhyFew } from "@/components/roles/WhyFew";
 import { shouldExplain } from "@/lib/roles/loosen";
 
@@ -72,6 +73,7 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
   const start = query === "" && !landing ? initial : null;
   const { state, facets, more, refreshing, retry, showMore } = useRoles(filters, `${query}|${profile.updatedAt}`, withDb, mode, profile.levels, start);
   const ready = state.kind === "ready" ? state : null;
+  const desktop = useDesktop();
   // Counts for Work rights and Experience, asked only when one opens; fh_requirement_facets needs a signed-in person
   const requirementCounts = useCallback(
     () => withDb(MATCHES_COPY.loadFailed, (db) => loadRequirementFacets(db, filters, profile.levels)).then((result) => (result.ok ? result.value : null)),
@@ -82,7 +84,8 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
     <>
       <RolesToolbar {...controls} total={ready ? ready.page.total : null} />
       <FilterChips {...controls} />
-      <ResultLine total={ready ? ready.page.total : null} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />
+      {/* From lg the count and sort head the list, inside the split view (user, 2026-11-30) */}
+      {!desktop && <ResultLine total={ready ? ready.page.total : null} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />}
       {state.kind === "loading" && <p className="font-mono text-note text-muted">{mode === "public" ? PUBLIC_COPY.loading : MATCHES_COPY.loading}</p>}
       {state.kind === "failed" && <Failed message={state.message} onRetry={retry} />}
       {ready && (
@@ -94,7 +97,7 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
           {ready.page.matches.length === 0 && mode === "public" && (
             <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
-          <JobsList matches={ready.page.matches} footer={hasMore({ asked: ready.asked, total: ready.page.total }) && (
+          <JobsList matches={ready.page.matches} head={desktop && <ResultLine total={ready.page.total} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />} footer={hasMore({ asked: ready.asked, total: ready.page.total }) && (
             <div className="flex flex-col items-start gap-2 pt-2">
               {more === "failed" && <p role="alert" className="font-bold text-danger">{MATCHES_COPY.moreFailed}</p>}
               <Button variant="secondary" onClick={showMore} disabled={more === "loading"}>
@@ -123,7 +126,8 @@ export function MatchesScreen({ landing: id, publicStart = null }: { landing?: L
 /** Jobs' title with the quick links to the landing pages, or a landing page's title, its one line and the way back. */
 function Header({ landing, signedIn }: { landing?: LandingPage; signedIn: boolean }) {
   // The quick links sit right under Jobs' title, ahead of the numbers and the banner (review, 2026-11-22)
-  if (!landing) return <><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} /><LandingLinks /></>;
+  // From lg the quick links sit beside the title, so the list below gets the height (user, 2026-11-30)
+  if (!landing) return <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} /><LandingLinks /></div>;
   return <PageHeader title={landing.title} intro={landing.line} back={MATCHES_PATH} backLabel={LANDING_COPY.back} />;
 }
 

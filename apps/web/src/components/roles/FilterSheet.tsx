@@ -7,7 +7,8 @@ import { hiddenControls } from "@/lib/roles/landing";
 import { experiencePanel, kindPanel, levelPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
 import { ToggleChecks } from "./SignalPanels";
 
-/** On a phone, every filter in one sheet from the bottom of the screen, each change applied at once. The browser's
+/** On a phone, every filter in one sheet from the bottom of the screen (from `lg`, a box in the middle, behind Jobs'
+ *  Filters key beside the four main ones, user 2026-11-30), each change applied at once. The browser's
  *  own dialog: focus moves in, Escape or Done closes it, and focus goes back to the Filters button. */
 export function FilterSheet({ label, pressed, total, ...props }: ControlsProps & { label: string; pressed: boolean; total?: number | null }) {
   const [open, setOpen] = useState(false);
@@ -28,7 +29,7 @@ export function FilterSheet({ label, pressed, total, ...props }: ControlsProps &
         {label}
       </button>
       <dialog ref={ref} aria-labelledby={titleId} onClose={() => setOpen(false)}
-        className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto border-t-2 border-ink bg-surface p-4 text-ink backdrop:bg-ink/50">
+        className="mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto border-t-2 border-ink bg-surface p-4 text-ink backdrop:bg-ink/50 lg:m-auto lg:max-w-xl lg:border-2 lg:p-6">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 id={titleId} className="font-condensed text-section font-bold uppercase">{ROLES_COPY.filtersTitle}</h2>
           <Button variant="secondary" onClick={() => setOpen(false)}>{ROLES_COPY.done}</Button>

@@ -40,7 +40,8 @@ function SearchBox({ filters, onChange }: Pick<ControlsProps, "filters" | "onCha
   );
 }
 
-/** The search box on its own row, full width; under it the four filters as dropdowns and, on a second row, what the
+/** From lg (user, 2026-11-30, after Simplify): the search box and Kind, Level, Location and Work rights on one row, every
+ *  other filter behind Filters, so the list and the role beside it get the height. Below lg: the search box on its own row, full width; under it the four filters as dropdowns and, on a second row, what the
  *  posting says (work rights, experience, minimum salary, and the three on-off keys) (from 640px), or one Filters button that opens a
  *  sheet (on a phone). Quieter than the rest of the page: thin edges, keys only on the triggers, no tape. Every
  *  trigger names its filter and its current value, prefilled from the profile ("Kind Product +1", "Salary Any"). */
@@ -50,23 +51,34 @@ export function RolesToolbar({ total, ...props }: ControlsProps & { total: numbe
   const narrowing = lockedNarrowing(filters, profile, props.preset);
   const hidden = hiddenControls(props.preset);
   return (
-    <div className="flex flex-col gap-3">
-      <SearchBox filters={filters} onChange={props.onChange} />
-      <div className="hidden flex-wrap items-center gap-2 sm:flex">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="lg:w-[26rem] lg:shrink-0"><SearchBox filters={filters} onChange={props.onChange} /></div>
+      <div className="hidden flex-wrap items-center gap-2 sm:flex lg:ml-auto lg:flex-nowrap">
         <FilterMenu trigger={kindTrigger(effectiveFamilies(filters, profile))} pressed={on.families}>
           {(close) => kindPanel(props, false, close)}
         </FilterMenu>
         {!hidden.levels && <FilterMenu trigger={levelTrigger(effectiveLevels(filters, profile))} pressed={on.levels}>
           {(close) => levelPanel(props, false, close)}
         </FilterMenu>}
-        <FilterMenu trigger={postedTrigger(filters.days)} pressed={on.days} align="right">
-          {(close) => postedPanel(props, false, close, "roles-posted")}
-        </FilterMenu>
+        <div className="lg:hidden">
+          <FilterMenu trigger={postedTrigger(filters.days)} pressed={on.days} align="right">
+            {(close) => postedPanel(props, false, close, "roles-posted")}
+          </FilterMenu>
+        </div>
         {!hidden.place && <FilterMenu trigger={placeTrigger(filters.place)} pressed={on.place} align="right">
           {(close) => placePanel(props, false, close, "roles-place")}
         </FilterMenu>}
+        {/* From lg, one row like a job board's: the four that matter most, the rest behind Filters (user, 2026-11-30) */}
+        <div className="hidden lg:block">
+          <FilterMenu trigger={workRightsTrigger(filters)} pressed={on.workRights} align="right">
+            {(close) => workRightsPanel(props, false, close)}
+          </FilterMenu>
+        </div>
+        <div className="hidden lg:block">
+          <FilterSheet label={filtersButton(narrowing)} pressed={narrowing > 0} total={total} {...props} />
+        </div>
       </div>
-      <div role="group" aria-label={ROLES_COPY.postingSays} className="hidden flex-wrap items-center gap-2 sm:flex">
+      <div role="group" aria-label={ROLES_COPY.postingSays} className="hidden flex-wrap items-center gap-2 sm:flex lg:hidden">
         <FilterMenu trigger={workRightsTrigger(filters)} pressed={on.workRights}>
           {(close) => workRightsPanel(props, false, close)}
         </FilterMenu>

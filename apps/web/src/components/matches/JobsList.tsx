@@ -17,8 +17,8 @@ const ROLE_PARAM = "role";
  *  and each scrolling on its own, while the page itself stays still (user, 2026-11-30: the page and the pane scrolling
  *  together were hard to use). Choosing a card puts it in the address (a new history entry, so back returns to the
  *  role before) and starts the pane at its top.
- *  `footer`: Show more, under the cards. */
-export function JobsList({ matches, footer }: { matches: readonly Match[]; footer?: ReactNode }) {
+ *  `head`: the count and sort, at the top of the list on a wide screen. `footer`: Show more, under the cards. */
+export function JobsList({ matches, head, footer }: { matches: readonly Match[]; head?: ReactNode; footer?: ReactNode }) {
   const desktop = useDesktop();
   const params = useSearchParams();
   const router = useRouter();
@@ -42,7 +42,10 @@ export function JobsList({ matches, footer }: { matches: readonly Match[]; foote
   if (!desktop) return <>{list}{footer}</>;
   return (
     <div ref={frame} style={height ? { height } : undefined} className="grid grid-cols-[24rem_minmax(0,1fr)] gap-6">
-      <div className="relative flex min-h-0 min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain border-t border-hairline">{list}{footer}</div>
+      <div className="flex min-h-0 min-w-0 flex-col border-2 border-ink bg-surface">
+        {head && <div className="shrink-0 px-3 pt-2">{head}</div>}
+        <div className="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain pb-3">{list}{footer}</div>
+      </div>
       {/* relative: the hidden screen-reader words inside are absolute, and would stretch the page if not held here */}
       <div ref={pane} className="relative min-h-0 min-w-0 overflow-y-auto overscroll-contain border-2 border-ink bg-surface p-5">
         {chosen && <CompanyScreen key={chosen.id} by={{ role: Number(chosen.id) }} askedRole={chosen.id} pane />}
