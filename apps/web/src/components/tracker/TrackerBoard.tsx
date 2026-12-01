@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { Monogram } from "@/components/ui/Monogram";
 import { LINK, PRESSABLE_CARD, PRESSABLE_LINK } from "@/components/ui/styles";
 import { roleTitle } from "@/lib/cards/copy";
 import type { ClosedReason, Stage } from "@/lib/cards/constants";
@@ -33,7 +34,10 @@ function BoardCard({ card, now, align, h }: { card: SavedCard; now: Date; align:
   return (
     <li className={`${PRESSABLE_CARD} has-[[aria-expanded=true]]:z-40 flex flex-col gap-1.5 border-2 bg-surface p-3 ${waiting ? "border-danger" : "border-ink"}`}>
       {waiting && <p className="font-mono text-note text-danger">{needsYouLine(card, now)}</p>}
-      <h3 className="text-secondary font-bold break-words"><Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link></h3>
+      <div className="flex min-w-0 items-start gap-2">
+        <Monogram name={card.name} size="sm" />
+        <h3 className="min-w-0 self-center text-secondary font-bold break-words"><Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link></h3>
+      </div>
       {best && <p className="text-note break-words text-muted">{roleTitle(best)}</p>}
       <div className="relative z-10 flex flex-col items-start gap-1.5">
         {waiting && <FollowUpPanel companyId={card.companyId} userId={h.userId} onFollowedUp={() => h.onFollowedUp(card)} />}
@@ -70,7 +74,10 @@ export function TrackerBoard({ cards, now, handlers }: { cards: readonly SavedCa
           <ul className="mt-3 grid grid-cols-5 gap-3">
             {closed.map((card) => (
               <li key={card.companyId} className="flex flex-col gap-1 border-2 border-hairline bg-surface p-3">
-                <Link href={card.roles[0] ? roleHref(card.roles[0].id) : companyHref(card.companyId)} className={`text-secondary font-bold ${LINK}`}>{card.name}</Link>
+                <div className="flex min-w-0 items-start gap-2">
+                  <Monogram name={card.name} size="sm" />
+                  <Link href={card.roles[0] ? roleHref(card.roles[0].id) : companyHref(card.companyId)} className={`min-w-0 self-center text-secondary font-bold break-words ${LINK}`}>{card.name}</Link>
+                </div>
                 <span className="font-mono text-note text-muted">{stageLabel(card)}</span>
                 <StageMenu card={card} align="left" onPick={(stage, reason) => handlers.onStage(card, stage, reason)} />
               </li>

@@ -6,6 +6,7 @@ import type { CompanyCard } from "@/lib/cards/types";
 import { companyHref, roleHref } from "@/lib/company/constants";
 import { levelLabel } from "@/lib/matches/copy";
 import { LEVEL_TILE_CLASS } from "@/lib/matches/tiles";
+import { Monogram } from "@/components/ui/Monogram";
 import { PRESSABLE_CARD, PRESSABLE_KEYS, PRESSABLE_LINK, TAG_FACT } from "@/components/ui/styles";
 
 /** Skills a short card shows. */
@@ -27,9 +28,13 @@ export function ShortCard({ card, tag, corner, children }: { card: CompanyCard; 
   return (
     <li className={`${PRESSABLE_CARD} has-[[aria-expanded=true]]:z-40 flex flex-col gap-2.5 border-2 border-ink bg-surface p-4 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:gap-x-10 md:p-5`}>
       <div className="flex min-w-0 flex-col gap-2.5">
-        <h2 className="text-item font-black tracking-[-0.01em] break-words">
-          <Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link>
-        </h2>
+        {/* The company's initial square, as on Connections (user, 2026-12-01); decorative, so the name stays the link */}
+        <div className="flex min-w-0 items-center gap-3">
+          <Monogram name={card.name} />
+          <h2 className="min-w-0 text-item font-black tracking-[-0.01em] break-words">
+            <Link href={href} data-whole className={PRESSABLE_LINK}>{card.name}</Link>
+          </h2>
+        </div>
         {card.oneLiner && <p className="text-body text-ink">{leadSentence(card.oneLiner).lead}</p>}
         {card.shared.length > 0 && (
           <ul aria-label="Why it fits you" className="flex flex-wrap gap-1.5">

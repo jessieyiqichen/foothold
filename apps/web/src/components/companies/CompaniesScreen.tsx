@@ -19,6 +19,7 @@ import { useCompanies } from "./useCompanies";
 import { CompanyRowsSkeleton } from "./CompaniesSkeleton";
 import { firstFilters, type CompaniesStart } from "@/lib/companies/initial";
 import { DEFAULT_COMPANY_FILTERS } from "@/lib/public/snapshot";
+import { Monogram } from "@/components/ui/Monogram";
 import { PRESSABLE, PRESSABLE_LINK } from "@/components/ui/styles";
 
 const FIELD = "min-h-10 border-2 border-ink bg-surface px-2 text-secondary text-ink focus-visible:outline-3 focus-visible:outline-focus";
@@ -107,17 +108,21 @@ export function CompaniesScreen({ publicStart = null, signedInStart = null, fres
 /** One company, in three weights (user, 2026-11-24): its name, the heaviest, and one quiet sentence on the left; how
  *  many roles it has open as the lead number on the right, then when the newest was posted, its stage and batch as
  *  grey fact tags and its backers, all quiet. The whole row opens the company's page (docs/design-system.md,
- *  2026-11-29): the name is ink and turns cobalt under the pointer, and the count is a number, not a link. */
+ *  2026-11-29): the name is ink and turns cobalt under the pointer, and the count is a number, not a link. The
+ *  company's initial square sits left of the name, as on Connections (user, 2026-12-01). */
 function Row({ row }: { row: CompanyRow }) {
   const tiles = [stageWords(row.stage), row.batch ? `YC ${row.batch}` : null].filter((tile): tile is string => Boolean(tile));
   const newest = row.openRoles > 0 ? newestLine(row.lastPostedAt) : null;
   return (
     <li className={`${PRESSABLE} flex min-w-0 flex-col gap-2 border-b border-hairline py-4 last:border-b-0 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-x-10`}>
-      <div className="flex min-w-0 flex-col gap-1">
-        <h2 className="text-item font-black tracking-[-0.01em] break-words">
-          <Link href={companyHref(row.companyId)} data-whole className={PRESSABLE_LINK}>{row.name}</Link>
-        </h2>
-        {row.oneLiner && <p className="text-secondary text-muted">{leadSentence(row.oneLiner).lead}</p>}
+      <div className="flex min-w-0 items-start gap-3">
+        <Monogram name={row.name} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="text-item font-black tracking-[-0.01em] break-words">
+            <Link href={companyHref(row.companyId)} data-whole className={PRESSABLE_LINK}>{row.name}</Link>
+          </h2>
+          {row.oneLiner && <p className="text-secondary text-muted">{leadSentence(row.oneLiner).lead}</p>}
+        </div>
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <p className="leading-tight">
