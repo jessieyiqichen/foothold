@@ -25,7 +25,8 @@ export const COMPANY_COPY = {
   decideFailed: "That didn't save, check your connection and try again",
 
   todayTitle: "Today's five",
-  todayLine: "Five companies picked from your resume today",
+  todaySource: "picked from your resume",
+  topPick: "Top pick",
   moreFive: "Show five more",
   hidden: "Hidden from today",
 } as const;
@@ -34,6 +35,9 @@ export const COMPANY_ERRORS = [COMPANY_COPY.loadFailed, COMPANY_COPY.notFound, C
 
 /** The line under the message heading: which role the message is about. */
 export const aboutLine = (title: string): string => `${COMPANY_COPY.aboutRole}: ${title}`;
+
+/** Today's progress, the last part of the line under its title: how many of the companies shown are saved. */
+export const savedOfLine = (saved: number, shown: number): string => `${saved} of ${shown} saved`;
 
 /** The header's key for a signed-out visitor. */
 export const SIGN_IN_LABEL = "Sign in";
