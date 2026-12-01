@@ -2,12 +2,10 @@
 
 import { useEffect, useId, useState } from "react";
 import type { VisaFilter } from "@/lib/roles/constants";
-import {
-  MAX_YEARS_CHOICES, REQUIREMENTS_COPY, WORK_RIGHTS, type MaxYears, type RequirementFacets, type RequirementFilters,
-} from "@/lib/roles/requirementFilters";
+import { REQUIREMENTS_COPY, WORK_RIGHTS, type RequirementFacets, type RequirementFilters } from "@/lib/roles/requirementFilters";
 import { BOX, count, Foot, ROW } from "./FilterPanels";
 
-/** Loads the counts beside Work rights and Experience once the panel shows (fh_requirement_facets is asked only then),
+/** Loads the counts beside Work rights once the panel shows (fh_requirement_facets is asked only then),
  *  and again when the filters change while it is open. Without `load` (a signed-out visitor) there are no counts. */
 export function useRequirementCounts(load?: () => Promise<RequirementFacets | null>): RequirementFacets | null {
   const [facets, setFacets] = useState<RequirementFacets | null>(null);
@@ -69,40 +67,6 @@ export function WorkRightsPanel({ value, load, live = false, onApply }: WorkRigh
         </label>
       ))}
       <Foot live={live} onClear={() => setDraft(NONE)} onApply={() => onApply(draft)} total={null} />
-    </fieldset>
-  );
-}
-
-const YEARS_OPTIONS: readonly MaxYears[] = [null, ...MAX_YEARS_CHOICES];
-const yearsLabel = (n: MaxYears) => (n === null ? REQUIREMENTS_COPY.any : REQUIREMENTS_COPY.upTo(n));
-
-interface ExperienceProps {
-  name: string;
-  value: MaxYears;
-  load?: () => Promise<RequirementFacets | null>;
-  live?: boolean;
-  onApply: (maxYears: MaxYears) => void;
-}
-
-/** Experience: the most years a posting may require, each choice with how many roles it would leave. */
-export function ExperiencePanel({ name, value, load, live = false, onApply }: ExperienceProps) {
-  const facets = useRequirementCounts(load);
-  const [draft, setDraft] = useState<MaxYears>(value);
-  const shown = live ? value : draft;
-  const pick = (next: MaxYears) => (live ? onApply(next) : setDraft(next));
-  const n = (years: MaxYears) => (years === null ? undefined : facets?.maxYears.get(String(years)));
-  return (
-    <fieldset>
-      <legend className="mb-1 font-mono text-note text-ink">{REQUIREMENTS_COPY.experience}</legend>
-      <Caption />
-      {YEARS_OPTIONS.map((years) => (
-        <label key={String(years)} className={ROW}>
-          <input type="radio" name={name} className={BOX} checked={shown === years} onChange={() => pick(years)} />
-          <span className="flex-1">{yearsLabel(years)}</span>
-          <span className="font-mono text-note text-muted tabular-nums">{count(n(years))}</span>
-        </label>
-      ))}
-      <Foot live={live} onClear={() => setDraft(null)} onApply={() => onApply(draft)} total={n(draft) ?? null} />
     </fieldset>
   );
 }

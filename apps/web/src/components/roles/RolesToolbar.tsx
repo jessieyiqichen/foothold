@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { inputClass } from "@/components/ui/Field";
 import { MAX_TEXT, SEARCH_DEBOUNCE_MS } from "@/lib/roles/constants";
 import { filtersButton, ROLES_COPY } from "@/lib/roles/copy";
-import { effectiveFamilies, effectiveLevels, isFiltering } from "@/lib/roles/filters";
-import { experienceTrigger, workRightsTrigger } from "@/lib/roles/requirementFilters";
-import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger } from "@/lib/roles/triggers";
+import { effectiveExperience, effectiveFamilies, isFiltering } from "@/lib/roles/filters";
+import { workRightsTrigger } from "@/lib/roles/requirementFilters";
+import { experienceTrigger, kindTrigger, placeTrigger, postedTrigger, salaryFloorTrigger } from "@/lib/roles/triggers";
 import { hiddenControls, lockedNarrowing } from "@/lib/roles/landing";
-import { experiencePanel, kindPanel, levelPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
+import { experiencePanel, kindPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
 import { FilterMenu } from "./FilterMenu";
 import { FilterSheet } from "./FilterSheet";
 import { ToggleKeys } from "./SignalPanels";
@@ -40,9 +40,11 @@ function SearchBox({ filters, onChange }: Pick<ControlsProps, "filters" | "onCha
   );
 }
 
-/** From lg (user, 2026-11-30, after Simplify): the search box and Kind, Level, Location and Work rights on one row, every
- *  other filter behind Filters, so the list and the role beside it get the height. Below lg: the search box on its own row, full width; under it the four filters as dropdowns and, on a second row, what the
- *  posting says (work rights, experience, minimum salary, and the three on-off keys) (from 640px), or one Filters button that opens a
+/** From lg (user, 2026-11-30, after Simplify): the search box and Kind, Experience, Location and Work rights on one row,
+ *  every other filter behind Filters, so the list and the role beside it get the height. Experience took Level's place
+ *  (user, 2026-11-30). Below lg: the search box on its own row, full width; under it the four filters as dropdowns and,
+ *  on a second row, what the posting says (work rights, minimum salary, and the two on-off keys) (from 640px), or one
+ *  Filters button that opens a
  *  sheet (on a phone). Quieter than the rest of the page: thin edges, keys only on the triggers, no tape. Every
  *  trigger names its filter and its current value, prefilled from the profile ("Kind Product +1", "Salary Any"). */
 export function RolesToolbar({ total, ...props }: ControlsProps & { total: number | null }) {
@@ -57,8 +59,8 @@ export function RolesToolbar({ total, ...props }: ControlsProps & { total: numbe
         <FilterMenu trigger={kindTrigger(effectiveFamilies(filters, profile))} pressed={on.families}>
           {(close) => kindPanel(props, false, close)}
         </FilterMenu>
-        {!hidden.levels && <FilterMenu trigger={levelTrigger(effectiveLevels(filters, profile))} pressed={on.levels}>
-          {(close) => levelPanel(props, false, close)}
+        {!hidden.experience && <FilterMenu trigger={experienceTrigger(effectiveExperience(filters, profile))} pressed={on.experience}>
+          {(close) => experiencePanel(props, false, close)}
         </FilterMenu>}
         <div className="lg:hidden">
           <FilterMenu trigger={postedTrigger(filters.days)} pressed={on.days} align="right">
@@ -81,9 +83,6 @@ export function RolesToolbar({ total, ...props }: ControlsProps & { total: numbe
       <div role="group" aria-label={ROLES_COPY.postingSays} className="hidden flex-wrap items-center gap-2 sm:flex lg:hidden">
         <FilterMenu trigger={workRightsTrigger(filters)} pressed={on.workRights}>
           {(close) => workRightsPanel(props, false, close)}
-        </FilterMenu>
-        <FilterMenu trigger={experienceTrigger(filters.maxYears)} pressed={on.experience}>
-          {(close) => experiencePanel(props, false, close, "roles-experience")}
         </FilterMenu>
         <FilterMenu trigger={salaryFloorTrigger(filters.minSalary)} pressed={on.salary}>
           {(close) => salaryPanel(props, false, close, "roles-salary")}

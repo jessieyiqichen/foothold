@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSignals } from "./parse";
-import { hidesYearsByDefault, money, quoteLine, salaryLabel, signalItems, signalTone, yearsLabel } from "./format";
+import { money, quoteLine, salaryLabel, signalItems, signalTone, yearsLabel } from "./format";
 import type { Salary, Signals } from "./types";
 
 const salary = (over: Partial<Salary>): Salary => ({ min: 120000, max: 160000, currency: "USD", period: "year", ote: false, quote: "q", ...over });
@@ -120,16 +120,5 @@ describe("signalTone", () => {
 describe("quoteLine", () => {
   it("says where the sentence comes from, in curly quotes", () => {
     expect(quoteLine("We sponsor visas.")).toBe("From the posting: “We sponsor visas.”");
-  });
-});
-
-describe("hidesYearsByDefault: the server's default for the years filter", () => {
-  it("is on for intern or entry profiles without senior or management", () => {
-    expect(hidesYearsByDefault(["intern"])).toBe(true);
-    expect(hidesYearsByDefault(["entry", "unspecified"])).toBe(true);
-    expect(hidesYearsByDefault(["entry", "senior"])).toBe(false);
-    expect(hidesYearsByDefault(["intern", "management"])).toBe(false);
-    expect(hidesYearsByDefault(["unspecified"])).toBe(false);
-    expect(hidesYearsByDefault([])).toBe(false);
   });
 });

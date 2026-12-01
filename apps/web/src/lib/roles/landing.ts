@@ -2,12 +2,12 @@
 // at its own URL. The locked filter is not shown, has no chip, survives Clear all, and a URL that tries to change it is
 // ignored; every other filter works as on Jobs. Everything here is pure.
 import type { Metadata } from "next";
-import type { Level } from "../profile/roles";
 import { LANDING_PATH, REMOTE_PLACE } from "./constants";
+import type { Experience } from "./experience";
 import { activeChips, clearAll, filtersToQuery, narrowingCount, type Chip, type ProfilePicks, type RoleFilters } from "./filters";
 
-/** The filter a page locks: the level, or the place. */
-export type Preset = { field: "levels"; value: Level[] } | { field: "place"; value: string };
+/** The filter a page locks: the experience, or the place. */
+export type Preset = { field: "experience"; value: Experience[] } | { field: "place"; value: string };
 
 export interface LandingPage {
   id: "internships" | "new-grad" | "remote";
@@ -32,13 +32,13 @@ export const LANDING_PAGES: readonly LandingPage[] = [
     id: "internships", path: LANDING_PATH.internships, title: "Internships", chip: "Internships",
     line: "Internships, co-ops and fellowships at startups, read from the job title",
     description: `Open internships, co-ops and fellowships at startups, ${SOURCES}`,
-    preset: { field: "levels", value: ["intern"] },
+    preset: { field: "experience", value: ["intern"] },
   }),
   page({
     id: "new-grad", path: LANDING_PATH.newGrad, title: "New grad roles", chip: "New grad",
-    line: "New grad and junior roles at startups, read from the job title",
+    line: "New grad roles at startups: up to 2 years asked for, or a junior title",
     description: `Open new grad and junior roles at startups, ${SOURCES}`,
-    preset: { field: "levels", value: ["entry"] },
+    preset: { field: "experience", value: ["new_grad"] },
   }),
   page({
     id: "remote", path: LANDING_PATH.remote, title: "Remote roles", chip: "Remote",
@@ -70,20 +70,20 @@ export function landingMetadata(id: LandingId): Metadata {
 /** The filters with the preset on top, whatever the URL said about that one. */
 export function lockedFilters(filters: RoleFilters, preset: Preset | undefined): RoleFilters {
   if (!preset) return filters;
-  return preset.field === "levels" ? { ...filters, levels: [...preset.value] } : { ...filters, place: preset.value };
+  return preset.field === "experience" ? { ...filters, experience: [...preset.value] } : { ...filters, place: preset.value };
 }
 
-/** The locked filter as if never set: left to the profile (level) or empty (place). */
+/** The locked filter as if never set: left to the profile (experience) or empty (place). */
 function unset(filters: RoleFilters, preset: Preset): RoleFilters {
-  return preset.field === "levels" ? { ...filters, levels: null } : { ...filters, place: "" };
+  return preset.field === "experience" ? { ...filters, experience: null } : { ...filters, place: "" };
 }
 
 /** The query string to write: the preset is the page's own, so it stays out of the URL. */
 export const lockedQuery = (filters: RoleFilters, preset: Preset | undefined): string =>
   filtersToQuery(preset ? unset(filters, preset) : filters);
 
-/** Which of Level and Location the page hides, in the toolbar and in the phone's sheet. */
-export const hiddenControls = (preset: Preset | undefined) => ({ levels: preset?.field === "levels", place: preset?.field === "place" });
+/** Which of Experience and Location the page hides, in the toolbar and in the phone's sheet. */
+export const hiddenControls = (preset: Preset | undefined) => ({ experience: preset?.field === "experience", place: preset?.field === "place" });
 
 /** Jobs' chips without one for the preset; taking any chip off keeps the preset. */
 export function lockedChips(filters: RoleFilters, profile: ProfilePicks, preset: Preset | undefined): Chip[] {
@@ -91,14 +91,13 @@ export function lockedChips(filters: RoleFilters, profile: ProfilePicks, preset:
   return activeChips(unset(filters, preset), profile).map((chip) => ({ ...chip, without: lockedFilters(chip.without, preset) }));
 }
 
-/** Clear all, keeping the preset (and, as on Jobs, the sort); with the profile, the years filter is switched off
- *  explicitly as on Jobs. */
-export const lockedClearAll = (filters: RoleFilters, preset: Preset | undefined, profile?: ProfilePicks): RoleFilters =>
-  lockedFilters(clearAll(filters, profile), preset);
+/** Clear all, keeping the preset (and, as on Jobs, the sort). */
+export const lockedClearAll = (filters: RoleFilters, preset: Preset | undefined): RoleFilters =>
+  lockedFilters(clearAll(filters), preset);
 
-/** The phone's Filters count without the preset. On a level page the profile's levels do not apply, so they are not
- *  counted either. */
+/** The phone's Filters count without the preset. On an experience page the profile's levels do not apply, so they are
+ *  not counted either. */
 export function lockedNarrowing(filters: RoleFilters, profile: ProfilePicks, preset: Preset | undefined): number {
   if (!preset) return narrowingCount(filters, profile);
-  return narrowingCount(preset.field === "levels" ? { ...filters, levels: [] } : { ...filters, place: "" }, profile);
+  return narrowingCount(preset.field === "experience" ? { ...filters, experience: [] } : { ...filters, place: "" }, profile);
 }

@@ -1,5 +1,5 @@
 // One short line of signals per role, and the quote each comes from, shown on demand. Pure.
-import { CURRENCY_SIGNS, EARLY_LEVELS, LATE_LEVELS } from "./constants";
+import { CURRENCY_SIGNS } from "./constants";
 import { SIGNALS_COPY } from "./copy";
 import type { Salary, SalaryPeriod, SignalKey, Signals, Visa, Years } from "./types";
 
@@ -67,10 +67,3 @@ export function signalItems(signals: Signals | null | undefined): SignalItem[] {
 export const signalTone = (signals: Signals | null | undefined): "warn" | "plain" => (signals?.years?.needs ? "warn" : "plain");
 
 export const quoteLine = (quote: string): string => `${SIGNALS_COPY.fromPosting} “${quote}”`;
-
-/** Whether the server hides roles needing years when the filter is left to it: a person whose levels include intern or
- *  entry and not senior or management (docs/judge-signals.md). Mirrors fh_roles' default so the toggle shows it. */
-export function hidesYearsByDefault(levels: readonly string[]): boolean {
-  const has = (list: readonly string[]) => list.some((level) => levels.includes(level));
-  return has(EARLY_LEVELS) && !has(LATE_LEVELS);
-}

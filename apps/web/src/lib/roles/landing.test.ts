@@ -19,9 +19,9 @@ describe("LANDING_PAGES: the three pages and what each one shows", () => {
     expect(LANDING_PATHS).toEqual(["/jobs/internships", "/jobs/new-grad", "/jobs/remote"]);
   });
 
-  it("lock the level to intern, the level to entry, and the place to remote", () => {
-    expect(internships.preset).toEqual({ field: "levels", value: ["intern"] });
-    expect(newGrad.preset).toEqual({ field: "levels", value: ["entry"] });
+  it("lock Experience to Internship, Experience to New grad, and the place to remote", () => {
+    expect(internships.preset).toEqual({ field: "experience", value: ["intern"] });
+    expect(newGrad.preset).toEqual({ field: "experience", value: ["new_grad"] });
     expect(remote.preset).toEqual({ field: "place", value: "remote" });
   });
 
@@ -36,9 +36,10 @@ describe("LANDING_PAGES: the three pages and what each one shows", () => {
     }
   });
 
-  it("say where the level and the place come from", () => {
+  it("say where the experience and the place come from", () => {
     expect(internships.line).toMatch(/job title/);
-    expect(newGrad.line).toMatch(/job title/);
+    // New grad is 0 to 2 years the posting asks for, or a junior title when it states none (experience.ts)
+    expect(newGrad.line).toMatch(/up to 2 years asked for, or a junior title/);
     // fh_roles_filter matches remote|anywhere|distributed anywhere in the location (review, 2026-11-22)
     expect(remote.line).toMatch(/remote, anywhere or distributed/);
   });
@@ -67,39 +68,40 @@ describe("landingMetadata and LANDING_COPY: what search, sharing and the quick l
 
 describe("lockedFilters: the preset on top of what the URL says", () => {
   it("adds the preset to empty filters", () => {
-    expect(lockedFilters(DEFAULT_FILTERS, INTERN)).toEqual({ ...DEFAULT_FILTERS, levels: ["intern"] });
+    expect(lockedFilters(DEFAULT_FILTERS, INTERN)).toEqual({ ...DEFAULT_FILTERS, experience: ["intern"] });
     expect(lockedFilters(DEFAULT_FILTERS, REMOTE)).toEqual({ ...DEFAULT_FILTERS, place: "remote" });
   });
 
   it("ignores a URL that tries to override it", () => {
-    expect(lockedFilters(parse("level=senior,management"), INTERN).levels).toEqual(["intern"]);
-    expect(lockedFilters(parse("level="), newGrad.preset).levels).toEqual(["entry"]);
+    expect(lockedFilters(parse("exp=years_6_plus"), INTERN).experience).toEqual(["intern"]);
+    expect(lockedFilters(parse("level=senior,management"), INTERN).experience).toEqual(["intern"]);
+    expect(lockedFilters(parse("exp="), newGrad.preset).experience).toEqual(["new_grad"]);
     expect(lockedFilters(parse("place=Paris"), REMOTE).place).toBe("remote");
   });
 
-  it("keeps every other filter from the URL, the other of level and place included", () => {
-    const parsed = parse("q=design&kind=design,data&level=senior&posted=7&place=New%20York&sort=newest");
-    expect(lockedFilters(parsed, INTERN)).toEqual({ ...parsed, levels: ["intern"] });
+  it("keeps every other filter from the URL, the other of experience and place included", () => {
+    const parsed = parse("q=design&kind=design,data&exp=years_3_5&posted=7&place=New%20York&sort=newest");
+    expect(lockedFilters(parsed, INTERN)).toEqual({ ...parsed, experience: ["intern"] });
     expect(lockedFilters(parsed, REMOTE)).toEqual({ ...parsed, place: "remote" });
   });
 
   it("leaves the filters as they are without a preset, and never changes the object it is given", () => {
-    const parsed = parse("level=senior");
+    const parsed = parse("exp=years_3_5");
     expect(lockedFilters(parsed, undefined)).toBe(parsed);
     lockedFilters(parsed, INTERN);
-    expect(parsed.levels).toEqual(["senior"]);
+    expect(parsed.experience).toEqual(["years_3_5"]);
   });
 });
 
 describe("lockedQuery: the URL never carries the preset", () => {
   it("leaves the locked key out", () => {
-    expect(lockedQuery({ ...DEFAULT_FILTERS, levels: ["intern"] }, INTERN)).toBe("");
+    expect(lockedQuery({ ...DEFAULT_FILTERS, experience: ["intern"] }, INTERN)).toBe("");
     expect(lockedQuery({ ...DEFAULT_FILTERS, place: "remote" }, REMOTE)).toBe("");
   });
 
   it("keeps the rest", () => {
-    const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "ml", families: ["data"], levels: ["entry"], days: 7, place: "remote", sort: "newest" };
-    expect(lockedQuery(filters, REMOTE)).toBe("q=ml&kind=data&level=entry&posted=7&sort=newest");
+    const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "ml", families: ["data"], experience: ["new_grad"], days: 7, place: "remote", sort: "newest" };
+    expect(lockedQuery(filters, REMOTE)).toBe("q=ml&kind=data&exp=new_grad&posted=7&sort=newest");
     expect(lockedQuery(filters, INTERN)).toBe("q=ml&kind=data&posted=7&place=remote&sort=newest");
   });
 
@@ -110,11 +112,11 @@ describe("lockedQuery: the URL never carries the preset", () => {
 });
 
 describe("hiddenControls: the locked control is not shown", () => {
-  it("hides Level on the two level pages and Location on the remote page", () => {
-    expect(hiddenControls(INTERN)).toEqual({ levels: true, place: false });
-    expect(hiddenControls(newGrad.preset)).toEqual({ levels: true, place: false });
-    expect(hiddenControls(REMOTE)).toEqual({ levels: false, place: true });
-    expect(hiddenControls(undefined)).toEqual({ levels: false, place: false });
+  it("hides Experience on the internships and new grad pages and Location on the remote page", () => {
+    expect(hiddenControls(INTERN)).toEqual({ experience: true, place: false });
+    expect(hiddenControls(newGrad.preset)).toEqual({ experience: true, place: false });
+    expect(hiddenControls(REMOTE)).toEqual({ experience: false, place: true });
+    expect(hiddenControls(undefined)).toEqual({ experience: false, place: false });
   });
 });
 
@@ -125,14 +127,14 @@ describe("lockedChips and lockedClearAll: the preset is not a filter a person ca
   });
 
   it("keeps the other chips, each taking off only its own filter and keeping the preset", () => {
-    const filters = lockedFilters(parse("q=ml&level=entry&posted=7"), REMOTE);
+    const filters = lockedFilters(parse("q=ml&exp=new_grad&posted=7"), REMOTE);
     const chips = lockedChips(filters, profile, REMOTE);
-    expect(chips.map((chip) => chip.label)).toEqual(["“ml”", "New grad or junior", "Last 7 days"]);
+    expect(chips.map((chip) => chip.label)).toEqual(["“ml”", "New grad, 0–2 years", "Last 7 days"]);
     for (const chip of chips) expect(chip.without.place).toBe("remote");
-    expect(chips[1].without.levels).toEqual([]);
+    expect(chips[1].without.experience).toEqual([]);
   });
 
-  it("keeps the place chip on a level page", () => {
+  it("keeps the place chip on an experience page", () => {
     const filters = lockedFilters(parse("place=Austin"), INTERN);
     const chips = lockedChips(filters, profile, INTERN);
     expect(chips.map((chip) => chip.label)).toEqual(["Place: Austin"]);
@@ -140,28 +142,29 @@ describe("lockedChips and lockedClearAll: the preset is not a filter a person ca
   });
 
   it("is Jobs' own chips without a preset", () => {
-    const filters = parse("q=ml&level=entry&place=remote");
+    const filters = parse("q=ml&exp=new_grad&place=remote");
     expect(lockedChips(filters, profile, undefined)).toEqual(activeChips(filters, profile));
   });
 
   it("clears every filter but the preset (and the sort)", () => {
     const filters = lockedFilters(parse("q=ml&kind=data&posted=7&place=Austin&sort=newest"), INTERN);
-    expect(lockedClearAll(filters, INTERN)).toEqual({ ...clearAll(filters), levels: ["intern"] });
-    expect(lockedClearAll(lockedFilters(parse("level=entry"), REMOTE), REMOTE)).toEqual({ ...clearAll(DEFAULT_FILTERS), place: "remote" });
+    expect(lockedClearAll(filters, INTERN)).toEqual({ ...clearAll(filters), experience: ["intern"] });
+    expect(lockedClearAll(lockedFilters(parse("exp=new_grad"), REMOTE), REMOTE)).toEqual({ ...clearAll(DEFAULT_FILTERS), place: "remote" });
     expect(lockedClearAll(filters, undefined)).toEqual(clearAll(filters));
   });
 });
 
 describe("lockedNarrowing: the phone's Filters count leaves the preset out", () => {
-  it("does not count the locked level or the profile's levels it replaces", () => {
+  it("does not count the locked experience or the profile's picks it replaces", () => {
     expect(lockedNarrowing(lockedFilters({ ...DEFAULT_FILTERS, days: null }, INTERN), none, INTERN)).toBe(0);
-    // The profile's one kind of work and the default 60 days; its two levels do not apply here
+    // The profile's one kind of work and the default 60 days; its levels' three buckets do not apply here
     expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, INTERN), profile, INTERN)).toBe(2);
   });
 
-  it("does not count the locked place, but counts the profile's levels on the remote page", () => {
+  it("does not count the locked place, but counts the profile's experience on the remote page", () => {
     expect(lockedNarrowing(lockedFilters({ ...DEFAULT_FILTERS, days: null }, REMOTE), none, REMOTE)).toBe(0);
-    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, REMOTE), profile, REMOTE)).toBe(4);
+    // One kind of work, entry and senior as New grad, 3–5 and 6+, and the default 60 days
+    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, REMOTE), profile, REMOTE)).toBe(5);
   });
 
   it("is Jobs' own count without a preset", () => {

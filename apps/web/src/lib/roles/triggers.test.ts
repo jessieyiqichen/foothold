@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
+import { experienceTrigger, kindTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
 
 describe("filter triggers: each button names its filter and its current value (Clera study, lesson 11)", () => {
   it("names the first kind of work and how many more, or Any", () => {
@@ -8,9 +8,11 @@ describe("filter triggers: each button names its filter and its current value (C
     expect(kindTrigger([])).toEqual({ name: "Kind", value: "Any" });
   });
 
-  it("names the first level and how many more, or Any", () => {
-    expect(levelTrigger(["intern", "entry"])).toEqual({ name: "Level", value: "Internship +1" });
-    expect(levelTrigger([])).toEqual({ name: "Level", value: "Any" });
+  it("names the first experience bucket, in short, and how many more, or Any", () => {
+    expect(experienceTrigger(["intern", "new_grad"])).toEqual({ name: "Experience", value: "Internship +1" });
+    expect(experienceTrigger(["new_grad"])).toEqual({ name: "Experience", value: "New grad" });
+    expect(experienceTrigger(["years_6_plus", "not_stated"])).toEqual({ name: "Experience", value: "6+ years +1" });
+    expect(experienceTrigger([])).toEqual({ name: "Experience", value: "Any" });
   });
 
   it("names the age, the place and the salary floor, or their open value", () => {

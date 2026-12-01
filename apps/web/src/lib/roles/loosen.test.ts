@@ -8,7 +8,11 @@ const filters: RoleFilters = { ...DEFAULT_FILTERS, visa: "not_citizens_only" };
 
 describe("readLoosen: fh_roles_loosen, one row per filter in force", () => {
   it("reads each filter and how many roles there are without it", () => {
-    expect(readLoosen([{ filter: "level", n: 863 }, { filter: "hide_years", n: "2103" }])).toEqual([{ filter: "level", n: 863 }, { filter: "hide_years", n: 2103 }]);
+    expect(readLoosen([{ filter: "experience", n: 863 }, { filter: "visa", n: "2103" }])).toEqual([{ filter: "experience", n: 863 }, { filter: "visa", n: 2103 }]);
+  });
+
+  it("leaves out the old app's level, hide_years and max_years rows", () => {
+    expect(readLoosen([{ filter: "level", n: 863 }, { filter: "hide_years", n: 2103 }, { filter: "max_years", n: 30 }])).toEqual([]);
   });
 
   it("drops rows it does not know, and is null for an answer that is not a list", () => {
@@ -28,34 +32,31 @@ describe("shouldExplain: shown when nothing or few roles fit", () => {
 
 describe("loosenReport: what holds roles back, yours and the companies', and one filter to loosen at a time", () => {
   const rows = [
-    { filter: "level" as const, n: 863 }, { filter: "days" as const, n: 413 }, { filter: "family" as const, n: 1243 },
-    { filter: "hide_years" as const, n: 2103 }, { filter: "visa" as const, n: 183 },
+    { filter: "experience" as const, n: 863 }, { filter: "days" as const, n: 413 }, { filter: "family" as const, n: 1243 },
+    { filter: "visa" as const, n: 183 },
   ];
   const report = loosenReport(rows, 3, filters, picks);
 
   it("puts the person's own filters on their side, named with their current value, each with how many it holds back", () => {
     expect(report.yours).toEqual([
       { filter: "family", label: "Kind: Product +1", heldBack: 1240 },
-      { filter: "level", label: "Level: Internship +1", heldBack: 860 },
+      { filter: "experience", label: "Experience: Internship +1", heldBack: 860 },
       { filter: "days", label: "Posted: Last 60 days", heldBack: 410 },
     ]);
   });
 
   it("puts what each company asks for on the company side", () => {
-    expect(report.company).toEqual([
-      { filter: "hide_years", label: LOOSEN_COPY.labels.hide_years, heldBack: 2100 },
-      { filter: "visa", label: LOOSEN_COPY.labels.citizensOnly, heldBack: 180 },
-    ]);
+    expect(report.company).toEqual([{ filter: "visa", label: LOOSEN_COPY.labels.citizensOnly, heldBack: 180 }]);
   });
 
   it("offers to loosen one filter at a time, biggest gain first, each with the filters as they would be", () => {
     expect(report.gains.map((gain) => [gain.filter, gain.label, gain.gain])).toEqual([
-      ["hide_years", "Show roles needing years", 2100], ["family", "Any kind of work", 1240], ["level", "Any level", 860],
+      ["family", "Any kind of work", 1240], ["experience", "Any experience", 860],
       ["days", "Any time", 410], ["visa", "Include citizens-only roles", 180],
     ]);
-    expect(report.gains[0].without).toEqual({ ...filters, hideYears: false });
-    expect(report.gains[1].without).toEqual({ ...filters, families: [] });
-    expect(report.gains[3].without).toEqual({ ...filters, days: null });
+    expect(report.gains[0].without).toEqual({ ...filters, families: [] });
+    expect(report.gains[1].without).toEqual({ ...filters, experience: [] });
+    expect(report.gains[2].without).toEqual({ ...filters, days: null });
   });
 
   it("leaves out a filter that holds nothing back", () => {
@@ -63,28 +64,28 @@ describe("loosenReport: what holds roles back, yours and the companies', and one
   });
 
   it("offers a key for each requirement filter now that Work rights and Experience can change them", () => {
-    const asks: RoleFilters = { ...DEFAULT_FILTERS, noSponsor: true, optCpt: true, noCitizenship: true, relocation: true, maxYears: 3 };
+    const asks: RoleFilters = { ...DEFAULT_FILTERS, noSponsor: true, optCpt: true, noCitizenship: true, relocation: true, experience: ["new_grad"] };
     const rows = [
       { filter: "no_sponsor" as const, n: 13 }, { filter: "opt_cpt" as const, n: 40 }, { filter: "no_citizenship" as const, n: 12 },
-      { filter: "relocation" as const, n: 4 }, { filter: "max_years" as const, n: 30 },
+      { filter: "relocation" as const, n: 4 }, { filter: "experience" as const, n: 30 },
     ];
     const report2 = loosenReport(rows, 3, asks, picks);
     expect(report2.company).toContainEqual({ filter: "opt_cpt", label: LOOSEN_COPY.labels.opt_cpt, heldBack: 37 });
-    expect(report2.yours).toEqual([{ filter: "max_years", label: "Experience: Up to 3 years", heldBack: 27 }]);
+    expect(report2.yours).toEqual([{ filter: "experience", label: "Experience: New grad", heldBack: 27 }]);
     expect(report2.gains.map((gain) => [gain.filter, gain.label, gain.gain])).toEqual([
-      ["opt_cpt", "Include roles ruling out OPT or CPT", 37], ["max_years", "Any experience", 27],
+      ["opt_cpt", "Include roles ruling out OPT or CPT", 37], ["experience", "Any experience", 27],
       ["no_sponsor", "Include roles that won't sponsor", 10], ["no_citizenship", "Include citizens-only roles", 9],
       ["relocation", "Include roles with no relocation support", 1],
     ]);
     const without = Object.fromEntries(report2.gains.map((gain) => [gain.filter, gain.without]));
     expect(without.opt_cpt).toEqual({ ...asks, optCpt: false });
-    expect(without.max_years).toEqual({ ...asks, maxYears: null });
+    expect(without.experience).toEqual({ ...asks, experience: [] });
     expect(without.no_sponsor).toEqual({ ...asks, noSponsor: false });
     expect(without.no_citizenship).toEqual({ ...asks, noCitizenship: false });
     expect(without.relocation).toEqual({ ...asks, relocation: false });
   });
 
-  it("knows the fourteen filters of the final interface: no_sponsor on the company side, equity and 401(k) on the person's", () => {
+  it("knows the twelve filters of the interface: no_sponsor on the company side, equity and 401(k) on the person's", () => {
     const withPerks = { ...filters, equity: true, k401: true };
     const rows = readLoosen([{ filter: "no_sponsor", n: 20 }, { filter: "equity", n: 30 }, { filter: "k401", n: 12 }, { filter: "hide_no_sponsor", n: 9 }]) ?? [];
     expect(rows.map((row) => row.filter)).toEqual(["no_sponsor", "equity", "k401"]);

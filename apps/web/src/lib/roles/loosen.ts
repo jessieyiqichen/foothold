@@ -2,22 +2,23 @@
 // back, on the person's side and on the companies' side, and one filter to loosen at a time, biggest gain first.
 // Counts come from fh_roles_loosen (judge-extract), called only when few roles fit: one row per filter in force with
 // the total there would be without it. Pure.
-import { effectiveFamilies, effectiveLevels, type ProfilePicks, type RoleFilters } from "./filters";
+import { effectiveExperience, effectiveFamilies, type ProfilePicks, type RoleFilters } from "./filters";
 import { ROLES_COPY } from "./copy";
-import { experienceTrigger } from "./requirementFilters";
-import { kindTrigger, levelTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
+import { experienceTrigger, kindTrigger, placeTrigger, postedTrigger, salaryFloorTrigger, triggerText } from "./triggers";
 
 /** Below this many roles the page explains why; zero included. */
 export const LOOSEN_BELOW = 10;
 export const LOOSEN_RPC = "fh_roles_loosen";
 
+/** The ids this page sends filters for. The database also knows level, hide_years and max_years, which only the old
+ *  app sends (Experience replaced them, user 2026-11-30); readLoosen leaves their rows out. */
 export const LOOSEN_FILTERS = [
-  "family", "level", "days", "place", "visa", "min_salary", "hide_years", "equity", "k401", "no_sponsor", "opt_cpt", "no_citizenship", "relocation", "max_years",
+  "family", "experience", "days", "place", "visa", "min_salary", "equity", "k401", "no_sponsor", "opt_cpt", "no_citizenship", "relocation",
 ] as const;
 export type LoosenFilter = (typeof LOOSEN_FILTERS)[number];
 
 /** Who sets each limit: the person, or the company (applied only when the person turns its filter on). */
-const COMPANY_SIDE: ReadonlySet<LoosenFilter> = new Set(["visa", "hide_years", "no_sponsor", "opt_cpt", "no_citizenship", "relocation"]);
+const COMPANY_SIDE: ReadonlySet<LoosenFilter> = new Set(["visa", "no_sponsor", "opt_cpt", "no_citizenship", "relocation"]);
 
 export const LOOSEN_COPY = {
   title: (n: number) => (n === 0 ? "No roles fit all your filters" : `Only ${n} ${n === 1 ? "role fits" : "roles fit"} all your filters`),
@@ -31,7 +32,6 @@ export const LOOSEN_COPY = {
   todayLink: "See why on Jobs",
   failed: "Couldn't count what holds roles back, try again in a moment",
   labels: {
-    hide_years: "Needs 3+ years",
     notSponsoring: "Doesn't say it sponsors visas",
     citizensOnly: "US citizens only",
     no_sponsor: "Won't sponsor visas",
@@ -40,9 +40,9 @@ export const LOOSEN_COPY = {
     relocation: "No relocation support",
   },
   keys: {
-    family: "Any kind of work", level: "Any level", days: "Any time", place: "Anywhere", min_salary: "Any salary",
-    hide_years: "Show roles needing years", no_sponsor: "Include roles that won't sponsor", opt_cpt: "Include roles ruling out OPT or CPT",
-    relocation: "Include roles with no relocation support", max_years: "Any experience", equity: "Include roles without equity", k401: "Include roles without 401(k)", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
+    family: "Any kind of work", experience: "Any experience", days: "Any time", place: "Anywhere", min_salary: "Any salary",
+    no_sponsor: "Include roles that won't sponsor", opt_cpt: "Include roles ruling out OPT or CPT",
+    relocation: "Include roles with no relocation support", equity: "Include roles without equity", k401: "Include roles without 401(k)", visaSponsors: "Include roles not stating sponsorship", visaCitizens: "Include citizens-only roles",
   },
 } as const;
 
@@ -70,13 +70,12 @@ export const shouldExplain = (total: number): boolean => total < LOOSEN_BELOW;
 function labelOf(filter: LoosenFilter, filters: RoleFilters, profile: ProfilePicks): string {
   switch (filter) {
     case "family": return triggerText(kindTrigger(effectiveFamilies(filters, profile)));
-    case "level": return triggerText(levelTrigger(effectiveLevels(filters, profile)));
+    case "experience": return triggerText(experienceTrigger(effectiveExperience(filters, profile)));
     case "days": return triggerText(postedTrigger(filters.days));
     case "place": return triggerText(placeTrigger(filters.place));
     case "min_salary": return triggerText(salaryFloorTrigger(filters.minSalary));
     case "equity": return ROLES_COPY.equity;
     case "k401": return ROLES_COPY.k401;
-    case "max_years": return triggerText(experienceTrigger(filters.maxYears));
     case "visa": return filters.visa === "sponsors" ? LOOSEN_COPY.labels.notSponsoring : LOOSEN_COPY.labels.citizensOnly;
     default: return LOOSEN_COPY.labels[filter];
   }
@@ -87,18 +86,16 @@ function dropOf(filter: LoosenFilter, filters: RoleFilters): { label: string; wi
   const keys = LOOSEN_COPY.keys;
   switch (filter) {
     case "family": return { label: keys.family, without: { ...filters, families: [] } };
-    case "level": return { label: keys.level, without: { ...filters, levels: [] } };
+    case "experience": return { label: keys.experience, without: { ...filters, experience: [] } };
     case "days": return { label: keys.days, without: { ...filters, days: null } };
     case "place": return { label: keys.place, without: { ...filters, place: "" } };
     case "min_salary": return { label: keys.min_salary, without: { ...filters, minSalary: null } };
-    case "hide_years": return { label: keys.hide_years, without: { ...filters, hideYears: false } };
     case "equity": return { label: keys.equity, without: { ...filters, equity: false } };
     case "k401": return { label: keys.k401, without: { ...filters, k401: false } };
     case "no_sponsor": return { label: keys.no_sponsor, without: { ...filters, noSponsor: false } };
     case "opt_cpt": return { label: keys.opt_cpt, without: { ...filters, optCpt: false } };
     case "no_citizenship": return { label: keys.visaCitizens, without: { ...filters, noCitizenship: false } };
     case "relocation": return { label: keys.relocation, without: { ...filters, relocation: false } };
-    case "max_years": return { label: keys.max_years, without: { ...filters, maxYears: null } };
     case "visa": return { label: filters.visa === "sponsors" ? keys.visaSponsors : keys.visaCitizens, without: { ...filters, visa: null } };
     default: return null;
   }
@@ -120,5 +117,5 @@ export function loosenReport(rows: readonly LoosenRow[], total: number, filters:
   };
 }
 
-/** The person's side in the toolbar's order: kind, level, posted, location, salary, equity, 401(k), years. */
-const order = (filter: LoosenFilter) => ["family", "level", "days", "place", "min_salary", "equity", "k401", "max_years"].indexOf(filter);
+/** The person's side in the toolbar's order: kind, experience, posted, location, salary, equity, 401(k). */
+const order = (filter: LoosenFilter) => ["family", "experience", "days", "place", "min_salary", "equity", "k401"].indexOf(filter);

@@ -3,6 +3,7 @@
 import type { CardRole } from "../cards/types";
 import { MATCHES_PATH } from "../matches/constants";
 import type { Level } from "../profile/roles";
+import { levelsToExperience } from "../roles/experience";
 import { DEFAULT_FILTERS, filtersToQuery } from "../roles/filters";
 import { CURRENCY_SIGNS } from "../signals/constants";
 import { money } from "../signals/format";
@@ -46,9 +47,10 @@ export function roleChips(location: string | null, level: Level): string[] {
   return chips.filter((chip): chip is string => !!chip).slice(0, MAX_CHIPS);
 }
 
-/** Jobs with this role's kind of work and level picked, through the Jobs page's own URL filters. A role with no kind
- *  of work leaves that filter to the profile. */
+/** Jobs with this role's kind of work and its title level, as Experience buckets, picked through the Jobs page's own
+ *  URL filters. A role with no kind of work, or whose title states no level, leaves that filter to the profile. */
 export function similarRolesHref(role: Pick<CardRole, "family" | "level">): string {
-  const query = filtersToQuery({ ...DEFAULT_FILTERS, families: role.family ? [role.family] : null, levels: [role.level] });
+  const experience = role.level === "unspecified" ? null : levelsToExperience([role.level]);
+  const query = filtersToQuery({ ...DEFAULT_FILTERS, families: role.family ? [role.family] : null, experience });
   return query ? `${MATCHES_PATH}?${query}` : MATCHES_PATH;
 }

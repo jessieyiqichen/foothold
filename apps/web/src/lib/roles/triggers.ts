@@ -1,8 +1,9 @@
-// What each Jobs filter's button says: the filter's name and its current value, "Kind Product +1", "Level Any"
-// (Clera study, lesson 11, user 2026-11-29). Kind of work and level start from the profile, so the button shows what
-// was prefilled. Pure.
-import { FAMILIES, LEVELS, type Family, type Level } from "../profile/roles";
+// What each Jobs filter's button says: the filter's name and its current value, "Kind Product +1", "Experience Any"
+// (Clera study, lesson 11, user 2026-11-29). Kind of work and experience start from the profile, so the button shows
+// what was prefilled. Pure.
+import { FAMILIES, type Family } from "../profile/roles";
 import { REMOTE_PLACE, type DayChoice, type SalaryChoice } from "./constants";
+import { EXPERIENCE_COPY, experienceShort, type Experience } from "./experience";
 import { daysLabel } from "./filters";
 import { salaryChoiceLabel } from "./signalFilters";
 
@@ -23,8 +24,8 @@ function firstAndMore(labels: readonly string[]): string {
 export const kindTrigger = (families: readonly Family[]): Trigger =>
   ({ name: "Kind", value: firstAndMore(families.map((id) => FAMILIES.find((f) => f.id === id)?.label ?? id)) });
 
-export const levelTrigger = (levels: readonly Level[]): Trigger =>
-  ({ name: "Level", value: firstAndMore(levels.map((id) => LEVELS.find((l) => l.id === id)?.label ?? id)) });
+export const experienceTrigger = (picked: readonly Experience[]): Trigger =>
+  ({ name: EXPERIENCE_COPY.name, value: firstAndMore(picked.map(experienceShort)) });
 
 export const postedTrigger = (days: DayChoice): Trigger => ({ name: "Posted", value: daysLabel(days) });
 

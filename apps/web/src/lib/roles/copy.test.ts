@@ -24,8 +24,7 @@ describe("All roles' filter lines", () => {
     expect(filtersButton(4)).toBe("Filters · 4");
   });
 
-  it("says plainly where the level and the place come from", () => {
-    expect(ROLES_COPY.levelCaption).toBe("Level is read from the job title");
+  it("says plainly where the place comes from", () => {
     expect(ROLES_COPY.placeLabel).toBe("Place in the posting");
   });
 

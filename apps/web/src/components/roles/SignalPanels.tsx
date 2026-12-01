@@ -46,21 +46,17 @@ export function SalaryPanel(props: { name: string; value: SalaryChoice; live?: b
 }
 
 export interface PostingToggles {
-  hideYears: boolean;
-  /** The years filter is left to the profile's level, which turns it on. */
-  yearsByDefault: boolean;
   equity: boolean;
   k401: boolean;
-  onYears: (on: boolean) => void;
   onEquity: (on: boolean) => void;
   onK401: (on: boolean) => void;
 }
 
 /** A filter that is on or off, applied at once: a key like the dropdowns' triggers, pressed in when on, with a tick so
  *  it never rests on colour alone. */
-function ToggleKey({ label, on, onToggle, describedBy }: { label: string; on: boolean; onToggle: () => void; describedBy?: string }) {
+function ToggleKey({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
   return (
-    <button type="button" aria-pressed={on} aria-describedby={describedBy} onClick={onToggle}
+    <button type="button" aria-pressed={on} onClick={onToggle}
       className={`${TRIGGER} ${on ? "border-ink bg-wash" : "bg-surface hover:bg-wash"}`}>
       {on && <span aria-hidden="true">✓</span>}
       {label}
@@ -68,34 +64,28 @@ function ToggleKey({ label, on, onToggle, describedBy }: { label: string; on: bo
   );
 }
 
-/** The three on-off filters as keys in the toolbar's second row (from 640px). */
-export function ToggleKeys({ hideYears, yearsByDefault, equity, k401, onYears, onEquity, onK401 }: PostingToggles) {
+/** The two on-off filters as keys in the toolbar's second row (from 640px). */
+export function ToggleKeys({ equity, k401, onEquity, onK401 }: PostingToggles) {
   return (
     <>
-      <ToggleKey label={ROLES_COPY.hideYears} on={hideYears} onToggle={() => onYears(!hideYears)} describedBy={yearsByDefault ? "roles-years-default" : undefined} />
-      {yearsByDefault && <span id="roles-years-default" className="font-mono text-note text-muted">{ROLES_COPY.yearsDefault}</span>}
       <ToggleKey label={ROLES_COPY.equity} on={equity} onToggle={() => onEquity(!equity)} />
       <ToggleKey label={ROLES_COPY.k401} on={k401} onToggle={() => onK401(!k401)} />
     </>
   );
 }
 
-/** The same three in the phone's sheet, as checkboxes applied at once. */
-export function ToggleChecks({ hideYears, yearsByDefault, equity, k401, onYears, onEquity, onK401 }: PostingToggles) {
-  const box = (label: string, on: boolean, set: (on: boolean) => void, hint?: string) => (
+/** The same two in the phone's sheet, as checkboxes applied at once. */
+export function ToggleChecks({ equity, k401, onEquity, onK401 }: PostingToggles) {
+  const box = (label: string, on: boolean, set: (on: boolean) => void) => (
     <label className={ROW}>
       <input type="checkbox" className={BOX} checked={on} onChange={() => set(!on)} />
-      <span className="flex flex-1 flex-col">
-        {label}
-        {hint && <span className="font-mono text-note leading-4 text-muted">{hint}</span>}
-      </span>
+      <span className="flex-1">{label}</span>
     </label>
   );
   return (
     <fieldset>
       <legend className="mb-1 font-mono text-note text-ink">{ROLES_COPY.postingSays}</legend>
       <p className="mb-1 font-mono text-note leading-4 text-muted">{ROLES_COPY.postingCaption}</p>
-      {box(ROLES_COPY.hideYears, hideYears, onYears, yearsByDefault ? ROLES_COPY.yearsDefault : undefined)}
       {box(ROLES_COPY.equity, equity, onEquity)}
       {box(ROLES_COPY.k401, k401, onK401)}
     </fieldset>

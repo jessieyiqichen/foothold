@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeChips, applyChange, clearAll, DEFAULT_FILTERS, effectiveFamilies, effectiveLevels, filtersToQuery, isFiltering,
+  activeChips, applyChange, clearAll, DEFAULT_FILTERS, effectiveExperience, effectiveFamilies, filtersToQuery, isFiltering,
   parseFilters, rolesArgs, facetsArgs, narrowingCount, type RoleFilters,
 } from "./filters";
 
@@ -9,21 +9,21 @@ const profile = { families: [...PROFILE.families], levels: [...PROFILE.levels] }
 const parse = (query: string) => parseFilters(new URLSearchParams(query));
 
 describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
-  it("reads an empty query as the defaults: the profile's kinds of work and levels, the last 60 days, best fit", () => {
+  it("reads an empty query as the defaults: the profile's kinds of work and experience, the last 60 days, best fit", () => {
     expect(parse("")).toEqual(DEFAULT_FILTERS);
     expect(DEFAULT_FILTERS).toEqual({
-      query: "", families: null, levels: null, days: 60, place: "", sort: "fit",
-      hideYears: null, visa: null, minSalary: null, equity: false, k401: false,
-      noSponsor: false, optCpt: false, noCitizenship: false, relocation: false, maxYears: null,
+      query: "", families: null, experience: null, days: 60, place: "", sort: "fit",
+      visa: null, minSalary: null, equity: false, k401: false,
+      noSponsor: false, optCpt: false, noCitizenship: false, relocation: false,
     });
     expect(filtersToQuery(DEFAULT_FILTERS)).toBe("");
   });
 
   it("round-trips every filter", () => {
     const filters: RoleFilters = {
-      query: "product analyst", families: ["product", "data"], levels: ["entry"], days: 7, place: "New York", sort: "newest",
-      hideYears: false, visa: "sponsors", minSalary: 100000, equity: true, k401: true,
-      noSponsor: true, optCpt: true, noCitizenship: true, relocation: true, maxYears: 5,
+      query: "product analyst", families: ["product", "data"], experience: ["new_grad", "not_stated"], days: 7, place: "New York", sort: "newest",
+      visa: "sponsors", minSalary: 100000, equity: true, k401: true,
+      noSponsor: true, optCpt: true, noCitizenship: true, relocation: true,
     };
     expect(parse(filtersToQuery(filters))).toEqual(filters);
   });
@@ -39,8 +39,14 @@ describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
 
   it("tells 'as on my profile' (no key) apart from 'no filter' (an empty key)", () => {
     expect(parse("kind=").families).toEqual([]);
-    expect(parse("level=").levels).toEqual([]);
-    expect(filtersToQuery({ ...DEFAULT_FILTERS, families: [], levels: [] })).toBe("kind=&level=");
+    expect(parse("exp=").experience).toEqual([]);
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, families: [], experience: [] })).toBe("kind=&exp=");
+  });
+
+  it("loads an old link with Level, Up to N years or Hide roles needing years as Experience, and writes it the new way", () => {
+    expect(parse("level=entry&years=hide").experience).toEqual(["new_grad"]);
+    expect(parse("maxyears=5").experience).toEqual(["intern", "new_grad", "years_3_5", "not_stated"]);
+    expect(filtersToQuery(parse("kind=data&level=intern,entry&maxyears=1"))).toBe("kind=data&exp=intern,new_grad");
   });
 
   it("reads Any time as no age limit", () => {
@@ -49,8 +55,8 @@ describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
   });
 
   it("drops what it does not know, keeping the rest", () => {
-    expect(parse("kind=product,wizardry,product&level=boss,senior&posted=5&sort=random&place=%20%20")).toEqual({
-      ...DEFAULT_FILTERS, families: ["product"], levels: ["senior"],
+    expect(parse("kind=product,wizardry,product&exp=boss,years_3_5&posted=5&sort=random&place=%20%20")).toEqual({
+      ...DEFAULT_FILTERS, families: ["product"], experience: ["years_3_5"],
     });
   });
 
@@ -61,24 +67,25 @@ describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
 });
 
 describe("effective picks: the profile's until the person changes them here", () => {
-  it("uses the profile's kinds of work and levels when the URL does not say", () => {
+  it("uses the profile's kinds of work, and its levels as experience buckets, when the URL does not say", () => {
     expect(effectiveFamilies(DEFAULT_FILTERS, profile)).toEqual(["product", "research"]);
-    expect(effectiveLevels(DEFAULT_FILTERS, profile)).toEqual(["intern", "entry"]);
+    expect(effectiveExperience(DEFAULT_FILTERS, profile)).toEqual(["intern", "new_grad"]);
+    expect(effectiveExperience(DEFAULT_FILTERS, { families: [], levels: ["intern", "entry", "unspecified"] })).toEqual(["intern", "new_grad", "not_stated"]);
   });
 
   it("uses the URL's when it says, even none", () => {
     expect(effectiveFamilies({ ...DEFAULT_FILTERS, families: ["data"] }, profile)).toEqual(["data"]);
-    expect(effectiveLevels({ ...DEFAULT_FILTERS, levels: [] }, profile)).toEqual([]);
+    expect(effectiveExperience({ ...DEFAULT_FILTERS, experience: [] }, profile)).toEqual([]);
   });
 });
 
 describe("isFiltering: when a dropdown's trigger is pressed", () => {
   it("is pressed when the filter narrows anything", () => {
-    const off = { workRights: false, experience: false };
-    expect(isFiltering(DEFAULT_FILTERS, profile)).toEqual({ families: true, levels: true, days: true, place: false, years: true, visa: false, salary: false, equity: false, k401: false, ...off });
-    expect(isFiltering({ ...DEFAULT_FILTERS, families: [], levels: [], days: null }, { families: [], levels: [] }))
-      .toEqual({ families: false, levels: false, days: false, place: false, years: false, visa: false, salary: false, equity: false, k401: false, ...off });
-    expect(isFiltering({ ...DEFAULT_FILTERS, relocation: true, maxYears: 3 }, profile)).toMatchObject({ workRights: true, experience: true });
+    const off = { visa: false, salary: false, equity: false, k401: false, workRights: false };
+    expect(isFiltering(DEFAULT_FILTERS, profile)).toEqual({ families: true, experience: true, days: true, place: false, ...off });
+    expect(isFiltering({ ...DEFAULT_FILTERS, families: [], experience: [], days: null }, { families: [], levels: [] }))
+      .toEqual({ families: false, experience: false, days: false, place: false, ...off });
+    expect(isFiltering({ ...DEFAULT_FILTERS, relocation: true, experience: ["years_3_5"] }, profile)).toMatchObject({ workRights: true, experience: true });
     expect(isFiltering({ ...DEFAULT_FILTERS, visa: "sponsors" }, profile).workRights).toBe(true);
     expect(isFiltering({ ...DEFAULT_FILTERS, visa: "sponsors", minSalary: 80000, equity: true, k401: true }, profile))
       .toMatchObject({ visa: true, salary: true, equity: true, k401: true });
@@ -87,16 +94,18 @@ describe("isFiltering: when a dropdown's trigger is pressed", () => {
 });
 
 describe("activeChips: only what the person changed here, each with a way to take it off", () => {
-  const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "analyst", families: null, levels: ["entry"], days: 30, place: "remote", sort: "newest" };
+  const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "analyst", families: null, experience: ["new_grad"], days: 30, place: "remote", sort: "newest" };
 
-  it("lists the search, levels picked here, a changed age and the place; the profile's own picks and the default 60 days are not chips", () => {
-    expect(activeChips(filters, profile).map((chip) => chip.label)).toEqual(["“analyst”", "New grad or junior", "Last 30 days", "Remote"]);
+  it("lists the search, experience picked here, a changed age and the place; the profile's own picks and the default 60 days are not chips", () => {
+    expect(activeChips(filters, profile).map((chip) => chip.label)).toEqual(["“analyst”", "New grad, 0–2 years", "Last 30 days", "Remote"]);
     expect(activeChips(DEFAULT_FILTERS, profile)).toEqual([]);
   });
 
   it("takes one value off a list picked here", () => {
     const both = { ...filters, families: ["product", "research"] } as RoleFilters;
     expect(activeChips(both, profile).find((chip) => chip.label === "Research")?.without).toEqual({ ...both, families: ["product"] });
+    const two = { ...filters, experience: ["new_grad", "not_stated"] } as RoleFilters;
+    expect(activeChips(two, profile).find((chip) => chip.label === "Not stated")?.without).toEqual({ ...two, experience: ["new_grad"] });
   });
 
   it("takes the age off as the default 60 days, and the search and place off as empty", () => {
@@ -118,69 +127,75 @@ describe("activeChips: only what the person changed here, each with a way to tak
     const signals = { ...filters, visa: "sponsors", minSalary: 120000, equity: true } as RoleFilters;
     expect(activeChips(signals, profile).map((c) => c.label).slice(-3)).toEqual(["Sponsors visas", "Salary $120k+", "Equity"]);
     expect(activeChips(signals, profile).find((c) => c.label === "Equity")?.without).toEqual({ ...signals, equity: false });
-    expect(clearAll(signals)).toMatchObject({ visa: null, minSalary: null, equity: false, k401: false, hideYears: null });
+    expect(clearAll(signals)).toMatchObject({ visa: null, minSalary: null, equity: false, k401: false });
   });
 
   it("lists the requirement filters last, and clears them too", () => {
-    const asks = { ...filters, noSponsor: true, maxYears: 1 } as RoleFilters;
-    expect(activeChips(asks, profile).map((c) => c.label).slice(-2)).toEqual(["Hiding roles that won't sponsor", "Up to 1 year"]);
-    expect(clearAll(asks)).toMatchObject({ noSponsor: false, maxYears: null });
+    const asks = { ...filters, noSponsor: true } as RoleFilters;
+    expect(activeChips(asks, profile).map((c) => c.label).slice(-1)).toEqual(["Hiding roles that won't sponsor"]);
+    expect(clearAll(asks)).toMatchObject({ noSponsor: false });
   });
 
-  it("clears the years filter off for a profile it is on by default for, and leaves the sort", () => {
-    expect(clearAll(filters, profile)).toMatchObject({ hideYears: false, sort: "newest" });
-    expect(activeChips(clearAll(filters, profile), profile).map((c) => c.label)).toEqual(["Showing roles needing years"]);
+  it("clears experience to none, not to the profile's, and leaves the sort", () => {
+    expect(clearAll(filters)).toMatchObject({ experience: [], families: [], sort: "newest" });
+    expect(activeChips(clearAll(filters), profile)).toEqual([]);
   });
 });
 
 describe("what the triggers and the phone button say", () => {
-  it("names the age and the place on their triggers", () => {
-  });
-
   it("counts every narrowing filter for the phone's Filters button, the profile's included", () => {
-    expect(narrowingCount(DEFAULT_FILTERS, profile)).toBe(6);
-    expect(narrowingCount(clearAll(DEFAULT_FILTERS, profile), profile)).toBe(0);
+    // Two kinds of work, Internship and New grad, the default 60 days
+    expect(narrowingCount(DEFAULT_FILTERS, profile)).toBe(5);
+    expect(narrowingCount(clearAll(DEFAULT_FILTERS), profile)).toBe(0);
     expect(narrowingCount({ ...DEFAULT_FILTERS, equity: true }, { families: [], levels: [] })).toBe(2);
-    expect(narrowingCount({ ...DEFAULT_FILTERS, optCpt: true, maxYears: 9 }, { families: [], levels: [] })).toBe(3);
+    expect(narrowingCount({ ...DEFAULT_FILTERS, optCpt: true, experience: ["years_6_plus"] }, { families: [], levels: [] })).toBe(3);
   });
 });
 
 describe("applyChange", () => {
   it("returns a new filters object with the change, leaving the old one as it was", () => {
     const before = { ...DEFAULT_FILTERS };
-    const after = applyChange(before, { levels: ["senior"] });
-    expect(after.levels).toEqual(["senior"]);
-    expect(before.levels).toBeNull();
+    const after = applyChange(before, { experience: ["years_6_plus"] });
+    expect(after.experience).toEqual(["years_6_plus"]);
+    expect(before.experience).toBeNull();
   });
 });
 
 describe("rolesArgs and facetsArgs: what fh_roles and fh_roles_facets are asked", () => {
-  it("sends null for the profile's picks, so the database reads them itself", () => {
-    expect(rolesArgs(DEFAULT_FILTERS, 0)).toEqual({ p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 });
+  it("sends null for the profile's kinds of work, so the database reads them itself, and never filters by title level", () => {
+    expect(rolesArgs(DEFAULT_FILTERS, 0)).toEqual({ p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 });
+  });
+
+  it("sends the profile's levels as experience buckets, since the database does not read them for Experience", () => {
+    expect(rolesArgs(DEFAULT_FILTERS, 0, profile.levels)).toMatchObject({ p_levels: [], p_experience: ["intern", "new_grad"] });
+    expect(facetsArgs(DEFAULT_FILTERS, ["senior"])).toMatchObject({ p_experience: ["years_3_5", "years_6_plus"] });
+    expect(facetsArgs({ ...DEFAULT_FILTERS, experience: [] }, profile.levels)).not.toHaveProperty("p_experience");
   });
 
   it("sends the person's picks, an empty list for none, and Remote as its special value", () => {
-    const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "  analyst ", families: [], levels: ["entry"], days: null, place: "Remote", sort: "newest" };
-    expect(rolesArgs(filters, 50)).toEqual({ p_families: [], p_levels: ["entry"], p_days: null, p_query: "analyst", p_place: "remote", p_sort: "newest", p_limit: 50, p_offset: 50 });
-    expect(facetsArgs(filters)).toEqual({ p_families: [], p_levels: ["entry"], p_days: null, p_query: "analyst", p_place: "remote" });
+    const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "  analyst ", families: [], experience: ["new_grad"], days: null, place: "Remote", sort: "newest" };
+    expect(rolesArgs(filters, 50, profile.levels)).toEqual({
+      p_families: [], p_levels: [], p_days: null, p_query: "analyst", p_place: "remote", p_experience: ["new_grad"], p_sort: "newest", p_limit: 50, p_offset: 50,
+    });
+    expect(facetsArgs(filters)).toEqual({ p_families: [], p_levels: [], p_days: null, p_query: "analyst", p_place: "remote", p_experience: ["new_grad"] });
   });
 
   it("adds the posting filters' parameters only when one is set", () => {
-    const filters: RoleFilters = { ...DEFAULT_FILTERS, hideYears: true, minSalary: 150000 };
-    expect(rolesArgs(filters, 0)).toMatchObject({ p_hide_years: true, p_min_salary: 150000 });
-    expect(facetsArgs(filters)).toMatchObject({ p_hide_years: true, p_min_salary: 150000 });
+    const filters: RoleFilters = { ...DEFAULT_FILTERS, minSalary: 150000 };
+    expect(rolesArgs(filters, 0)).toMatchObject({ p_min_salary: 150000 });
+    expect(facetsArgs(filters)).toMatchObject({ p_min_salary: 150000 });
     expect(Object.keys(facetsArgs(DEFAULT_FILTERS))).toEqual(["p_families", "p_levels", "p_days", "p_query", "p_place"]);
   });
 
-  it("asks to hide roles needing years for an intern or entry profile at its default, and not once it is off", () => {
-    expect(rolesArgs(DEFAULT_FILTERS, 0, profile.levels)).toMatchObject({ p_hide_years: true });
-    expect(facetsArgs(DEFAULT_FILTERS, profile.levels)).toMatchObject({ p_hide_years: true });
-    expect(facetsArgs({ ...DEFAULT_FILTERS, hideYears: false }, profile.levels)).not.toHaveProperty("p_hide_years");
-    expect(facetsArgs(DEFAULT_FILTERS, ["senior"])).not.toHaveProperty("p_hide_years");
+  it("never sends the old years parameters: Experience does their work", () => {
+    const args = facetsArgs(parse("years=hide&maxyears=3"), profile.levels);
+    expect(args).not.toHaveProperty("p_hide_years");
+    expect(args).not.toHaveProperty("p_max_years");
+    expect(args).toMatchObject({ p_experience: ["intern", "new_grad", "not_stated"] });
   });
 
   it("adds the requirement filters' parameters only when one is on", () => {
-    expect(facetsArgs({ ...DEFAULT_FILTERS, noCitizenship: true, maxYears: 3 })).toMatchObject({ p_no_citizenship: true, p_max_years: 3 });
+    expect(facetsArgs({ ...DEFAULT_FILTERS, noCitizenship: true })).toMatchObject({ p_no_citizenship: true });
     expect(rolesArgs({ ...DEFAULT_FILTERS, relocation: true }, 0)).toMatchObject({ p_relocation: true });
   });
 

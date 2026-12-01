@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ROLES_COPY, showRoles } from "@/lib/roles/copy";
 import { hiddenControls } from "@/lib/roles/landing";
-import { experiencePanel, kindPanel, levelPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
+import { experiencePanel, kindPanel, placePanel, postedPanel, postingToggles, salaryPanel, workRightsPanel, type ControlsProps } from "./FilterControls";
 import { ToggleChecks } from "./SignalPanels";
 
 /** On a phone, every filter in one sheet from the bottom of the screen (from `lg`, a box in the middle, behind Jobs'
@@ -37,11 +37,10 @@ export function FilterSheet({ label, pressed, total, ...props }: ControlsProps &
         {open && (
           <div className="flex flex-col gap-4 divide-y divide-hairline">
             {kindPanel(props, true, none)}
-            {!hidden.levels && <div className="pt-4">{levelPanel(props, true, none)}</div>}
+            {!hidden.experience && <div className="pt-4">{experiencePanel(props, true, none)}</div>}
             <div className="pt-4">{postedPanel(props, true, none, "roles-sheet-posted")}</div>
             {!hidden.place && <div className="pt-4">{placePanel(props, true, none, "roles-sheet-place")}</div>}
             <div className="pt-4">{workRightsPanel(props, true, none)}</div>
-            <div className="pt-4">{experiencePanel(props, true, none, "roles-sheet-experience")}</div>
             <div className="pt-4">{salaryPanel(props, true, none, "roles-sheet-salary")}</div>
             <div className="pt-4"><ToggleChecks {...postingToggles(props)} /></div>
             <div className="pt-4"><Button className="w-full" onClick={() => setOpen(false)}>{showRoles(total ?? null)}</Button></div>

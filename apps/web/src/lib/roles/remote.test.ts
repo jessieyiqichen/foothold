@@ -29,16 +29,16 @@ describe("loadRoles", () => {
   it("asks fh_roles with the filters and reads the rows and the count", async () => {
     const { db, calls } = fakeDb([row]);
     const result = await loadRoles(db, DEFAULT_FILTERS, 0);
-    expect(calls).toEqual([[ROLES_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 }]]);
+    expect(calls).toEqual([[ROLES_RPC, { p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 }]]);
     expect(result).toMatchObject({ ok: true, value: { total: 807 } });
   });
 
-  it("asks to hide roles needing years for an intern or entry profile, in the list and in the counts", async () => {
+  it("asks for the profile's levels as experience buckets, in the list and in the counts", async () => {
     const { db, calls } = fakeDb([row]);
     await loadRoles(db, DEFAULT_FILTERS, 0, ["entry"]);
     await loadFacets(db, DEFAULT_FILTERS, ["entry"]);
     expect(calls.map((call) => (call as [string, object])[1])).toEqual([
-      expect.objectContaining({ p_hide_years: true }), expect.objectContaining({ p_hide_years: true }),
+      expect.objectContaining({ p_levels: [], p_experience: ["new_grad"] }), expect.objectContaining({ p_levels: [], p_experience: ["new_grad"] }),
     ]);
   });
 
@@ -50,10 +50,10 @@ describe("loadRoles", () => {
 
 describe("loadFacets", () => {
   it("asks fh_roles_facets with the filters", async () => {
-    const { db, calls } = fakeDb([{ facet: "level", value: "entry", n: 4 }]);
+    const { db, calls } = fakeDb([{ facet: "experience", value: "new_grad", n: 4 }]);
     const result = await loadFacets(db, DEFAULT_FILTERS);
-    expect(calls).toEqual([[FACETS_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null }]]);
-    expect(result.ok && result.value.level.get("entry")).toBe(4);
+    expect(calls).toEqual([[FACETS_RPC, { p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null }]]);
+    expect(result.ok && result.value.experience.get("new_grad")).toBe(4);
   });
 
   it("is a failure, logged, that the page shows as no counts", async () => {
@@ -64,10 +64,10 @@ describe("loadFacets", () => {
 
 describe("loadLoosen: fh_roles_loosen, asked only when few roles fit", () => {
   it("asks with the same filters as the counts and reads one row per filter in force", async () => {
-    const { db, calls } = fakeDb([{ filter: "level", n: 863 }]);
-    const result = await loadLoosen(db, DEFAULT_FILTERS);
-    expect(calls).toEqual([[LOOSEN_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null }]]);
-    expect(result).toEqual({ ok: true, value: [{ filter: "level", n: 863 }] });
+    const { db, calls } = fakeDb([{ filter: "experience", n: 863 }]);
+    const result = await loadLoosen(db, DEFAULT_FILTERS, ["intern", "entry"]);
+    expect(calls).toEqual([[LOOSEN_RPC, { p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null, p_experience: ["intern", "new_grad"] }]]);
+    expect(result).toEqual({ ok: true, value: [{ filter: "experience", n: 863 }] });
   });
 
   it("is a failure, logged, that the page shows as a line, not as no reasons", async () => {
@@ -76,13 +76,12 @@ describe("loadLoosen: fh_roles_loosen, asked only when few roles fit", () => {
   });
 });
 
-describe("loadRequirementFacets: fh_requirement_facets, asked only when Work rights or Experience opens", () => {
+describe("loadRequirementFacets: fh_requirement_facets, asked only when Work rights opens", () => {
   it("asks with the same filters as the other counts and reads each option's count", async () => {
     const { db, calls } = fakeDb([{ facet: "req_opt_cpt", value: "true", n: 312 }, { facet: "req_max_years", value: "3", n: 80 }]);
     const result = await loadRequirementFacets(db, { ...DEFAULT_FILTERS, relocation: true });
-    expect(calls).toEqual([[REQUIREMENTS_RPC, { p_families: null, p_levels: null, p_days: 60, p_query: null, p_place: null, p_relocation: true }]]);
+    expect(calls).toEqual([[REQUIREMENTS_RPC, { p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null, p_relocation: true }]]);
     expect(result.ok && result.value.optCpt).toBe(312);
-    expect(result.ok && result.value.maxYears.get("3")).toBe(80);
   });
 
   it("is a failure, logged, that leaves the options without counts", async () => {

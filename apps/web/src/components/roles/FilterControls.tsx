@@ -1,14 +1,14 @@
 "use client";
 
-import { FAMILIES, LEVELS } from "@/lib/profile/roles";
+import { FAMILIES } from "@/lib/profile/roles";
+import { EXPERIENCE, EXPERIENCE_COPY } from "@/lib/roles/experience";
 import type { Facets } from "@/lib/roles/facets";
-import { effectiveFamilies, effectiveLevels, type ProfilePicks, type RoleFilters } from "@/lib/roles/filters";
+import { effectiveExperience, effectiveFamilies, type ProfilePicks, type RoleFilters } from "@/lib/roles/filters";
 import { ROLES_COPY } from "@/lib/roles/copy";
 import type { Preset } from "@/lib/roles/landing";
 import type { RequirementFacets } from "@/lib/roles/requirementFilters";
-import { effectiveHideYears, withHideYears } from "@/lib/roles/signalFilters";
 import { ChoicesPanel, DaysPanel, PlacePanel } from "./FilterPanels";
-import { ExperiencePanel, WorkRightsPanel } from "./RequirementPanels";
+import { WorkRightsPanel } from "./RequirementPanels";
 import { SalaryPanel, type PostingToggles } from "./SignalPanels";
 
 export interface ControlsProps {
@@ -18,7 +18,7 @@ export interface ControlsProps {
   onChange: (next: RoleFilters) => void;
   /** A landing page's locked filter (lib/roles/landing.ts): its control is hidden, it has no chip, Clear all keeps it. */
   preset?: Preset;
-  /** The counts beside Work rights and Experience, asked only when one opens; none for a signed-out visitor. */
+  /** The counts beside Work rights, asked only when it opens; none for a signed-out visitor. */
   requirementCounts?: () => Promise<RequirementFacets | null>;
 }
 
@@ -31,10 +31,12 @@ export function kindPanel({ filters, profile, facets, onChange }: ControlsProps,
   );
 }
 
-export function levelPanel({ filters, profile, facets, onChange }: ControlsProps, live: boolean, done: () => void) {
+/** Experience (user, 2026-11-30): five buckets from the years the posting asks for, or else the title, each with its
+ *  count; prefilled from the profile's levels. */
+export function experiencePanel({ filters, profile, facets, onChange }: ControlsProps, live: boolean, done: () => void) {
   return (
-    <ChoicesPanel legend={ROLES_COPY.level} caption={ROLES_COPY.levelCaption} options={LEVELS} picked={effectiveLevels(filters, profile)}
-      counts={facets?.level ?? null} live={live} onApply={(levels) => { onChange({ ...filters, levels }); done(); }} />
+    <ChoicesPanel legend={EXPERIENCE_COPY.name} caption={EXPERIENCE_COPY.caption} options={EXPERIENCE} picked={effectiveExperience(filters, profile)}
+      counts={facets?.experience ?? null} live={live} onApply={(experience) => { onChange({ ...filters, experience }); done(); }} />
   );
 }
 
@@ -55,25 +57,15 @@ export function workRightsPanel({ filters, requirementCounts, onChange }: Contro
   );
 }
 
-export function experiencePanel({ filters, requirementCounts, onChange }: ControlsProps, live: boolean, done: () => void, name: string) {
-  return (
-    <ExperiencePanel name={name} value={filters.maxYears} load={requirementCounts} live={live}
-      onApply={(maxYears) => { onChange({ ...filters, maxYears }); done(); }} />
-  );
-}
-
 export function salaryPanel({ filters, onChange }: ControlsProps, live: boolean, done: () => void, name: string) {
   return <SalaryPanel name={name} value={filters.minSalary} live={live} onApply={(minSalary) => { onChange({ ...filters, minSalary }); done(); }} />;
 }
 
-/** The three on-off filters: hide roles needing years (its default from the profile's level), equity, 401(k). */
-export function postingToggles({ filters, profile, onChange }: ControlsProps): PostingToggles {
+/** The two on-off filters: equity and 401(k). Hide roles needing years is part of Experience now. */
+export function postingToggles({ filters, onChange }: ControlsProps): PostingToggles {
   return {
-    hideYears: effectiveHideYears(filters, profile.levels),
-    yearsByDefault: filters.hideYears === null && effectiveHideYears(filters, profile.levels),
     equity: filters.equity,
     k401: filters.k401,
-    onYears: (on) => onChange(withHideYears(filters, profile.levels, on)),
     onEquity: (equity) => onChange({ ...filters, equity }),
     onK401: (k401) => onChange({ ...filters, k401 }),
   };

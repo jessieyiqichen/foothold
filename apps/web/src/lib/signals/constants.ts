@@ -5,8 +5,5 @@ export const MAX_QUOTE = 400;
 export const NEEDS_YEARS_MIN = 3;
 /** More years than this is not a sane requirement: the answer is read as malformed. */
 export const MAX_YEARS = 40;
-/** The levels that turn "Hide roles needing years of experience" on by default, and those that keep it off. */
-export const EARLY_LEVELS = ["intern", "entry"] as const;
-export const LATE_LEVELS = ["senior", "management"] as const;
 /** Signs written before an amount; any other currency is named by its code. */
 export const CURRENCY_SIGNS: Readonly<Record<string, string>> = { USD: "$", GBP: "£", EUR: "€" };

@@ -41,10 +41,10 @@ async function ask<T>(db: PublicDb, name: string, args: object, read: (data: unk
   }
 }
 
-/** The filters as fh_public_roles takes them: a kind of work or level left to the profile means none (there is no
- *  profile), and the order is always newest first. */
+/** The filters as fh_public_roles takes them: a kind of work or experience left to the profile means none (there is
+ *  no profile), and the order is always newest first. */
 export const publicRolesArgs = (filters: RoleFilters, offset: number) =>
-  ({ ...facetsArgs(filters), p_families: filters.families ?? [], p_levels: filters.levels ?? [], p_limit: ROLES_PAGE_SIZE, p_offset: offset });
+  ({ ...facetsArgs(filters), p_families: filters.families ?? [], p_limit: ROLES_PAGE_SIZE, p_offset: offset });
 
 /** A page of roles for a signed-out visitor, read and checked as on the signed-in list. A public row has no skills or
  *  score (those need a resume), so it is read with none. */
