@@ -69,9 +69,17 @@ const FROM_LEVEL: Record<string, readonly Experience[]> = {
   management: ["years_6_plus"],
 };
 
-/** The profile's levels as the filter's default picks, each once, in the filter's order. */
+/** Title levels as buckets, each once, in the filter's order (old links, a role's own level). */
 export const levelsToExperience = (levels: readonly string[]): Experience[] =>
   inOrder(new Set(levels.flatMap((level) => FROM_LEVEL[level] ?? [])));
+
+/** The profile's levels as the filter's default picks, with Not stated added whenever the profile names a level: a
+ *  posting that states neither years nor a level is not ruled out for anyone (user, 2026-12-01: "Yes, widen both";
+ *  the demo profile went from 138 roles to 337 on this alone). No levels on the profile: no filter. */
+export const profileExperience = (levels: readonly string[]): Experience[] => {
+  const picked = levelsToExperience(levels);
+  return picked.length > 0 ? inOrder(new Set<Experience>([...picked, "not_stated"])) : picked;
+};
 
 /** The old Up to N years: the buckets that never ask for more (roles that do not say stayed in). */
 const WITHIN_YEARS: Record<string, readonly Experience[]> = {

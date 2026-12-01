@@ -4,7 +4,8 @@ import { LOOSEN_BELOW, LOOSEN_COPY, loosenReport, readLoosen, shouldExplain } fr
 
 const profile = { families: ["product", "research"] as const, levels: ["intern", "entry"] as const };
 const picks = { families: [...profile.families], levels: [...profile.levels] };
-const filters: RoleFilters = { ...DEFAULT_FILTERS, visa: "not_citizens_only" };
+// A person who chose the last 60 days (any time is the default since 2026-12-01)
+const filters: RoleFilters = { ...DEFAULT_FILTERS, visa: "not_citizens_only", days: 60 };
 
 describe("readLoosen: fh_roles_loosen, one row per filter in force", () => {
   it("reads each filter and how many roles there are without it", () => {
@@ -40,7 +41,7 @@ describe("loosenReport: what holds roles back, yours and the companies', and one
   it("puts the person's own filters on their side, named with their current value, each with how many it holds back", () => {
     expect(report.yours).toEqual([
       { filter: "family", label: "Kind: Product +1", heldBack: 1240 },
-      { filter: "experience", label: "Experience: Internship +1", heldBack: 860 },
+      { filter: "experience", label: "Experience: Internship +2", heldBack: 860 },
       { filter: "days", label: "Posted: Last 60 days", heldBack: 410 },
     ]);
   });

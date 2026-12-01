@@ -3,10 +3,12 @@
 export const ROLES_RPC = "fh_roles";
 export const FACETS_RPC = "fh_roles_facets";
 export const ROLES_PAGE_SIZE = 50;
-/** The age choices, in days; null is Any time. 60 is the freshness rule's default (docs/architecture.md). */
+/** The age choices, in days; null is Any time. Any time is the default (user, 2026-12-01: "Yes, widen both"): a role
+ *  still on the company's board is open whatever its date, since the daily refresh closes the ones taken down, so a
+ *  60-day cut hid 16,849 open roles. */
 export const DAY_CHOICES = [7, 30, 60, null] as const;
 export type DayChoice = (typeof DAY_CHOICES)[number];
-export const DEFAULT_DAYS: DayChoice = 60;
+export const DEFAULT_DAYS: DayChoice = null;
 export const SORTS = ["fit", "newest"] as const;
 export type Sort = (typeof SORTS)[number];
 /** The one place the database matches specially, not as text. */

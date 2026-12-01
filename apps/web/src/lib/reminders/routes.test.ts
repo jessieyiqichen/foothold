@@ -31,8 +31,8 @@ describe("where the goals store is connected", () => {
     expect(existsSync(appPath("jobs/layout.tsx"))).toBe(false);
   });
 
-  it("sends the old /jobs page to Foothold's Jobs (user, 2026-11-30: redirect, not delete)", () => {
-    expect(app("jobs/page.tsx")).toMatch(/redirect\(MATCHES_PATH\)/);
+  it("sends the old /jobs page to Foothold's Jobs with its query (user, 2026-11-30: redirect, not delete; 2026-12-01: keep the filters)", () => {
+    expect(app("jobs/page.tsx")).toMatch(/redirect\(jobsRedirectHref\(await searchParams\)\)/);
   });
 
   it("keeps reminders planned on every page", () => {

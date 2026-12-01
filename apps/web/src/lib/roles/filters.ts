@@ -3,7 +3,7 @@
 // empty key (`kind=`) means no filter. Everything here is pure.
 import { FAMILIES, type Family, type Level } from "../profile/roles";
 import { DAY_CHOICES, DEFAULT_DAYS, MAX_TEXT, REMOTE_PLACE, ROLES_PAGE_SIZE, SORTS, type DayChoice, type Sort } from "./constants";
-import { experienceArgs, experienceLabel, levelsToExperience, parseExperience, writeExperience, type Experience } from "./experience";
+import { experienceArgs, experienceLabel, parseExperience, profileExperience, writeExperience, type Experience } from "./experience";
 import { DEFAULT_SIGNAL_FILTERS, parseSignalFilters, signalArgs, signalChips, signalNarrowing, writeSignalFilters, type SignalFilters } from "./signalFilters";
 import {
   DEFAULT_REQUIREMENT_FILTERS, parseRequirementFilters, requirementArgs, requirementChips, requirementNarrowing, workRightsOn, writeRequirementFilters,
@@ -80,7 +80,7 @@ export function filtersToQuery(filters: RoleFilters): string {
 
 export const effectiveFamilies = (filters: RoleFilters, profile: ProfilePicks): Family[] => [...(filters.families ?? profile.families)];
 export const effectiveExperience = (filters: RoleFilters, profile: ProfilePicks): Experience[] =>
-  [...(filters.experience ?? levelsToExperience(profile.levels))];
+  [...(filters.experience ?? profileExperience(profile.levels))];
 
 export function isFiltering(filters: RoleFilters, profile: ProfilePicks) {
   return {
@@ -150,7 +150,7 @@ const placeArg = (place: string): string | null => (place.trim() ? (isRemote(pla
  *  when the person has not changed it (the database never reads it from the profile). The posting filters' parameters
  *  are added only when on. */
 export function facetsArgs(filters: RoleFilters, levels: readonly string[] = NO_LEVELS) {
-  const experience = filters.experience ?? levelsToExperience(levels);
+  const experience = filters.experience ?? profileExperience(levels);
   return {
     p_families: filters.families, p_levels: [] as string[], p_days: filters.days,
     p_query: filters.query.trim() || null, p_place: placeArg(filters.place),

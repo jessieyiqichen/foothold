@@ -157,8 +157,8 @@ describe("lockedChips and lockedClearAll: the preset is not a filter a person ca
 describe("lockedNarrowing: the phone's Filters count leaves the preset out", () => {
   it("does not count the locked experience or the profile's picks it replaces", () => {
     expect(lockedNarrowing(lockedFilters({ ...DEFAULT_FILTERS, days: null }, INTERN), none, INTERN)).toBe(0);
-    // The profile's one kind of work and the default 60 days; its levels' three buckets do not apply here
-    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, INTERN), profile, INTERN)).toBe(2);
+    // The profile's one kind of work (any time is no filter); its levels' buckets do not apply here
+    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, INTERN), profile, INTERN)).toBe(1);
   });
 
   it("does not count the locked place, but counts the profile's experience on the remote page", () => {
