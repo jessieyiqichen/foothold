@@ -1,7 +1,8 @@
--- Foothold: one Experience filter on Jobs, part 1 of 2 (the list and its counts). NOT APPLIED: written on 2026-11-30
--- (experience-filter branch) for the lead to apply, then part 2 (20261201400100_foothold_experience_loosen.sql), then
--- the web deploy. These functions read the caller's own profile and serve signed-out visitors, so the files go to
--- `reviewer` first. Two files only to keep each under 400 lines; apply both, in order, in one go.
+-- Foothold: one Experience filter on Jobs, part 1 of 2 (the signed-in list and its counts). NOT APPLIED: written on
+-- 2026-11-30 (experience-filter branch) for the lead to apply, then part 2
+-- (20261201400100_foothold_experience_public_counts.sql: the signed-out list, the Work rights counts and the "why so
+-- few" counts), then the web deploy. These functions read the caller's own profile and serve signed-out visitors, so
+-- the files go to `reviewer` first. Two files only to keep each under 400 lines; apply both, in order, in one go.
 --
 -- The user's decision (2026-11-30): Level (read from the title) and Experience (the most years a posting asks for)
 -- become ONE multi-select Experience filter with five buckets, each with its count:
@@ -16,14 +17,17 @@
 -- the user's word (2026-11-30): of the senior titles that state years, 51% ask for 3-5 and 44% for 6+; of management
 -- titles, 71% ask for 6+.
 --
--- New parameter, appended last on fh_roles, fh_roles_facets, fh_public_roles (and in part 2 on fh_requirement_facets
+-- New parameter, appended last on fh_roles and fh_roles_facets (and in part 2 on fh_public_roles, fh_requirement_facets
 -- and fh_roles_loosen): p_experience text[] default null. Null or empty = off; unknown ids are dropped and a list of
 -- only unknown ids matches nothing (fh_experience_filter, like fh_roles_filter does for levels). It is NOT read from
 -- the profile: the new web app maps the profile's levels to buckets itself and always sends the list, plus p_levels
 -- '{}' so the title level no longer filters. The old app never sends p_experience, so for it nothing changes: every
 -- old parameter keeps its name, position, default and meaning (p_levels, p_hide_years, p_max_years). Both apps work
 -- during the switch. fh_roles_facets also returns a new facet 'experience' (the five counts, each ignoring the
--- Experience filter itself, as every facet ignores its own); the 'level' rows stay for the old app.
+-- Experience filter itself, as every facet ignores its own); the 'level' rows stay for the old app. A role (company and
+-- title) can have postings in two buckets, so the bucket counts cannot be added up for "Show N roles": a third facet,
+-- 'experience_any', counts each role once for every set of buckets, keyed by the set's bits in the filter's order
+-- (intern 1, new_grad 2, years_3_5 4, years_6_plus 8, not_stated 16; values '1' to '31'; review, 2026-11-30).
 --
 -- Computed, not stored. The bucket needs fh_postings.level and fh_posting_signals.years_min, two tables written by two
 -- workers (fh-roles relabels titles, fh-signals reads years), so a stored column would need triggers on both or
@@ -36,7 +40,7 @@
 -- linter will still list it under "function search path mutable", which is expected.
 --
 -- Everything else is copied unchanged from the live definitions (checked against 20261129300100 on 2026-11-30):
--- security invoker (fh_roles, fh_roles_facets) or definer (fh_public_roles), search_path, plan_cache_mode, grants.
+-- security invoker, search_path, plan_cache_mode, grants (authenticated only).
 --
 -- Rollback (before the web deploy, or after reverting it): drop the five new signatures (19, 16, 18, 16, 16 arguments),
 -- run the `create function` and grant statements of fh_roles, fh_roles_facets and fh_public_roles from
@@ -292,6 +296,14 @@ begin
   select 'experience'::text, b.exp, count(distinct (b.ck, b.tk))
   from base b where b.fam_ok and b.lvl_ok and b.day_ok group by b.exp
   union all
+  select 'experience_any'::text, m.mask::text, count(*)
+  from (
+    select bit_or(1 << (array_position(array['intern', 'new_grad', 'years_3_5', 'years_6_plus', 'not_stated'], b.exp) - 1)) as bits
+    from base b where b.fam_ok and b.lvl_ok and b.day_ok group by b.ck, b.tk
+  ) r
+  join generate_series(1, 31) as m(mask) on r.bits & m.mask <> 0
+  group by m.mask
+  union all
   select 'days'::text, d.v, count(distinct (b.ck, b.tk))
   from (values ('7', 7), ('30', 30), ('60', 60), ('any', null)) as d(v, days)
   join base b on b.fam_ok and b.lvl_ok and b.exp_ok
@@ -300,108 +312,3 @@ begin
 end $$;
 revoke all on function public.fh_roles_facets(text[], text[], integer, text, text, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer, text[]) from public, anon, authenticated, service_role;
 grant execute on function public.fh_roles_facets(text[], text[], integer, text, text, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer, text[]) to authenticated;
-
--- 3. Jobs for a signed-out visitor ---------------------------------------------------------------------------------------
-
-drop function public.fh_public_roles(text[], text[], integer, text, text, integer, integer, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer);
-
-create function public.fh_public_roles(
-  p_families text[] default '{}', p_levels text[] default '{}', p_days integer default 60, p_query text default null,
-  p_place text default null, p_limit integer default 50, p_offset integer default 0,
-  p_hide_years boolean default null, p_visa text default null, p_min_salary integer default null,
-  p_equity boolean default null, p_k401 boolean default null,
-  p_hide_no_sponsor boolean default null, p_opt_cpt boolean default null, p_no_citizenship boolean default null,
-  p_relocation boolean default null, p_max_years integer default null, p_experience text[] default null
-)
-returns table (
-  id bigint, title text, company_id bigint, company_name text, url text, locations text[], posted_at timestamptz,
-  family text, level text, total bigint, needs_years boolean, signals jsonb
-)
-language plpgsql stable security definer
-set search_path = ''
-set plan_cache_mode = 'force_custom_plan'
-as $$
-#variable_conflict use_column
-declare
-  v_families text[];
-  v_levels text[];
-  v_since timestamptz;
-  v_query text;
-  v_place text;
-  v_remote boolean;
-  v_hide boolean;
-  v_visa text;
-  v_min_salary integer;
-  v_equity boolean;
-  v_k401 boolean;
-  v_no_sponsor boolean;
-  v_opt_cpt boolean;
-  v_no_citizenship boolean;
-  v_relocation boolean;
-  v_max_years integer;
-  -- fh_experience_filter keeps at most the first 20 ids, like the families and levels below
-  v_experience text[] := public.fh_experience_filter(p_experience);
-begin
-  select r.families, r.levels, r.since, r.q_pattern, r.place_pattern, r.remote
-    into v_families, v_levels, v_since, v_query, v_place, v_remote
-  from public.fh_roles_filter((coalesce(p_families, '{}'))[1:20], (coalesce(p_levels, '{}'))[1:20], p_days, p_query, p_place) r;
-  -- No profile is read here: a null p_hide_years means off
-  select x.hide_years, x.visa, x.min_salary, x.equity, x.k401, x.hide_no_sponsor, x.opt_cpt, x.no_citizenship, x.relocation, x.max_years
-    into v_hide, v_visa, v_min_salary, v_equity, v_k401, v_no_sponsor, v_opt_cpt, v_no_citizenship, v_relocation, v_max_years
-  from public.fh_signals_filter(p_hide_years, left(p_visa, 100), p_min_salary, p_equity, p_k401, false,
-                               p_hide_no_sponsor, p_opt_cpt, p_no_citizenship, p_relocation, p_max_years) x;
-
-  return query
-  with picked as (
-    select p.id, p.title, p.company_id, p.company_name, p.url, p.location, p.posted_at, p.family, p.level,
-           coalesce(g.years_required and g.years_min >= 3, false) as needs_years,
-           coalesce(p.company_id::text, 'name:' || lower(p.company_name)) as company_key,
-           coalesce(lower(btrim(p.title)), 'id:' || p.id::text) as title_key
-    from public.fh_postings p
-    left join public.fh_posting_signals g on g.posting_id = p.id
-    where p.closed_at is null
-      and (v_since is null or p.posted_at >= v_since or (p.posted_at is null and p.source = 'hn'))
-      and (cardinality(v_families) = 0 or p.family = any (v_families))
-      and (cardinality(v_levels) = 0 or p.level = any (v_levels))
-      and (v_experience is null or public.fh_experience_bucket(p.level, g.years_min) = any (v_experience))
-      and (v_query is null or p.title ilike v_query escape '\' or p.company_name ilike v_query escape '\')
-      and (v_place is null or p.location ilike v_place escape '\')
-      and (not v_remote or p.location ~* 'remote|anywhere|distributed')
-      and (not v_hide or not coalesce(g.years_required and g.years_min >= 3, false))
-      and (v_visa is null or (v_visa = 'sponsors' and g.visa = 'sponsors')
-           or (v_visa = 'not_citizens_only' and g.visa is distinct from 'citizens_only'))
-      and (v_min_salary is null or (g.salary_currency = 'USD'
-           and coalesce(g.salary_max, g.salary_min) * (case when g.salary_period = 'hour' then 2080 else 1 end) >= v_min_salary))
-      and (not v_equity or coalesce(g.equity, false))
-      and (not v_k401 or coalesce(g.k401, false))
-      and (not v_no_sponsor or g.sponsorship is distinct from 'no')
-      and (not v_opt_cpt or g.opt_cpt is distinct from 'no')
-      and (not v_no_citizenship or g.citizenship is distinct from 'yes')
-      and (not v_relocation or g.relocation is distinct from 'no')
-      and (v_max_years is null or (v_max_years >= 0 and not coalesce(g.years_required and g.years_min > v_max_years, false)))
-  ),
-  ranked as (
-    select k.*, row_number() over (partition by k.company_key, k.title_key order by k.posted_at desc nulls last, k.id) as pick,
-           max(k.posted_at) over (partition by k.company_key, k.title_key) as newest,
-           array_agg(k.location) over (partition by k.company_key, k.title_key) as places
-    from picked k
-  ),
-  page as (
-    select r.id, r.title, r.company_id, r.company_name, r.url, r.places, r.newest, r.family, r.level, r.needs_years,
-           count(*) over () as total
-    from ranked r
-    where r.pick = 1
-    order by r.newest desc nulls last, r.id
-    limit least(greatest(coalesce(p_limit, 50), 1), 100)
-    offset least(greatest(coalesce(p_offset, 0), 0), 10000)
-  )
-  select pg.id, regexp_replace(pg.title, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '', 'g'), pg.company_id, pg.company_name, pg.url,
-         array(select distinct regexp_replace(l.place, '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '', 'g')
-               from unnest(pg.places) as l(place) where l.place is not null order by 1),
-         pg.newest, pg.family, pg.level, pg.total, pg.needs_years, public.fh_signals_json(g, true)
-  from page pg
-  left join public.fh_posting_signals g on g.posting_id = pg.id
-  order by pg.newest desc nulls last, pg.id;
-end $$;
-revoke all on function public.fh_public_roles(text[], text[], integer, text, text, integer, integer, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer, text[]) from public, anon, authenticated, service_role;
-grant execute on function public.fh_public_roles(text[], text[], integer, text, text, integer, integer, boolean, text, integer, boolean, boolean, boolean, boolean, boolean, boolean, integer, text[]) to anon, authenticated;

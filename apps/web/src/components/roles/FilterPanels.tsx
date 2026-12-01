@@ -29,13 +29,15 @@ interface ChoicesProps<T extends string> {
   picked: T[];
   counts: Map<string, number> | null;
   caption?: string;
+  /** Show N roles for the ticked values; without it, their counts added (right where each role has one value). */
+  totalOf?: (picked: T[]) => number | null;
   /** In the sheet: each tick applies at once. */
   live?: boolean;
   onApply: (picked: T[]) => void;
 }
 
 /** Kind of work and Level: real checkboxes with each option's count, picked here and applied with Show N roles. */
-export function ChoicesPanel<T extends string>({ legend, options, picked, counts, caption, live = false, onApply }: ChoicesProps<T>) {
+export function ChoicesPanel<T extends string>({ legend, options, picked, counts, caption, totalOf, live = false, onApply }: ChoicesProps<T>) {
   const [draft, setDraft] = useState<T[]>(picked);
   const shown = live ? picked : draft;
   const toggle = (id: T) => {
@@ -54,7 +56,7 @@ export function ChoicesPanel<T extends string>({ legend, options, picked, counts
           <span className="font-mono text-note text-muted tabular-nums">{count(counts?.get(id))}</span>
         </label>
       ))}
-      <Foot live={live} onClear={() => setDraft([])} onApply={() => onApply(draft)} total={counts ? pickedTotal(counts, draft) : null} />
+      <Foot live={live} onClear={() => setDraft([])} onApply={() => onApply(draft)} total={totalOf ? totalOf(draft) : counts ? pickedTotal(counts, draft) : null} />
     </fieldset>
   );
 }

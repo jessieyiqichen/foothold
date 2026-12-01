@@ -2,7 +2,7 @@
 
 import { FAMILIES } from "@/lib/profile/roles";
 import { EXPERIENCE, EXPERIENCE_COPY } from "@/lib/roles/experience";
-import type { Facets } from "@/lib/roles/facets";
+import { experienceTotal, type Facets } from "@/lib/roles/facets";
 import { effectiveExperience, effectiveFamilies, type ProfilePicks, type RoleFilters } from "@/lib/roles/filters";
 import { ROLES_COPY } from "@/lib/roles/copy";
 import type { Preset } from "@/lib/roles/landing";
@@ -36,7 +36,8 @@ export function kindPanel({ filters, profile, facets, onChange }: ControlsProps,
 export function experiencePanel({ filters, profile, facets, onChange }: ControlsProps, live: boolean, done: () => void) {
   return (
     <ChoicesPanel legend={EXPERIENCE_COPY.name} caption={EXPERIENCE_COPY.caption} options={EXPERIENCE} picked={effectiveExperience(filters, profile)}
-      counts={facets?.experience ?? null} live={live} onApply={(experience) => { onChange({ ...filters, experience }); done(); }} />
+      counts={facets?.experience ?? null} totalOf={(draft) => (facets ? experienceTotal(facets, draft) : null)}
+      live={live} onApply={(experience) => { onChange({ ...filters, experience }); done(); }} />
   );
 }
 
