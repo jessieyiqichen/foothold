@@ -1,0 +1,17 @@
+User-Agent: GPTBot
+Allow: /
+
+User-Agent: ClaudeBot
+Allow: /
+
+User-Agent: anthropic-ai
+Allow: /
+
+User-Agent: Claude-Web
+Allow: /
+
+User-Agent: *
+Allow: /
+Disallow: /reachability-test/
+
+Sitemap: https://retool.com/sitemap.xml

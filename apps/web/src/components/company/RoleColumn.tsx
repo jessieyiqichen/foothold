@@ -78,9 +78,12 @@ export function AsksSection({ id, state, quote, onRetry }: { id: string; state: 
   );
 }
 
+/** The posting's own text in a box that scrolls on its own past about 26 lines (user, 2026-11-30: some postings run
+ *  for pages), so the page around it stays put. Focusable, so the keyboard can scroll it too. */
 function FullText({ id, text, quote }: { id: string; text: string; quote: string | null }) {
   return (
-    <p id={id} className="border-l-2 border-hairline pl-3 text-body leading-6 break-words whitespace-pre-line text-ink">
+    <p id={id} tabIndex={0} aria-label={ROLE_PAGE_COPY.readFull}
+      className="max-h-[26rem] overflow-y-auto overscroll-contain border-2 border-hairline bg-page px-4 py-3 text-body leading-6 break-words whitespace-pre-line text-ink focus-visible:outline-3 focus-visible:outline-focus">
       {highlight(text, quote).map((piece, index) => (piece.marked
         ? <mark key={index} className="bg-danger-wash px-0.5 text-ink">{piece.text}</mark>
         : <span key={index}>{piece.text}</span>))}
