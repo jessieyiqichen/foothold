@@ -1,8 +1,9 @@
 // Finding a company's job board by web search, without visiting the company's site (the search task, search-run.ts):
 // one Brave query per company, its name in quotes limited to the hiring systems' board hosts, and the board name read
 // from each result's link (board-links.ts). Everything in a reply is a stranger's text. A board is taken only when it
-// is named like the company (chooseBoard) and its own result's title or description names the company as whole words
-// ("Linear" is not "LinearB"). Anything else is reported, never written.
+// is named like the company (chooseBoard, namedLike) and its own result's title names the company's full name as
+// whole words ("Linear" is not "LinearB"; a description that mentions it in passing does not count). Anything else is
+// reported, never written.
 // No Deno or Node imports.
 
 import { boardFromUrl, chooseBoard, type CountedRef } from "./board-links.ts";
@@ -66,7 +67,7 @@ export function boardFromSearch(reply: unknown, c: { name: string; domain: strin
     const ref = boardFromUrl(r.url);
     if (!ref) continue;
     all.push({ ...ref, count: 1 });
-    if (!mentions(r.title, c.name) && !mentions(r.description, c.name)) continue;
+    if (!mentions(r.title, c.name)) continue; // the full name, in the title (second review: a description can name it in passing)
     const key = `${ref.system}:${ref.slug.toLowerCase()}`;
     const seen = named.get(key);
     named.set(key, { ...ref, count: (seen?.count ?? 0) + 1 });

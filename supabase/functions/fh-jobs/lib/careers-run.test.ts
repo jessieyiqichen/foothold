@@ -23,6 +23,7 @@ function store(rows: Target[], taken: string[] = []) {
       return true;
     },
     handBack: async (id, previous) => { calls.push(`hand back ${id} to ${previous}`); },
+    releaseBoard: async (id, ats, slug) => { calls.push(`release ${id} ${ats}:${slug}`); },
     setBoard: async (c, ats, slug, jobs) => { calls.push(`set ${c.id} ${ats} ${slug} ${jobs}`); },
   };
   return { s, calls };
@@ -150,18 +151,31 @@ describe("runCareers, for real", () => {
     expect(db.calls).toEqual(["claim 2", "hand back 1 to null", "hand back 2 to 2026-09-01T00:00:00Z"]);
     expect(r.reasons).toEqual({ "not started": 2 });
   });
-  it("hands back a company whose roles could not be written", async () => {
+  it("releases the board and hands back a company whose roles could not be written, so it can be claimed again", async () => {
     const db = store([ACME]);
     const web = io(PAGES, { "ashby:acme": { raw: ashby(1), limited: false } });
     const r = await runCareers(db.s, { ...web.x, writeRoles: async () => { throw new Error("fh_postings: refused"); } }, { limit: 1, dry: false, offset: 0 });
-    expect(db.calls.at(-1)).toBe("hand back 1 to null");
+    expect(db.calls).toEqual(["claim 1", "taken? 1", "claim board 1", "release 1 ashby:acme", "hand back 1 to null"]);
     expect(r.errors).toEqual(["Acme: fh_postings: refused"]);
   });
+  it("releases the board when the company row could not be written either, and reports a failed release with the cause", async () => {
+    const db = store([ACME]);
+    db.s.setBoard = async () => { throw new Error("fh_companies: refused"); };
+    const web = io(PAGES, { "ashby:acme": { raw: ashby(1), limited: false } });
+    const r = await runCareers(db.s, web.x, { limit: 1, dry: false, offset: 0 });
+    expect(db.calls).toContain("release 1 ashby:acme");
+    expect(r.errors).toEqual(["Acme: fh_companies: refused"]);
+    const stuck = store([ACME]);
+    stuck.s.setBoard = async () => { throw new Error("fh_companies: refused"); };
+    stuck.s.releaseBoard = async () => { throw new Error("release refused"); };
+    const r2 = await runCareers(stuck.s, io(PAGES, { "ashby:acme": { raw: ashby(1), limited: false } }).x, { limit: 1, dry: false, offset: 0 });
+    expect(r2.errors).toEqual(["Acme: fh_companies: refused (and the board could not be released: release refused)"]);
+  });
   it("reads Workable boards, at most two a call; a third company is handed back for the next call", async () => {
-    const pages = { "https://a.io/": "https://apply.workable.com/a-co/", "https://b.io/": "https://apply.workable.com/b-co/", "https://c.io/": "https://apply.workable.com/c-co/" };
-    const db = store([target(1, "https://a.io", "A Co"), target(2, "https://b.io", "B Co"), target(3, "https://c.io", "C Co")]);
+    const pages = { "https://a.io/": "https://apply.workable.com/alpha/", "https://b.io/": "https://apply.workable.com/beta/", "https://c.io/": "https://apply.workable.com/gamma/" };
+    const db = store([target(1, "https://a.io", "Alpha"), target(2, "https://b.io", "Beta"), target(3, "https://c.io", "Gamma")]);
     const one = { raw: { jobs: [{ shortcode: "X1", title: "Engineer", url: "https://apply.workable.com/j/X1" }] }, limited: false };
-    const web = io(pages, { "workable:a-co": one, "workable:b-co": one, "workable:c-co": one });
+    const web = io(pages, { "workable:alpha": one, "workable:beta": one, "workable:gamma": one });
     const r = await runCareers(db.s, web.x, { limit: 3, dry: false, offset: 0 });
     expect(web.calls.filter((c) => c.startsWith("board"))).toHaveLength(2);
     expect(r.reasons).toEqual({ found: 2, "workable, next call": 1 });

@@ -23,6 +23,7 @@
 -- days ago; never-searched first, then hiring ones, then by id. Stamps them in the same statement and returns each
 -- one's previous stamp.
 --
+-- Rollback order: roll back this file BEFORE 20261201400000_foothold_careers_pages.sql (this one builds on it).
 -- Rollback: drop function public.fh_claim_search(integer); drop function public.fh_take_search(bigint);
 --           drop table public.fh_search_runs; alter table public.fh_companies drop column search_checked_at; and the
 --           check without 'search' (as in 20261201400000_foothold_careers_pages.sql), after deleting any fh_runs rows

@@ -70,6 +70,11 @@ export async function runBatch(
   return { results: run.results, errors: [...run.errors, ...cleanup] };
 }
 
+/** What a run row records as its error: every error of a real run joined (a Brave stop comes first), or null. A dry
+ *  run records nothing and so never fails; its errors are in its answer. */
+export const runFailure = (errors: string[], dry = false): string | null =>
+  !dry && errors.length > 0 ? errors.join(" | ").slice(0, 500) : null;
+
 const countBy = (keys: string[]) => keys.reduce<Record<string, number>>((m, k) => ({ ...m, [k]: (m[k] ?? 0) + 1 }), {});
 
 /** The call's answer. A dry run returns every company's result; a real one only the found ones. */

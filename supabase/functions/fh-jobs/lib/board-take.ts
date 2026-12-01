@@ -15,6 +15,8 @@ export interface BoardStore {
   boardTaken(id: number, ats: Ats, slug: string): Promise<boolean>;
   /** Sets the board on the company only if no other company has it, under a lock (fh_set_board_if_free). */
   claimBoard(id: number, ats: Ats, slug: string): Promise<boolean>;
+  /** Undoes claimBoard after a failed write: ats and ats_slug back to null, only if they are still this board. */
+  releaseBoard(id: number, ats: Ats, slug: string): Promise<void>;
   /** Records the board found: the same write board discovery makes (ats, ats_slug, ats_jobs, is_hiring). */
   setBoard(c: { id: number; name: string }, ats: Ats, slug: string, jobs: number): Promise<void>;
 }
@@ -50,7 +52,17 @@ export async function takeBoard(
   if (jobs.length === 0) return { miss: "board has no jobs" };
   if (dry) return { found: { system: d.system, slug: d.slug, jobs: jobs.length, where: d.where } };
   if (!(await db.claimBoard(t.id, d.system, d.slug))) return { miss: "board taken" };
-  const written = await io.writeRoles(t, d.system, d.slug, await io.withText(d.system, d.slug, jobs));
-  await db.setBoard(t, d.system, d.slug, written);
-  return { found: { system: d.system, slug: d.slug, jobs: written, where: d.where } };
+  try {
+    const written = await io.writeRoles(t, d.system, d.slug, await io.withText(d.system, d.slug, jobs));
+    await db.setBoard(t, d.system, d.slug, written);
+    return { found: { system: d.system, slug: d.slug, jobs: written, where: d.where } };
+  } catch (e) {
+    // Give the board back, so the company is claimed again next time (second review). Roles already upserted stay,
+    // keyed by board and job id, and are rewritten then.
+    const cause = e instanceof Error ? e.message : String(e);
+    try { await db.releaseBoard(t.id, d.system, d.slug); } catch (r) {
+      throw new Error(`${cause} (and the board could not be released: ${r instanceof Error ? r.message : String(r)})`);
+    }
+    throw e;
+  }
 }

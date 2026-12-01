@@ -38,6 +38,7 @@ import { pickLimit, pickOffset, readDry, readTask, type Task, TASKS } from "./li
 import { careersStore } from "./careers.ts";
 import { type CareersIo, runCareers } from "./lib/careers-run.ts";
 import { lookupWith } from "./lib/dns.ts";
+import { runFailure } from "./lib/batch.ts";
 import { searchStore } from "./search.ts";
 import { runSearch, type SearchIo } from "./lib/search-run.ts";
 import { braveSearch } from "./lib/brave.ts";
@@ -299,7 +300,7 @@ async function runTag(db: SupabaseClient, limit: number) {
  *  changed, so it is still recorded (../_shared/reply.ts). failure: the errors a task collected without throwing. */
 type Done = { written: number; did: boolean; out: Record<string, unknown>; failure: string | null };
 type Args = { board?: unknown; limit?: unknown; offset?: unknown };
-const failureOf = (errors: string[]) => (errors.length > 0 ? errors.join(" | ").slice(0, 500) : null);
+const failureOf = (errors: string[]) => runFailure(errors);
 
 async function runTask(db: SupabaseClient, task: Task, args: Args, dry: boolean): Promise<Done> {
   if (task === "vc") return { written: await importVcBoard(db, String(args.board ?? "")), did: false, out: { board: args.board }, failure: null };
@@ -324,13 +325,13 @@ async function runTask(db: SupabaseClient, task: Task, args: Args, dry: boolean)
       limit: pickLimit("careers", args.limit), dry, offset: dry ? pickOffset(args.offset) : 0,
     });
     // A dry run reports each company's errors in its answer and never fails: nothing is recorded either way.
-    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: dry ? null : failureOf(r.errors) };
+    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: runFailure(r.errors, dry) };
   }
   if (task === "search") {
     const r = await runSearch(searchStore(db, setBoard), searchIo(db), {
       limit: pickLimit("search", args.limit), dry, offset: dry ? pickOffset(args.offset) : 0,
     });
-    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: dry ? null : failureOf(r.errors) };
+    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: runFailure(r.errors, dry) };
   }
   const r = await runAts(db, pickLimit("ats", args.limit));
   return { written: r.written, did: r.claimed > 0, out: r, failure: failureOf(r.errors) };

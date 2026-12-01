@@ -128,6 +128,11 @@ describe("discover limits (review 2026-11-30)", () => {
     expect((await run(company("https://acme.ai"), f)).result).toEqual({ kind: "read", system: "lever", slug: "acme", where: "careers" });
     expect(calls).toEqual(["https://acme.ai/robots.txt", "https://www.acme.ai/robots.txt", "https://acme.ai/", "https://www.acme.ai/", "https://www.acme.ai/careers"]);
   });
+  it("skips the site when its robots.txt redirects to a job board (second review: fail closed, not a missing file)", async () => {
+    const { f, calls } = site({ "https://acme.ai/robots.txt": moved("https://jobs.lever.co/acme"), "https://acme.ai/": html("https://jobs.lever.co/acme") });
+    expect(await run(company("https://acme.ai"), f)).toEqual({ result: { kind: "none", reason: "robots" }, fetches: 1 });
+    expect(calls).toEqual(["https://acme.ai/robots.txt"]);
+  });
   it("stops when the new host's robots.txt shuts us out", async () => {
     const { f, calls } = site({
       "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": moved("https://www.acme.ai/"), "https://www.acme.ai/robots.txt": text("User-agent: *\nDisallow: /\n"),

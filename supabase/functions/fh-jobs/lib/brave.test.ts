@@ -16,10 +16,15 @@ describe("braveSearch", () => {
     expect((seen[0].init.headers as Record<string, string>)["X-Subscription-Token"]).toBe("k-123");
     expect(seen[0].init.signal).toBeInstanceOf(AbortSignal);
   });
-  it("says rate_limited on 429 and unavailable on any other failure, logging the status only", async () => {
+  it("says rate_limited on 429, refused on 401, 402 and 403, unavailable on 5xx, with the status; logs the status only", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    expect(await braveSearch("k", async () => new Response("", { status: 429 }))("q")).toEqual({ ok: false, reason: "rate_limited" });
-    expect(await braveSearch("k", async () => new Response("", { status: 401 }))("q")).toEqual({ ok: false, reason: "unavailable" });
+    expect(await braveSearch("k", async () => new Response("", { status: 429 }))("q")).toEqual({ ok: false, reason: "rate_limited", status: 429 });
+    for (const status of [401, 402, 403]) {
+      expect(await braveSearch("k", async () => new Response("", { status }))("q")).toEqual({ ok: false, reason: "refused", status });
+    }
+    for (const status of [500, 502, 503, 404]) {
+      expect(await braveSearch("k", async () => new Response("", { status }))("q")).toEqual({ ok: false, reason: "unavailable", status });
+    }
     expect(await braveSearch("k", async () => { throw new TypeError("network"); })("secret query")).toEqual({ ok: false, reason: "unavailable" });
     expect(await braveSearch("k", async () => new Response("not json"))("q")).toEqual({ ok: false, reason: "unavailable" });
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret query|k-123/);

@@ -29,6 +29,11 @@ export function boardStore(db: SupabaseClient, setBoard: SetBoard): BoardStore {
       if (error) throw new Error(`fh_set_board_if_free: ${error.message}`);
       return data === true;
     },
+    async releaseBoard(id, ats, slug) {
+      const { error } = await db.from("fh_companies").update({ ats: null, ats_slug: null })
+        .eq("id", id).eq("ats", ats).eq("ats_slug", slug);
+      if (error) throw new Error(`fh_companies (release board): ${error.message}`);
+    },
     setBoard: (c, ats, slug, jobs) => setBoard(db, c, ats, slug, jobs),
   };
 }

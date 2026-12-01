@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { Target } from "./batch";
+import { runFailure, type Target } from "./batch";
 import type { SearchAnswer } from "./brave";
 import { runSearch, type SearchIo, type SearchStore, type Take } from "./search-run";
 import type { Ats } from "./parse";
@@ -25,6 +25,7 @@ function store(rows: Target[], budget = 150, soon = 0) {
       return "ok";
     },
     handBack: async (id, previous) => { calls.push(`hand back ${id} to ${previous}`); },
+    releaseBoard: async (id, ats, slug) => { calls.push(`release ${id} ${ats}:${slug}`); },
     boardTaken: async () => false,
     claimBoard: async (id) => { calls.push(`claim board ${id}`); return true; },
     setBoard: async (c, ats, slug, jobs) => { calls.push(`set ${c.id} ${ats} ${slug} ${jobs}`); },
@@ -87,12 +88,30 @@ describe("runSearch", () => {
     expect(db.calls).toEqual(["claim 3", "take 1", "take 2", "hand back 2 to 2026-09-01T00:00:00Z", "hand back 3 to null"]);
     expect(r.reasons).toEqual({ "no board found": 1, "daily budget": 2 });
   });
-  it("hands back a company whose search failed, and reports a 429 apart", async () => {
+  it.each([
+    [{ ok: false, reason: "rate_limited", status: 429 } as SearchAnswer, "search limited (429)", /429/],
+    [{ ok: false, reason: "refused", status: 402 } as SearchAnswer, "search refused (402)", /402/],
+    [{ ok: false, reason: "refused", status: 401 } as SearchAnswer, "search refused (401)", /401/],
+    [{ ok: false, reason: "unavailable", status: 503 } as SearchAnswer, "search failed (503)", /503/],
+  ])("stops the batch at the first Brave failure (%o): no more searches or budget, the rest handed back, the run failed", async (answer, reason, inError) => {
+    const db = store([target(1, "Alpha"), target(2, "Beta"), target(3, "Gamma")]);
+    const web = io({ '"Alpha"': answer });
+    const r = await runSearch(db.s, web.x, { limit: 3, dry: false, offset: 0 });
+    expect(web.calls.filter((c) => c.startsWith("search"))).toEqual(['search "Alpha"']);
+    expect(db.calls.filter((c) => c.startsWith("take"))).toEqual(["take 1"]);
+    expect(r.reasons).toEqual({ [reason]: 1, "search stopped": 2 });
+    expect(db.calls.filter((c) => c.startsWith("hand back"))).toEqual(["hand back 1 to null", "hand back 2 to null", "hand back 3 to null"]);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatch(inError);
+    expect(runFailure(r.errors)).toMatch(inError); // the run row is recorded as failed
+  });
+  it("a dry run stops the same way and says why in its errors", async () => {
     const db = store([target(1, "Alpha"), target(2, "Beta")]);
-    const web = io({ '"Alpha"': { ok: false, reason: "rate_limited" }, '"Beta"': { ok: false, reason: "unavailable" } });
-    const r = await runSearch(db.s, web.x, { limit: 2, dry: false, offset: 0 });
-    expect(r.reasons).toEqual({ "search limited (429)": 1, "search failed": 1 });
-    expect(db.calls.filter((c) => c.startsWith("hand back"))).toHaveLength(2);
+    const r = await runSearch(db.s, io({ '"Alpha"': { ok: false, reason: "refused", status: 403 } }).x, { limit: 2, dry: true, offset: 0 });
+    expect(r.reasons).toEqual({ "search refused (403)": 1, "search stopped": 1 });
+    expect(r.errors[0]).toMatch(/403/);
+    expect(runFailure(r.errors, true)).toBeNull(); // a dry run records nothing
+    expect(db.calls.some((c) => c.startsWith("hand back"))).toBe(false);
   });
   it("never writes an unnamed board, and spends no search on a name with nothing to search", async () => {
     const reply = { web: { results: [{ url: "https://jobs.lever.co/stripe", title: "Stripe jobs", description: "" }] } };

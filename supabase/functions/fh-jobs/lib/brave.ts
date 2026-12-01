@@ -6,7 +6,8 @@ export const BRAVE_ENDPOINT = "https://api.search.brave.com/res/v1/web/search";
 const RESULTS = 20;
 const TIMEOUT_MS = 10_000;
 
-export type SearchAnswer = { ok: true; reply: unknown } | { ok: false; reason: "rate_limited" | "unavailable" };
+/** A failure: 429 (rate_limited), 401, 402 or 403 (refused: key, plan or credit), anything else (unavailable). */
+export type SearchAnswer = { ok: true; reply: unknown } | { ok: false; reason: "rate_limited" | "refused" | "unavailable"; status?: number };
 export type Search = (query: string) => Promise<SearchAnswer>;
 
 export function braveSearch(apiKey: string, fetcher: (url: string, init: RequestInit) => Promise<Response>): Search {
@@ -18,7 +19,8 @@ export function braveSearch(apiKey: string, fetcher: (url: string, init: Request
       });
       if (!res.ok) {
         console.error(`Foothold board search: Brave answered ${res.status}`);
-        return { ok: false, reason: res.status === 429 ? "rate_limited" : "unavailable" };
+        const reason = res.status === 429 ? "rate_limited" : [401, 402, 403].includes(res.status) ? "refused" : "unavailable";
+        return { ok: false, reason, status: res.status };
       }
       return { ok: true, reply: await res.json() };
     } catch (cause) {

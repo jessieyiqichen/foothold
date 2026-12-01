@@ -62,6 +62,8 @@ async function robotsOf(s: Session, url: URL): Promise<Robots | Stop> {
   const known = s.robots.get(url.hostname);
   if (known) return known;
   const r = await fetchSite(new URL("/robots.txt", url.origin), s.f, { ...s.opts, anyType: true, maxBytes: ROBOTS_BYTES_MAX, sameHost: false });
+  // A robots.txt that redirects to a job board (or anything that is not a page) is not a missing file: skip the site
+  if (r.kind === "board" || r.kind === "moved") return { kind: "stop", reason: "robots" };
   const gone = r.kind === "fail" && r.status !== undefined && r.status >= 400 && r.status < 500;
   if (r.kind === "fail" && !gone) return { kind: "stop", reason: missOf(r, "no site answer") };
   const robots = parseRobots(r.kind === "page" ? r.body : null);

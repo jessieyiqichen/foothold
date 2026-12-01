@@ -18,6 +18,11 @@ describe("the board search migration", () => {
     expect(sql.split("\n").slice(0, 5).join("\n")).toMatch(/NOT APPLIED/);
     expect(name > "20261201400000_foothold_careers_pages.sql").toBe(true);
   });
+  it("says in both headers that this file is rolled back before the careers migration", () => {
+    expect(sql).toMatch(/Rollback order: roll back this file BEFORE 20261201400000_foothold_careers_pages\.sql/);
+    const careers = readFileSync(new URL("20261201400000_foothold_careers_pages.sql", dir), "utf8");
+    expect(careers).toMatch(/Rollback order: roll back 20261201400100_foothold_board_search\.sql FIRST/);
+  });
   it("adds the search stamp and lets the worker record a search run, keeping every earlier source", () => {
     expect(code).toMatch(/alter table public\.fh_companies add column if not exists search_checked_at timestamptz;/);
     expect(earlier()).toContain("careers");

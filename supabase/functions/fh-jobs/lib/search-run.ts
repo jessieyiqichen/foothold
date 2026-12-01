@@ -37,7 +37,14 @@ export interface SearchIo extends BoardIo {
   sleep(ms: number): Promise<void>;
 }
 
-interface State { last: number; spent: boolean; quota: { workable: number } }
+/** stopped: why the batch stopped searching (a Brave failure), else null; it becomes the run's error. */
+interface State { last: number; spent: boolean; stopped: string | null; quota: { workable: number } }
+
+/** A Brave failure as a company's reason: 429, refused (401, 402, 403: key, plan or credit) or failed (5xx, network). */
+function failed(answer: { reason: "rate_limited" | "refused" | "unavailable"; status?: number }): string {
+  const status = answer.status ? ` (${answer.status})` : "";
+  return answer.reason === "rate_limited" ? "search limited (429)" : answer.reason === "refused" ? `search refused${status}` : `search failed${status}`;
+}
 
 /** Asks the database for one search, waiting out the gap since the last one (and once more if it says too soon). */
 async function spend(t: Target, db: SearchStore, io: SearchIo, state: State): Promise<Take> {
@@ -57,22 +64,28 @@ async function searchOne(t: Target, dry: boolean, db: SearchStore, io: SearchIo,
   const base: CompanyResult = { id: t.id, name: t.name, website: t.website, fetches: 0 };
   const query = searchQuery(t.name);
   if (!query) return { ...base, reason: "no name to search" };
+  if (state.stopped) return { ...base, reason: "search stopped", retry: true };
   if (state.spent) return { ...base, reason: "daily budget", retry: true };
   const take = await spend(t, db, io, state);
   if (take !== "ok") return { ...base, reason: take, retry: true };
   const answer = await io.search(query);
   const searched = { ...base, fetches: 1 };
-  if (!answer.ok) return { ...searched, reason: answer.reason === "rate_limited" ? "search limited (429)" : "search failed", retry: true };
+  if (!answer.ok) {
+    // Any Brave failure stops the batch: no more searches, no more budget spent, the rest handed back (second review)
+    state.stopped = `Brave stopped the search: ${failed(answer)}`;
+    return { ...searched, reason: failed(answer), retry: true };
+  }
   return resultFor(t, searched, boardFromSearch(answer.reply, t), dry, db, io, state.quota);
 }
 
 /** Runs the task over `limit` companies, one search at a time. */
 export async function runSearch(db: SearchStore, io: SearchIo, o: { limit: number; dry: boolean; offset: number }) {
   const targets = o.dry ? await db.sample(o.limit, o.offset) : await db.claim(o.limit);
-  const state: State = { last: 0, spent: false, quota: { workable: WORKABLE_PER_CALL } };
+  const state: State = { last: 0, spent: false, stopped: null, quota: { workable: WORKABLE_PER_CALL } };
   const run = await runBatch(
     targets, { dry: o.dry, atOnce: 1, startBefore: Date.now() + START_BEFORE_MS },
     (t) => searchOne(t, o.dry, db, io, state), (id, previous) => db.handBack(id, previous),
   );
-  return summarize(targets, run, o.dry);
+  // A stop is the run's error, so a real run is recorded as failed and shows (index.ts failureOf)
+  return summarize(targets, state.stopped ? { ...run, errors: [state.stopped, ...run.errors] } : run, o.dry);
 }

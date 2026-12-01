@@ -1,15 +1,38 @@
 {
-  "_note": "Constructed in the shape of Brave's web search reply (web.results[].title/url/description, <strong> marks in descriptions, as apps/web/src/lib/alumni tests use). Not a saved reply: this agent has no Brave key.",
+  "_note": "Constructed, not saved: this agent has no Brave key. Shaped after Brave's documented web search reply (type, query, web.results[] with title, url, description, profile, meta_url, language, family_friendly, age; <strong> marks in descriptions, as the alumni tests in apps/web/src/lib/alumni use). The LinearB result is the second review's failing case (2026-11-30).",
   "type": "search",
-  "query": { "original": "\"Linear\" (site:jobs.ashbyhq.com OR site:boards.greenhouse.io)" },
+  "query": { "original": "\"Linear\" (site:jobs.ashbyhq.com OR site:jobs.lever.co)", "more_results_available": false },
+  "mixed": { "type": "mixed", "main": [{ "type": "web", "index": 0, "all": false }] },
   "web": {
     "type": "search",
+    "family_friendly": true,
     "results": [
-      { "title": "Linear Jobs", "url": "https://jobs.ashbyhq.com/linear", "description": "Open roles at <strong>Linear</strong>. Linear is a purpose-built tool for planning and building products.", "age": "2 days ago" },
-      { "title": "Senior Software Engineer @ Linear", "url": "https://jobs.ashbyhq.com/linear/6dd5500a-4bd4-4f57-ba09-7b07acefecf4", "description": "Join <strong>Linear</strong> as a Senior Software Engineer." },
-      { "title": "Jobs at Linear Health", "url": "https://boards.greenhouse.io/linearhealth", "description": "Linear Health is hiring." },
-      { "title": "Careers", "url": "https://jobs.lever.co/linearb", "description": "LinearB open positions." },
-      { "title": "Not a board", "url": "https://linear.app/careers", "description": "Linear careers." }
+      {
+        "title": "Linear Jobs", "url": "https://jobs.ashbyhq.com/linear", "is_source_local": false, "is_source_both": false,
+        "description": "Open roles at <strong>Linear</strong>. Linear is a purpose-built tool for planning and building products.",
+        "profile": { "name": "Ashby", "url": "https://jobs.ashbyhq.com/linear", "long_name": "jobs.ashbyhq.com", "img": "" },
+        "language": "en", "family_friendly": true, "type": "search_result", "subtype": "generic",
+        "meta_url": { "scheme": "https", "netloc": "jobs.ashbyhq.com", "hostname": "jobs.ashbyhq.com", "favicon": "", "path": "› linear" },
+        "age": "2 days ago"
+      },
+      {
+        "title": "Senior Software Engineer @ Linear", "url": "https://jobs.ashbyhq.com/linear/6dd5500a-4bd4-4f57-ba09-7b07acefecf4",
+        "description": "Join <strong>Linear</strong> as a Senior Software Engineer.", "language": "en", "type": "search_result",
+        "meta_url": { "scheme": "https", "netloc": "jobs.ashbyhq.com", "hostname": "jobs.ashbyhq.com", "favicon": "", "path": "› linear › 6dd5500a" }
+      },
+      {
+        "title": "Jobs at Linear Health", "url": "https://boards.greenhouse.io/linearhealth", "description": "Linear Health is hiring.",
+        "language": "en", "type": "search_result",
+        "meta_url": { "scheme": "https", "netloc": "boards.greenhouse.io", "hostname": "boards.greenhouse.io", "favicon": "", "path": "› linearhealth" }
+      },
+      {
+        "title": "LinearB - Senior Backend Engineer", "url": "https://jobs.lever.co/linearb/0b6f1c2e-0000-4000-8000-000000000001",
+        "description": "Experience with Jira or <strong>Linear</strong> is a plus.", "language": "en", "type": "search_result",
+        "meta_url": { "scheme": "https", "netloc": "jobs.lever.co", "hostname": "jobs.lever.co", "favicon": "", "path": "› linearb" }
+      },
+      {
+        "title": "Not a board", "url": "https://linear.app/careers", "description": "Linear careers.", "language": "en", "type": "search_result"
+      }
     ]
   }
 }

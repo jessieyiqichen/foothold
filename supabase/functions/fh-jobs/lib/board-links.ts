@@ -140,16 +140,42 @@ export type Choice =
   | { kind: "several"; count: number }
   | { kind: "none" };
 
-const squash = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-/** A board name that looks like the company's: equal to, or containing, its name, domain label or slug. */
-function namedLike(slug: string, c: { name: string; domain: string | null; slug: string | null }): boolean {
-  const s = squash(slug);
-  const names = [squash(c.name), squash(c.domain?.split(".")[0]), squash(c.slug)].filter((n) => n.length >= 3);
-  return names.some((n) => s === n || s.includes(n) || (s.length >= 3 && n.includes(s)));
+/** Legal suffixes dropped from a name or a board name, as a last word. */
+const LEGAL = new Set(["inc", "llc", "ltd", "corp", "co"]);
+/** The only words a board name may add before or after the company's name (second review, 2026-11-30). */
+const PREFIXES = ["get", "join", "try", "use", "with", "hey"];
+const SUFFIXES = ["hq", "ai", "app", "labs", "jobs", "careers", "team", "inc", "io", "co", "tech", "health", "bio"];
+
+/** Lower case, alphanumerics only, without a trailing legal suffix word; and whether one was dropped. */
+function normal(s: string | null | undefined): { core: string; legal: boolean } {
+  const words = (s ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const legal = words.length > 1 && LEGAL.has(words[words.length - 1]);
+  return { core: (legal ? words.slice(0, -1) : words).join(""), legal };
 }
 
-const namedExactly = (slug: string, c: { name: string; domain: string | null; slug: string | null }) =>
-  [squash(c.name), squash(c.domain?.split(".")[0]), squash(c.slug)].some((n) => n.length >= 2 && n === squash(slug));
+/** Whether a board name is the company's name: equal once normalized, or the name with one prefix and/or one suffix
+ *  from the fixed lists. Never a part of the name, never the name inside a longer word ("linearb", "scale" for
+ *  "Scale AI", "lab" for "Labelbox"). A name that carried a legal suffix may not swap it for another ("Open Co" is not
+ *  "openai"). The company's name only: its domain or listing slug is not evidence that a board is its own. */
+export function namedLike(slug: string, c: { name: string; domain: string | null; slug: string | null }): boolean {
+  const name = normal(c.name);
+  const s = normal(slug).core;
+  if (name.core.length < 2 || s.length < 2) return false;
+  if (s === name.core) return true;
+  const fronts = ["", ...PREFIXES.filter((p) => s.startsWith(p))];
+  return fronts.some((p) => {
+    const rest = s.slice(p.length);
+    if (!rest.startsWith(name.core)) return false;
+    const tail = rest.slice(name.core.length);
+    return tail === "" ? p !== "" : !name.legal && SUFFIXES.includes(tail);
+  });
+}
+
+/** The board name equal to the company's name, once normalized: the tie-break among several named boards. */
+const namedExactly = (slug: string, c: { name: string }) => {
+  const n = normal(c.name).core;
+  return n.length >= 2 && n === normal(slug).core;
+};
 
 /** Which found board to take: only a readable board named like the company, and only when exactly one is (review,
  *  2026-11-30: a page can link a customer's, a partner's or a portfolio company's board). A readable board not named

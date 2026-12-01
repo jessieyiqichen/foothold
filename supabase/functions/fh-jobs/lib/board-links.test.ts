@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { boardFromUrl, boardsInHtml, chooseBoard, likeExactly, READ_SYSTEMS } from "./board-links";
+import { boardFromUrl, boardsInHtml, chooseBoard, likeExactly, namedLike, READ_SYSTEMS } from "./board-links";
 import { ATS_ORDER } from "./parse";
 
 // Pages saved 2026-11-30 with the worker's User-Agent, after reading each site's robots.txt, cut to a few rows:
@@ -130,11 +130,44 @@ describe("boardsInHtml", () => {
   });
 });
 
+describe("namedLike (second review, 2026-11-30)", () => {
+  const like = (name: string, slug: string) => namedLike(slug, { name, domain: null, slug: null });
+  it("rejects the reviewer's four wrong boards", () => {
+    expect(like("Linear", "linearb")).toBe(false);
+    expect(like("Scale AI", "scale")).toBe(false);
+    expect(like("Open Co", "openai")).toBe(false);
+    expect(like("Labelbox", "lab")).toBe(false);
+  });
+  it("takes the true ones", () => {
+    expect(like("Linear", "linear")).toBe(true);
+    expect(like("Notion", "notionhq")).toBe(true);
+    expect(like("Ramp", "ramp")).toBe(true);
+    expect(like("Mercury", "mercury")).toBe(true);
+  });
+  it("allows one prefix and/or one suffix from fixed lists, and nothing else around the name", () => {
+    for (const s of ["getacme", "joinacme", "tryacme", "useacme", "withacme", "heyacme", "acme-ai", "AcmeHQ", "acmelabs", "acme_jobs",
+      "acmecareers", "acmeteam", "acmeio", "acmetech", "acmehealth", "acmebio", "acmeapp", "useacmehq"]) expect(like("Acme", s), s).toBe(true);
+    for (const s of ["acmerobotics", "myacme", "acmeai2", "getgetacme", "acmehqhq", "acm", "cme", "xacme", "acmex"]) expect(like("Acme", s), s).toBe(false);
+  });
+  it("drops legal suffixes on both sides, and a name that had one may not swap it for another suffix", () => {
+    expect(like("Acme, Inc.", "acme")).toBe(true);
+    expect(like("Acme LLC", "acme-llc")).toBe(true);
+    expect(like("Acme Corp", "getacme")).toBe(true);
+    expect(like("Acme Ltd", "acmehq")).toBe(false);
+    expect(like("Scale AI", "scaleai")).toBe(true);
+  });
+  it("never takes a name shorter than two characters, or a board name that is only part of it", () => {
+    expect(like("A", "a")).toBe(false);
+    expect(like("", "acme")).toBe(false);
+    expect(like("Acme Robotics", "acme")).toBe(false);
+  });
+});
+
 describe("chooseBoard", () => {
-  const company = { name: "Acme Robotics", domain: "acme.ai", slug: "acme-robotics" };
+  const company = { name: "Acme", domain: "acme.ai", slug: "acme" };
   it("takes the one board the worker reads when it is named like the company", () => {
-    expect(chooseBoard([{ system: "lever", slug: "acmeco", count: 1 }], company)).toEqual({ kind: "read", system: "lever", slug: "acmeco" });
-    expect(chooseBoard([{ system: "ashby", slug: "AcmeRobotics", count: 1 }], company)).toEqual({ kind: "read", system: "ashby", slug: "AcmeRobotics" });
+    expect(chooseBoard([{ system: "lever", slug: "acmehq", count: 1 }], company)).toEqual({ kind: "read", system: "lever", slug: "acmehq" });
+    expect(chooseBoard([{ system: "ashby", slug: "Acme", count: 1 }], company)).toEqual({ kind: "read", system: "ashby", slug: "Acme" });
   });
   it("never takes a board not named like the company, even the only one: it is named for a person to look at", () => {
     expect(chooseBoard([{ system: "greenhouse", slug: "stripe", count: 4 }], company)).toEqual({ kind: "unnamed", system: "greenhouse", slug: "stripe" });
@@ -148,7 +181,7 @@ describe("chooseBoard", () => {
   it("among several readable boards takes the one named like the company, and refuses when two are", () => {
     const refs = [{ system: "greenhouse" as const, slug: "partnerco", count: 5 }, { system: "ashby" as const, slug: "acme", count: 1 }];
     expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acme" });
-    const twins = [{ system: "greenhouse" as const, slug: "acme", count: 5 }, { system: "lever" as const, slug: "acme-robotics", count: 1 }];
+    const twins = [{ system: "greenhouse" as const, slug: "acme", count: 5 }, { system: "lever" as const, slug: "ACME", count: 1 }];
     expect(chooseBoard(twins, company)).toEqual({ kind: "several", count: 2 });
     const health = [{ system: "greenhouse" as const, slug: "linearhealth", count: 3 }, { system: "ashby" as const, slug: "linear", count: 1 }];
     expect(chooseBoard(health, { name: "Linear", domain: "linear.app", slug: null })).toEqual({ kind: "read", system: "ashby", slug: "linear" });

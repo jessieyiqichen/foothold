@@ -56,6 +56,16 @@ describe("boardFromSearch", () => {
   it("takes Linear's Ashby board: named like Linear, and its result names Linear", () => {
     expect(boardFromSearch(reply, linear)).toEqual({ kind: "read", system: "ashby", slug: "linear", where: "search" });
   });
+  it("never takes the reviewer's LinearB result for Linear (named in its description only, board name linearb)", () => {
+    const only = { web: { results: [reply.web.results[3]] } };
+    expect(boardFromSearch(only, linear)).toEqual({ kind: "unnamed", system: "lever", slug: "linearb", where: "search" });
+  });
+  it("needs the full name in the result's title: a description naming the company is not enough", () => {
+    const r = { web: { results: [{ url: "https://jobs.ashbyhq.com/linear", title: "Careers", description: "Linear is hiring." }] } };
+    expect(boardFromSearch(r, linear)).toEqual({ kind: "unnamed", system: "ashby", slug: "linear", where: "search" });
+    const scale = { web: { results: [{ url: "https://jobs.ashbyhq.com/scaleai", title: "Scale jobs", description: "Scale AI" }] } };
+    expect(boardFromSearch(scale, { name: "Scale AI", domain: null, slug: null })).toMatchObject({ kind: "unnamed" });
+  });
   it("never takes a board whose result does not name the company", () => {
     const r = { web: { results: [{ url: "https://jobs.lever.co/acme", title: "Careers", description: "Open positions." }] } };
     expect(boardFromSearch(r, { name: "Acme", domain: null, slug: null })).toEqual({ kind: "unnamed", system: "lever", slug: "acme", where: "search" });
