@@ -10,6 +10,11 @@
 //   {"task":"hn-companies"}        links HN posts with no company to the company with their domain, or creates one
 //                                  (source 'hn') only for a domain that is the company's own name; then runs people.
 //                                  A repeat with nothing to link writes nothing, not even a run row
+//   {"task":"careers","limit":10}  takes companies (at most 25) with a website and no board found by guessing, finds
+//                                  the board their own site links to (robots.txt, home page, one careers page), reads
+//                                  it and writes its roles as "ats" does. With "dry":true (and an optional "offset") it
+//                                  reads a plain sample and writes nothing at all, not even a run row (careers.ts,
+//                                  lib/careers-run.ts)
 // Only company lists come from the VC boards; the roles always come from the company's own board.
 // It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
 // own, so every call must carry the worker key (header x-fh-worker-key, checked against the Vault; ../_shared/workerKey.ts)
@@ -23,7 +28,9 @@ import {
 } from "./lib/parse.ts";
 import { runHnCompanies, runPeople } from "./hn.ts";
 import { settleLimited } from "./lib/pool.ts";
-import { pickLimit, readTask } from "./lib/request.ts";
+import { pickLimit, pickOffset, readDry, readTask, type Task } from "./lib/request.ts";
+import { careersStore } from "./careers.ts";
+import { type CareersIo, runCareers } from "./lib/careers-run.ts";
 import { reply } from "../_shared/reply.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 import { labelled, listedCount, listedIds, planRefresh, type StoredRole } from "./lib/refresh.ts";
@@ -150,10 +157,14 @@ async function checkCompany(db: SupabaseClient, c: Claimed): Promise<number> {
   }
   if (!found) return 0;
   const written = await writeRoles(db, c, found.ats, found.slug, found.jobs);
-  const { error } = await db.from("fh_companies")
-    .update({ ats: found.ats, ats_slug: found.slug, ats_jobs: written, is_hiring: true }).eq("id", c.id);
-  if (error) throw new Error(`fh_companies (${c.name}): ${error.message}`);
+  await setBoard(db, c, found.ats, found.slug, written);
   return written;
+}
+
+/** Records the board found for a company: the write board discovery and the careers task share. */
+async function setBoard(db: SupabaseClient, c: { id: number; name: string }, ats: Ats, slug: string, jobs: number): Promise<void> {
+  const { error } = await db.from("fh_companies").update({ ats, ats_slug: slug, ats_jobs: jobs, is_hiring: true }).eq("id", c.id);
+  if (error) throw new Error(`fh_companies (${c.name}): ${error.message}`);
 }
 
 /** Upserts a board's roles for one company. A role found on its board is open, so closed_at is written null. Each
@@ -173,6 +184,12 @@ async function writeRoles(db: SupabaseClient, c: { id: number; name: string }, a
   }
   return rows.length;
 }
+
+/** What the careers task reads and writes with: the same board reads and role writes as board discovery. */
+const careersIo = (db: SupabaseClient): CareersIo => ({
+  userAgent: USER_AGENT, fetch: (url, init) => fetch(url, init), getBoard, withText,
+  writeRoles: (c, ats, slug, jobs) => writeRoles(db, c, ats, slug, jobs),
+});
 
 /** SHA-256 of a text's UTF-8 bytes, in hex: the same value fh_stored_roles computes in the database. */
 async function sha256Hex(text: string): Promise<string> {
@@ -253,6 +270,41 @@ async function runTag(db: SupabaseClient, limit: number) {
   return { tagged: rows.length, version: SKILLS_VERSION };
 }
 
+/** What one call did. written: rows it wrote or changed. did: it claimed companies or ran people though no row
+ *  changed, so it is still recorded (../_shared/reply.ts). failure: the errors a task collected without throwing. */
+type Done = { written: number; did: boolean; out: Record<string, unknown>; failure: string | null };
+type Args = { board?: unknown; limit?: unknown; offset?: unknown };
+const failureOf = (errors: string[]) => (errors.length > 0 ? errors.join(" | ").slice(0, 500) : null);
+
+async function runTask(db: SupabaseClient, task: Task, args: Args, dry: boolean): Promise<Done> {
+  if (task === "vc") return { written: await importVcBoard(db, String(args.board ?? "")), did: false, out: { board: args.board }, failure: null };
+  if (task === "tag") {
+    const r = await runTag(db, pickLimit("tag", args.limit));
+    return { written: r.tagged, did: false, out: r, failure: null };
+  }
+  if (task === "refresh") {
+    const r = await runRefresh(db, pickLimit("refresh", args.limit));
+    return { written: r.written + r.reopened + r.closed, did: r.claimed > 0, out: r, failure: failureOf(r.errors) };
+  }
+  if (task === "hn-companies") {
+    const r = await runHnCompanies(db);
+    return { written: r.linked + r.created + r.people.people, did: false, out: r, failure: null };
+  }
+  if (task === "people") {
+    const r = await runPeople(db);
+    return { written: r.people, did: !r.skipped, out: r, failure: null }; // its last run tells the next call whether anything changed (hn.ts)
+  }
+  if (task === "careers") {
+    const r = await runCareers(careersStore(db, setBoard), careersIo(db), {
+      limit: pickLimit("careers", args.limit), dry, offset: dry ? pickOffset(args.offset) : 0,
+    });
+    // A dry run reports each company's errors in its answer and never fails: nothing is recorded either way.
+    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: dry ? null : failureOf(r.errors) };
+  }
+  const r = await runAts(db, pickLimit("ats", args.limit));
+  return { written: r.written, did: r.claimed > 0, out: r, failure: failureOf(r.errors) };
+}
+
 Deno.serve(async (req) => {
   if (!SUPABASE_URL || !SECRET_KEY) return json({ ok: false, error: "missing Supabase settings" }, 500);
   const db = createClient(SUPABASE_URL, SECRET_KEY, { auth: { persistSession: false } });
@@ -260,51 +312,22 @@ Deno.serve(async (req) => {
   let body: unknown;
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   const task = readTask(body);
-  if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people" or "hn-companies"' }, 400);
-  const args = body as { board?: unknown; limit?: unknown };
+  if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people", "hn-companies" or "careers"' }, 400);
+  const args = body as Args;
+  const dry = task === "careers" && readDry(body); // a dry run writes nothing, not even its run row
 
   const started = new Date();
-  let out: Record<string, unknown> = {};
-  let written = 0; // rows this call wrote or changed
-  let did = false; // it claimed companies or ran people though no row changed: still recorded (../_shared/reply.ts)
-  let failure: string | null = null;
+  let done: Done = { written: 0, did: false, out: {}, failure: null };
   try {
-    if (task === "vc") {
-      written = await importVcBoard(db, String(args.board ?? ""));
-      out = { board: args.board };
-    } else if (task === "tag") {
-      const r = await runTag(db, pickLimit("tag", args.limit));
-      written = r.tagged;
-      out = r;
-    } else if (task === "refresh") {
-      const r = await runRefresh(db, pickLimit("refresh", args.limit));
-      written = r.written + r.reopened + r.closed;
-      did = r.claimed > 0;
-      out = r;
-      if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
-    } else if (task === "hn-companies") {
-      const r = await runHnCompanies(db);
-      written = r.linked + r.created + r.people.people;
-      out = r;
-    } else if (task === "people") {
-      const r = await runPeople(db);
-      written = r.people;
-      did = !r.skipped; // its last run is what tells the next call whether anything changed (hn.ts)
-      out = r;
-    } else {
-      const r = await runAts(db, pickLimit("ats", args.limit));
-      written = r.written;
-      did = r.claimed > 0;
-      out = r;
-      if (r.errors.length > 0) failure = r.errors.join(" | ").slice(0, 500);
-    }
+    done = await runTask(db, task, args, dry);
   } catch (e) {
-    failure = (e instanceof Error ? e.message : String(e)).slice(0, 500);
+    done = { ...done, failure: (e instanceof Error ? e.message : String(e)).slice(0, 500) };
   }
+  const { written, did, out, failure } = done;
   const finished = new Date();
   const ok = failure === null;
   const r = reply({ task, ok, written, out, ms: finished.getTime() - started.getTime(), did });
-  const { error: runError } = r.record ? await db.from("fh_runs").insert({
+  const { error: runError } = r.record && !dry ? await db.from("fh_runs").insert({
     source: task, started_at: started.toISOString(), finished_at: finished.toISOString(), ok, rows_written: written, error: failure,
   }) : { error: null };
   // The full result, with the database's own wording, goes to the function log only.
