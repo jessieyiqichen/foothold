@@ -65,6 +65,10 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
   const open = () => {
     setDrafting(true);
     setAlumniAsk((n) => (n === 0 ? 1 : n));
+    // The box opens here, not after the render: the first time, starting the draft opens the "agree" box, and a box
+    // opened before its parent ends up under it, unseen, with every later press of Write a draft doing nothing
+    // (user, 2026-12-01: "write draft点了之后没有反应")
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
     // The key says "Write my first message", so the writing starts with it (it asks to agree first, the first time)
     draft.current?.startIfEmpty();
   };
