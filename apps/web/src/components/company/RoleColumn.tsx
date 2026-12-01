@@ -25,12 +25,12 @@ const SECTION = "flex flex-col gap-3 border-t border-hairline pt-4";
 
 /** The top of the left column (user, 2026-11-23): a small company line, the role's title, the pay in one line, then up
  *  to three quiet chips. With no open role, the company's name leads instead. */
-export function RoleHeader({ card, role, location, titleId }: { card: CompanyCard; role: CardRole | null; location: string | null; titleId: string }) {
+export function RoleHeader({ card, role, location, titleId, back = true }: { card: CompanyCard; role: CardRole | null; location: string | null; titleId: string; back?: boolean }) {
   const pay = salaryHeadline(role?.signals);
   const chips = role ? roleChips(location, role.level) : [];
   return (
     <header className="flex flex-col gap-2">
-      <BackLink />
+      {back && <BackLink />}
       {role && <p className="text-secondary font-bold text-ink">{card.name}</p>}
       <h1 id={titleId} className="text-title font-black tracking-[-0.03em] break-words text-ink">{role ? roleTitle(role) : card.name}</h1>
       {pay && <p className="text-item font-bold text-ink">{pay}</p>}

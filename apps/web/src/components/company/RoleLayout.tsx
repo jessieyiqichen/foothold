@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
  *  header, card, about the company, at a glance, what they ask for, more roles, ask your AI. From `lg` two columns:
  *  the header and then the rest on the left; the action card with "About" right under it on the right (user,
  *  2026-11-30). "Ask your AI" sits under the other roles, where the company's questions were. Each part renders once. */
-export function RoleLayout({ labelledBy, header, card, glance, asks, roles, ask, about }: {
+export function RoleLayout({ labelledBy, header, card, glance, asks, roles, ask, about, pane = false }: {
+  /** Beside the Jobs list: one column at every width, in the phone's order (user, 2026-11-30). */
+  pane?: boolean;
   labelledBy: string;
   header: ReactNode;
   card: ReactNode;
@@ -14,6 +16,19 @@ export function RoleLayout({ labelledBy, header, card, glance, asks, roles, ask,
   ask: ReactNode;
   about: ReactNode;
 }) {
+  if (pane) {
+    return (
+      <article aria-labelledby={labelledBy} className="flex w-full flex-col gap-6">
+        {header}
+        {card}
+        {about}
+        {glance}
+        {asks}
+        {roles}
+        {ask}
+      </article>
+    );
+  }
   return (
     <article
       aria-labelledby={labelledBy}

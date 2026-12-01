@@ -31,13 +31,14 @@ import type { GraduationCheck } from "@/lib/company/fit";
 /** One company's page (`/companies/[id]` about its best role, or `/roles/[id]` about that role): Today, All roles and Saved all lead
  *  here, and saving and writing happen here (user, 2026-11-21). Since 2026-11-23 the chosen role leads, with an
  *  action card beside it: is it a fit, the first message about that role, and reaching out. */
-export function CompanyScreen({ by, askedRole }: { by: CompanyBy; askedRole: string | null }) {
+/** `pane`: shown beside the Jobs list on a wide screen (user, 2026-11-30): one column, no Back link. */
+export function CompanyScreen({ by, askedRole, pane = false }: { by: CompanyBy; askedRole: string | null; pane?: boolean }) {
   const { userId } = useSessionDb();
   // A new mode (signing in or out on this page) starts the page afresh, so one mode's data never shows in the other
-  return <CompanyBody key={userId ? "mine" : "public"} by={by} askedRole={askedRole} />;
+  return <CompanyBody key={userId ? "mine" : "public"} by={by} askedRole={askedRole} pane={pane} />;
 }
 
-function CompanyBody({ by, askedRole }: { by: CompanyBy; askedRole: string | null }) {
+function CompanyBody({ by, askedRole, pane }: { by: CompanyBy; askedRole: string | null; pane: boolean }) {
   const { isLoaded, userId, withDb } = useSessionDb();
   const mode = userId ? "mine" : "public";
   const { state, busy, error, retry, setDecision } = useCompany(by, withDb, isLoaded, mode);
@@ -45,9 +46,9 @@ function CompanyBody({ by, askedRole }: { by: CompanyBy; askedRole: string | nul
   if (state.kind === "loading") return <p className="font-mono text-note text-muted">{COMPANY_COPY.loading}</p>;
   if (state.kind === "failed") return <Failed message={state.message} onRetry={retry} />;
   if (state.kind === "missing") return <Missing byRole={"role" in by} postingUrl={state.postingUrl} />;
-  if (mode === "public") return <PublicCompanyView page={state.page} askedRole={askedRole} withDb={withDb} />;
+  if (mode === "public") return <PublicCompanyView page={state.page} askedRole={askedRole} withDb={withDb} pane={pane} />;
   return (
-    <CompanyView page={state.page} askedRole={askedRole} busy={busy} error={error} onDecide={setDecision} userId={userId} withDb={withDb} />
+    <CompanyView page={state.page} askedRole={askedRole} busy={busy} error={error} onDecide={setDecision} userId={userId} withDb={withDb} pane={pane} />
   );
 }
 
@@ -59,13 +60,14 @@ interface ViewProps {
   onDecide: Parameters<typeof CompanyActions>[0]["onDecide"];
   userId: string | null;
   withDb: ReturnType<typeof useSessionDb>["withDb"];
+  pane: boolean;
 }
 
 /** The page in two columns from `lg` (user, 2026-11-23, after Clera's role page, in Tape & Tile): the role leads on
  *  the left with what the posting says at a glance, what it asks for and the company's other roles; the action card
  *  on the right, sticky, with the company's facts under it. One page is one role: the role asked for, else the best
  *  fit; another role is another page. */
-function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }: ViewProps) {
+function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb, pane }: ViewProps) {
   const { card } = page;
   const role = card.roles.find((r) => r.id === startingRole(card.roles, askedRole, page.bestRole)) ?? null;
   const { state: posting, retry } = usePosting(role?.id ?? null, withDb);
@@ -86,8 +88,9 @@ function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }:
   }) : [];
   return (
     <RoleLayout
+      pane={pane}
       labelledBy={id("title")}
-      header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
+      header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} back={!pane} />}
       card={<ActionCard page={page} role={role} warnings={warnings} fitsNote={graduation?.state === "fits" ? graduation.label : null} checks={checks} busy={busy} error={error} onDecide={onDecide} userId={userId} withDb={withDb} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
       asks={role && <AsksSection key={role.id} id={id("asks")} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}
@@ -101,7 +104,7 @@ function CompanyView({ page, askedRole, busy, error, onDecide, userId, withDb }:
 /** A company page for a signed-out visitor (user, 2026-11-21; this layout 2026-11-23): the role, what its posting says
  *  at a glance and what it asks for (read through fh_public_posting since 2026-11-24), the company's facts and every
  *  open role are open; the card asks them to sign in for why it fits and the first message, which brings them back. */
-function PublicCompanyView({ page, askedRole, withDb }: { page: CompanyPage; askedRole: string | null; withDb: ViewProps["withDb"] }) {
+function PublicCompanyView({ page, askedRole, withDb, pane }: { page: CompanyPage; askedRole: string | null; withDb: ViewProps["withDb"]; pane: boolean }) {
   const { card } = page;
   const role = card.roles.find((r) => r.id === startingRole(card.roles, askedRole, null)) ?? null;
   const { state: posting, retry } = usePosting(role?.id ?? null, withDb, "public");
@@ -112,8 +115,9 @@ function PublicCompanyView({ page, askedRole, withDb }: { page: CompanyPage; ask
   const location = posting.kind === "ready" ? posting.posting?.location ?? null : null;
   return (
     <RoleLayout
+      pane={pane}
       labelledBy={id("title")}
-      header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} />}
+      header={<RoleHeader card={card} role={role} location={location} titleId={id("title")} back={!pane} />}
       card={<LockedActionCard card={card} />}
       glance={cells.length > 0 && <GlanceSection id={id("glance")} cells={cells} />}
       asks={role && <AsksSection key={role.id} id={id("asks")} state={posting} quote={warnings[0]?.quote ?? null} onRetry={retry} />}

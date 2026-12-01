@@ -17,18 +17,10 @@ export const MATCHES_COPY = {
   toProfile: "Add your resume",
 
   posting: "Posting",
-  /** The Pay column of a read posting that gives no pay; the column name already says what is missing. */
-  payNotStated: "Not stated",
-  /** The Pay column of a posting Foothold has not read yet (new today): nothing is claimed about it. */
-  payNotRead: "Not read yet",
   newTab: "(opens in a new tab)",
   showingMore: "Loading more…",
   moreFailed: "More matches didn't load, check your connection and try again",
 };
-
-/** The column names of the Jobs table (user, 2026-11-30, from a reference table): on a phone each becomes the small
- *  label in front of its value. */
-export const JOBS_COLUMNS = { role: "Role", kind: "Kind of work", location: "Location", pay: "Pay" };
 
 /** The lines that report a problem, for the style check. */
 export const MATCHES_ERRORS = [MATCHES_COPY.loadFailed, MATCHES_COPY.moreFailed];

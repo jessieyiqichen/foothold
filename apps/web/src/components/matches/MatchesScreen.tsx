@@ -30,7 +30,7 @@ import { START_PATH } from "@/lib/start/constants";
 import { MATCHES_PATH } from "@/lib/matches/constants";
 import { LANDING_COPY, landingById, type LandingId, type LandingPage } from "@/lib/roles/landing";
 import { LandingLinks } from "./LandingLinks";
-import { JobsHeader, MatchRow } from "./MatchRow";
+import { JobsList } from "./JobsList";
 import { WhyFew } from "@/components/roles/WhyFew";
 import { shouldExplain } from "@/lib/roles/loosen";
 
@@ -94,16 +94,14 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
           {ready.page.matches.length === 0 && mode === "public" && (
             <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
-          {ready.page.matches.length > 0 && <JobsHeader />}
-          <ul className="flex flex-col">{ready.page.matches.map((match) => <MatchRow key={match.id} match={match} />)}</ul>
-          {hasMore({ asked: ready.asked, total: ready.page.total }) && (
+          <JobsList matches={ready.page.matches} footer={hasMore({ asked: ready.asked, total: ready.page.total }) && (
             <div className="flex flex-col items-start gap-2 pt-2">
               {more === "failed" && <p role="alert" className="font-bold text-danger">{MATCHES_COPY.moreFailed}</p>}
               <Button variant="secondary" onClick={showMore} disabled={more === "loading"}>
                 {more === "loading" ? MATCHES_COPY.showingMore : showMoreLabel(ready.page.total, ready.asked)}
               </Button>
             </div>
-          )}
+          )} />
         </section>
       )}
     </>
