@@ -8,6 +8,7 @@ export const DRAFT_COPY = {
   writing: "Writing a draft from your resume and this company…",
   subject: "Subject",
   body: "Message",
+  bodyWaiting: "Your message shows here once it is written",
   copy: "Copy",
   copied: "Copied, paste it into your own email",
   copyFailed: "Couldn't copy, select the text and copy it yourself",

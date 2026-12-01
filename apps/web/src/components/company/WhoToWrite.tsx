@@ -25,6 +25,9 @@ interface WhoToWriteProps {
   /** Connections' result cards (user, 2026-12-01: "没找到的时候卡片很小，找到之后突然变大"): smaller rows, and the
    *  same height while searching, after finding people and after finding nobody, so the card never jumps. */
   compact?: boolean;
+  /** The draft box (user, 2026-12-01): full-size rows and three waiting rows while searching. No room is kept after
+   *  the answer (a kept gap with nobody found looked empty); the box puts this block last, so nothing is under it. */
+  steady?: boolean;
 }
 
 /** The compact block's height: a heading, a line of words, a group title, three people and the note under them,
@@ -35,7 +38,7 @@ const COMPACT_HEIGHT = "min-h-[15.5rem]";
 /** "Who to write to" beside the draft (user, 2026-11-29, option C): searched when the person starts their first
  *  message, once per company while the tab is open. Alumni from their schools first; when there are none, people on
  *  the role's team, said to be not alumni. Every name is a web search result, said to be unchecked. */
-export function WhoToWrite({ companyId, companyName, family, ask, onFound, compact = false }: WhoToWriteProps) {
+export function WhoToWrite({ companyId, companyName, family, ask, onFound, compact = false, steady = false }: WhoToWriteProps) {
   const [retry, setRetry] = useState(0);
   const [answer, setAnswer] = useState<{ key: string; value: Answer } | null>(null);
   const key = `${companyId}:${ask}:${retry}`;
@@ -59,9 +62,9 @@ export function WhoToWrite({ companyId, companyName, family, ask, onFound, compa
     <section aria-label={ALUMNI_COPY.title} className={`flex flex-col gap-2 border-t border-hairline pt-3 ${compact ? COMPACT_HEIGHT : ""}`}>
       <p className="font-mono text-note text-muted">{ALUMNI_COPY.title}</p>
       {!current && <p role="status" className="font-mono text-note text-muted">{ALUMNI_COPY.searching}</p>}
-      {!current && compact && (
+      {!current && (compact || steady) && (
         <div aria-hidden="true" className="flex flex-col gap-2 pt-1">
-          {[0, 1, 2].map((n) => <div key={n} className="h-8 animate-pulse bg-wash" />)}
+          {[0, 1, 2].map((n) => <div key={n} className={`animate-pulse bg-wash motion-reduce:animate-none ${compact ? "h-8" : "h-12"}`} />)}
         </div>
       )}
       {current?.kind === "failed" && (

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { OutLink } from "@/components/cards/CardParts";
-import { DraftPanel } from "@/components/cards/DraftPanel";
+import { DraftPanel, type DraftHandle } from "@/components/cards/DraftPanel";
 import { SignInKey } from "@/components/public/SignInPrompt";
 import { Button } from "@/components/ui/Button";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -42,7 +42,8 @@ interface ActionCardProps {
 
 /** "Reach out to {company}", as the mockup (user, 2026-11-23): why it fits in a line, one primary key, how it works
  *  (user, 2026-11-30: no small print, so no How it works and no similar-roles line). The key opens the first message,
- *  who to contact and the decision keys in a box over the page (user, 2026-11-30); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
+ *  who to contact and the decision keys in a box over the page (user, 2026-11-30), a box of one size whose parts keep
+ *  their places while the draft and the alumni arrive (user, 2026-12-01); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
  *  key can say "Open your draft" when one is saved (drafts are kept one per company). */
 export function ActionCard({ page, role, warnings, fitsNote = null, checks = [], busy, error, onDecide, userId, withDb }: ActionCardProps) {
   const { card } = page;
@@ -51,6 +52,7 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
   const [saved, setSaved] = useState(false);
   const openKey = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const draft = useRef<DraftHandle>(null);
   // The alumni search starts the first time the person opens their first message (option C), not on page load
   const [alumniAsk, setAlumniAsk] = useState(0);
   const [peopleFound, setPeopleFound] = useState(false);
@@ -63,6 +65,8 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
   const open = () => {
     setDrafting(true);
     setAlumniAsk((n) => (n === 0 ? 1 : n));
+    // The key says "Write my first message", so the writing starts with it (it asks to agree first, the first time)
+    draft.current?.startIfEmpty();
   };
   // The browser's dialog sends focus back to the key that opened it when it closes
   const close = () => setDrafting(false);
@@ -76,20 +80,22 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
       {/* The first message in its own box over the page (user, 2026-11-30), so it has room beside the Jobs list too.
           Its contents stay mounted while it is closed, so a saved draft is kept and the key can say Open your draft. */}
       <dialog ref={dialog} onClose={close} aria-labelledby={`${id}-draft-title`}
-        className="m-auto max-h-[90dvh] w-[min(94vw,46rem)] overflow-y-auto border-2 border-ink bg-surface p-0 text-ink shadow-[-14px_22px_30px_-12px_rgb(10_10_40/0.6)] backdrop:bg-ink/60">
+        className="m-auto h-[min(90dvh,52rem)] w-[min(94vw,46rem)] overflow-y-auto border-2 border-ink bg-surface p-0 text-ink shadow-[-14px_22px_30px_-12px_rgb(10_10_40/0.6)] backdrop:bg-ink/60">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b-2 border-ink bg-surface px-6 py-4">
           <h2 id={`${id}-draft-title`} className="text-section font-extrabold tracking-[-0.02em]">{reachOutLine(card.name)}</h2>
           <Button variant="secondary" onClick={close}>{ROLE_PAGE_COPY.closeDraft}</Button>
         </div>
         <div className="flex flex-col gap-3 px-6 py-5">
           <DraftPanel
-            companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved}
+            companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved} handle={draft}
             onSent={asksSent(page.decision) ? () => onDecide("reached_out") : undefined}
             note={role ? aboutLine(roleTitle(role)) : COMPANY_COPY.noRoleChosen}
           />
-          <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} />
-          <ContactRow card={card} peopleFound={peopleFound} />
+          {/* The decision keys sit under the draft and the people come last: that block grows when the search
+              answers, and nothing is under it to be pushed (user, 2026-12-01) */}
           <CompanyActions decision={page.decision} busy={busy} error={error} onDecide={onDecide} quiet />
+          <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} steady />
+          <ContactRow card={card} peopleFound={peopleFound} />
         </div>
       </dialog>
     </aside>
