@@ -16,6 +16,10 @@ export const TAG_FACT = `${TAG} bg-wash text-ink`;
 /** A status (Saved, Reached out): green, the word says which. */
 export const TAG_STATUS = `${TAG} bg-tile-green text-tile-off`;
 
+/** A key that stays pressed while it is on (the Tracker's stage filter): a thin frame at
+ *  rest, ink when pressed. Put aria-pressed on it. */
+export const KEY_TOGGLE = "min-h-9 border border-ink px-2 text-secondary text-ink hover:bg-wash aria-pressed:bg-ink aria-pressed:text-surface focus-visible:outline-3 focus-visible:outline-focus";
+
 /** A card or row that opens as a whole: put on the container, with PRESSABLE_LINK on its name's link. The name turns
  *  cobalt under the pointer; keys inside sit above the link with PRESSABLE_KEYS. */
 export const PRESSABLE = "group relative has-[a[data-whole]:focus-visible]:outline-3 has-[a[data-whole]:focus-visible]:outline-offset-2 has-[a[data-whole]:focus-visible]:outline-focus";

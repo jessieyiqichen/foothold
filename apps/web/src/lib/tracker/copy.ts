@@ -15,6 +15,8 @@ export const TRACKER_PAGE_COPY = {
   closeIt: "Close it",
   closeWhy: "Why it closed",
   remindLater: "Remind me in 7 days",
+  /** Opens Connections on the company: who to write to there (user, 2026-12-01). */
+  findPeople: "Find people",
   writing: "Writing a follow-up…",
   followUpTitle: "Follow-up",
   followUpNote: "A short second note, written from your first message; it counts as one of today's drafts",

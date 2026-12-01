@@ -1,58 +1,47 @@
-// Connections' lists (user, 2026-12-01): the companies a person cares about, their Tracker first, then today's
-// five, each with what Foothold already holds about who to write to there. Read from the same fh_saved and fh_today
-// answers the Tracker and Today pages use: no new query and nothing stored. Pure.
+// Connections' companies (user, 2026-12-01): many companies as tiles, the person picks the ones where they want to
+// find alumni, and each company opened shows who they could write to there. This file holds the company opened as a
+// card, the Tracker stages the tiles show, and the company a link asks for. Pure.
+import { TRACKER_STAGES, type Stage } from "../cards/constants";
 import type { CompanyCard, SavedCard } from "../cards/types";
 import { companyHref } from "../company/constants";
+import type { CompanyPage } from "../company/types";
 import type { Family } from "../profile/roles";
-import type { Result } from "../profile/types";
 import { stageLabel } from "../tracker/stages";
 
 export interface ConnectionCompany {
   card: CompanyCard;
-  /** The tracker stage in words ("Reached out"); null for a company from today's five. */
+  /** The tracker stage in words ("Reached out"); null for a company not tracked. */
   stage: string | null;
   /** The family of the role the page opens on, for the alumni search's team fallback, as on the company page. */
   family: Family | null;
-  /** The company page on its newest role, where Write my first message is. */
+  /** The company page on its best role, where Write my first message is. */
   href: string;
 }
 
-export interface ConnectionLists {
-  tracker: ConnectionCompany[];
-  today: ConnectionCompany[];
-}
+const isStage = (value: unknown): value is Stage => (TRACKER_STAGES as readonly unknown[]).includes(value);
 
-export type ConnectionsState =
-  | { kind: "loading" }
-  | { kind: "failed"; message: string }
-  | { kind: "ready"; lists: ConnectionLists; todayFailed: string | null };
-
-function entry(card: CompanyCard, stage: string | null): ConnectionCompany {
-  const best = card.roles[0] ?? null;
-  return { card, stage, family: best?.family ?? null, href: companyHref(card.companyId, best?.id) };
-}
-
-/** Tracked companies in the Tracker's order (newest decision first), leaving out closed ones: nobody to write to
- *  there now. Then today's five, leaving out any company already tracked. */
-export function connectionLists(saved: readonly SavedCard[], today: readonly CompanyCard[]): ConnectionLists {
-  const tracked = saved.filter((card) => card.decision !== "closed");
-  const seen = new Set(saved.map((card) => card.companyId));
+/** An opened company as a Connections card: its tracker stage when it has one, the role the page chooses for the
+ *  person (else its newest) for the link and the alumni search's team fallback. */
+export function connectionFromPage(page: CompanyPage): ConnectionCompany {
+  const { card, bestRole, decision } = page;
+  const role = card.roles.find((r) => r.id === bestRole) ?? card.roles[0] ?? null;
   return {
-    tracker: tracked.map((card) => entry(card, stageLabel(card))),
-    today: today.filter((card) => !seen.has(card.companyId)).map((card) => entry(card, null)),
+    card,
+    stage: isStage(decision) ? stageLabel({ decision, closedReason: null }) : null,
+    family: role?.family ?? null,
+    href: companyHref(card.companyId, role?.id),
   };
 }
 
-/** The page's state from the two reads. The Tracker comes first, so it failing fails the page; today's five failing
- *  only says so in its own place. */
-export function connectionsState(saved: Result<SavedCard[]>, today: Result<CompanyCard[]>): ConnectionsState {
-  if (!saved.ok) return { kind: "failed", message: saved.message };
-  return {
-    kind: "ready",
-    lists: connectionLists(saved.value, today.ok ? today.value : []),
-    todayFailed: today.ok ? null : today.message,
-  };
+/** Each tracked company's stage in words, for the tiles ("Saved", "Closed: no reply"). */
+export function trackedStages(saved: readonly SavedCard[]): ReadonlyMap<number, string> {
+  return new Map(saved.map((card) => [card.companyId, stageLabel(card)]));
 }
 
-/** Nothing to show at all: no tracked company that is still open and nothing in today's five. */
-export const isEmpty = (lists: ConnectionLists): boolean => lists.tracker.length === 0 && lists.today.length === 0;
+/** The company the address asks for (`/connections?company=812`, from a Tracker card), or null for anything else. */
+export function companyFromQuery(value: string | string[] | null | undefined): number | null {
+  const one = Array.isArray(value) ? value[0] : value;
+  if (typeof one !== "string" || !/^\d{1,12}$/.test(one)) return null;
+  const id = Number(one);
+  return id > 0 ? id : null;
+}

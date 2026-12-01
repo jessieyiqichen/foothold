@@ -12,6 +12,7 @@ import { TRACKER_PAGE_COPY } from "@/lib/tracker/copy";
 import { needsYou, needsYouLine, STAGE_LABEL, stageLabel } from "@/lib/tracker/stages";
 import { FollowUpPanel } from "./FollowUpPanel";
 import { StageMenu } from "./StageMenu";
+import { FindPeople } from "./TrackerRows";
 
 export interface BoardHandlers {
   busy: number | null;
@@ -37,6 +38,7 @@ function BoardCard({ card, now, align, h }: { card: SavedCard; now: Date; align:
       <div className="relative z-10 flex flex-col items-start gap-1.5">
         {waiting && <FollowUpPanel companyId={card.companyId} userId={h.userId} onFollowedUp={() => h.onFollowedUp(card)} />}
         <StageMenu card={card} align={align} onPick={(stage, reason) => h.onStage(card, stage, reason)} />
+        <FindPeople card={card} />
         {waiting && <Button variant="ghost" onClick={() => h.onRemind(card)} disabled={h.busy === card.companyId}>{TRACKER_PAGE_COPY.remindLater}</Button>}
         {error && <p role="alert" className="text-note font-bold text-danger">{error}</p>}
       </div>

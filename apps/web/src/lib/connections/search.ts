@@ -1,19 +1,14 @@
 // Connections' company search (user, 2026-12-01: "用户可以自己搜公司，找他们想要connect的"): any company by its name, read
 // as the signed-in person from fh_companies (row-level security lets them read it; the alumni route reads it the same
-// way), then the picked company through the company page's reader (fh_company), which already holds who to contact.
+// way), shown as tiles on Connections next to the companies it lists (lib/connections/tiles.ts).
 //
 // Not through fh_companies_list: it also matches one-liners and orders by newest posting, so names went missing
 // (measured 2026-12-01 as authenticated: "data" names 42 companies, 2 came back in its first 100 rows; "scale" 17, 9).
 // Here names that start with the words come first, then names that contain them; each read took about 10 ms over
 // 7,222 companies, measured the same way.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { TRACKER_STAGES, type Stage } from "../cards/constants";
-import { companyHref } from "../company/constants";
-import type { CompanyPage } from "../company/types";
 import { fail, ok, type Result } from "../profile/types";
-import { stageLabel } from "../tracker/stages";
 import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS, SEARCH_RESULTS } from "./constants";
-import type { ConnectionCompany } from "./lists";
 
 export const COMPANIES_TABLE = "fh_companies";
 
@@ -109,19 +104,4 @@ export function shownSearch(enabled: boolean, typed: string, attempt: number, an
  *  2026-12-01: dropping it there left Searching with no read on its way). */
 export function afterTyping(answer: SearchAnswer | null, typed: string): SearchAnswer | null {
   return answer?.value.kind === "failed" && answer.words !== searchWords(typed) ? null : answer;
-}
-
-const isStage = (value: unknown): value is Stage => (TRACKER_STAGES as readonly unknown[]).includes(value);
-
-/** A picked company as a Connections card: its tracker stage when it has one, the role the page chooses for the
- *  person (else its newest) for the link and the alumni search's team fallback. */
-export function connectionFromPage(page: CompanyPage): ConnectionCompany {
-  const { card, bestRole, decision } = page;
-  const role = card.roles.find((r) => r.id === bestRole) ?? card.roles[0] ?? null;
-  return {
-    card,
-    stage: isStage(decision) ? stageLabel({ decision, closedReason: null }) : null,
-    family: role?.family ?? null,
-    href: companyHref(card.companyId, role?.id),
-  };
 }

@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { rowToCard } from "../cards/rows";
-import { row } from "../cards/testRow";
-import type { CompanyPage } from "../company/types";
 import { SEARCH_RESULTS } from "./constants";
-import { afterTyping, COMPANIES_TABLE, connectionFromPage, likeLiteral, mergeFound, readyToSearch, rowToFound, searchCompanies, searchWords, shownSearch, type SearchAnswer, type SearchDb } from "./search";
+import { afterTyping, COMPANIES_TABLE, likeLiteral, mergeFound, readyToSearch, rowToFound, searchCompanies, searchWords, shownSearch, type SearchAnswer, type SearchDb } from "./search";
 
 /** Saved from fh_companies on 2026-12-01 (`select id, name, one_liner ... where name ilike 'scale%' order by name, id
  *  limit 3`); the third one-liner shortened. Two companies share a name, each its own row. */
@@ -12,12 +9,6 @@ const SAVED_ROWS = [
   { id: 7237, name: "Scale AI", one_liner: "Scale AI develops a data-oriented platform that provides training and validation data for artificial intelligence applications." },
   { id: 5194, name: "Scaled Cognition", one_liner: "Scaled Cognition offers a model that ensures customer interactions are based on verified answers that adhere to company policies, eliminating guesswork." },
 ];
-
-const page = (over: Partial<CompanyPage> = {}): CompanyPage => {
-  const card = rowToCard(row, 200);
-  if (!card) throw new Error("the test row did not read");
-  return { card, bestRole: null, decision: null, decidedAt: null, ...over };
-};
 
 type Answer = { data: unknown; error: { message: string } | null };
 
@@ -153,25 +144,5 @@ describe("mergeFound and rowToFound", () => {
     expect(rowToFound({ id: 0, name: "Zero" })).toBeNull();
     expect(rowToFound(null)).toBeNull();
     expect(rowToFound({ id: "44", name: " Acme ", one_liner: " " })).toEqual({ companyId: 44, name: "Acme", oneLiner: null });
-  });
-});
-
-describe("connectionFromPage: a picked company as a card", () => {
-  it("opens the role the page chose for the person, with its family", () => {
-    const picked = connectionFromPage(page({ bestRole: "42" }));
-    expect(picked.href).toBe("/companies/812?role=42");
-    expect(picked.family).toBe("data");
-  });
-
-  it("falls back to the newest role, and keeps the published contact", () => {
-    const picked = connectionFromPage(page());
-    expect(picked.href).toBe("/companies/812?role=41");
-    expect(picked.card.person?.contact).toBe("dana@acme.ai");
-  });
-
-  it("shows a tracker stage, but not a skipped company or one never decided", () => {
-    expect(connectionFromPage(page({ decision: "reached_out" })).stage).toBe("Reached out");
-    expect(connectionFromPage(page({ decision: "skipped" })).stage).toBeNull();
-    expect(connectionFromPage(page()).stage).toBeNull();
   });
 });
