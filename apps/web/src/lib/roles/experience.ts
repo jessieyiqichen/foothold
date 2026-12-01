@@ -27,7 +27,9 @@ export function experienceOf(level: string | null, yearsMin: number | null): Exp
   if (level === "intern") return "intern";
   if (yearsMin !== null) return yearsMin <= 2 ? "new_grad" : yearsMin <= 5 ? "years_3_5" : "years_6_plus";
   if (level === "entry") return "new_grad";
-  if (level === "senior" || level === "management") return "years_6_plus";
+  // A senior title asks for 3–5 years about as often as 6+; the user put it in 3–5 (2026-11-30)
+  if (level === "senior") return "years_3_5";
+  if (level === "management") return "years_6_plus";
   return "not_stated";
 }
 

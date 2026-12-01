@@ -12,7 +12,9 @@
 --   not_stated    Not stated
 -- How a posting gets its bucket (fh_experience_bucket): a title that says intern is Internship whatever the years; else
 -- the years the posting states win (fh_posting_signals.years_min, required or preferred: 0-2, 3-5, 6+); with no years
--- stated the title decides (entry: New grad; senior and management: 6+); neither: Not stated.
+-- stated the title decides (entry: New grad; senior: 3-5; management: 6+); neither: Not stated. Senior went to 3-5 on
+-- the user's word (2026-11-30): of the senior titles that state years, 51% ask for 3-5 and 44% for 6+; of management
+-- titles, 71% ask for 6+.
 --
 -- New parameter, appended last on fh_roles, fh_roles_facets, fh_public_roles (and in part 2 on fh_requirement_facets
 -- and fh_roles_loosen): p_experience text[] default null. Null or empty = off; unknown ids are dropped and a list of
@@ -52,7 +54,8 @@ as $$
     when p_years_min is not null then
       case when p_years_min <= 2 then 'new_grad' when p_years_min <= 5 then 'years_3_5' else 'years_6_plus' end
     when p_level = 'entry' then 'new_grad'
-    when p_level in ('senior', 'management') then 'years_6_plus'
+    when p_level = 'senior' then 'years_3_5'
+    when p_level = 'management' then 'years_6_plus'
     else 'not_stated'
   end
 $$;

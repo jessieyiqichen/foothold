@@ -39,7 +39,7 @@ describe("experienceOf: the same rule as fh_experience_bucket", () => {
 
   it("lets the title decide when no years are stated", () => {
     expect(experienceOf("entry", null)).toBe("new_grad");
-    expect(experienceOf("senior", null)).toBe("years_6_plus");
+    expect(experienceOf("senior", null)).toBe("years_3_5");
     expect(experienceOf("management", null)).toBe("years_6_plus");
     expect(experienceOf("unspecified", null)).toBe("not_stated");
     expect(experienceOf(null, null)).toBe("not_stated");
