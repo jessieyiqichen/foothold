@@ -28,7 +28,7 @@
 -- A dry run ({"dry":true}) calls neither function and does not read careers_checked_at, so dry runs work before this
 -- migration is applied.
 --
--- Rollback order: roll back 20261201400100_foothold_board_search.sql FIRST if it was applied (its claim reads
+-- Rollback order: roll back 20261201410100_foothold_board_search.sql FIRST if it was applied (its claim reads
 -- careers_checked_at and its run-source check lists 'careers'), then this file.
 -- Rollback: drop function public.fh_claim_careers(integer); drop function public.fh_set_board_if_free(bigint, text, text);
 --           drop index if exists public.fh_companies_careers; alter table public.fh_companies drop column careers_checked_at;

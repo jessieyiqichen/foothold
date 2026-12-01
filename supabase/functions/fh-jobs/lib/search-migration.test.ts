@@ -4,7 +4,7 @@ import { TASKS } from "./request";
 
 // The search task's migration, read as text: the lead applies it, never a test.
 const dir = new URL("../../../migrations/", import.meta.url);
-const name = "20261201400100_foothold_board_search.sql";
+const name = "20261201410100_foothold_board_search.sql";
 const sql = readFileSync(new URL(name, dir), "utf8");
 const code = sql.split("\n").filter((l) => !l.trimStart().startsWith("--")).join("\n");
 const CHECK = /add constraint fh_runs_source_check\s+check \(source in \(([^)]*)\)\)/;
@@ -16,12 +16,12 @@ const fn = (n: string) => code.slice(code.indexOf(`create or replace function pu
 describe("the board search migration", () => {
   it("says in its header that it is not applied, and comes after the careers migration it builds on", () => {
     expect(sql.split("\n").slice(0, 5).join("\n")).toMatch(/NOT APPLIED/);
-    expect(name > "20261201400000_foothold_careers_pages.sql").toBe(true);
+    expect(name > "20261201410000_foothold_careers_pages.sql").toBe(true);
   });
   it("says in both headers that this file is rolled back before the careers migration", () => {
-    expect(sql).toMatch(/Rollback order: roll back this file BEFORE 20261201400000_foothold_careers_pages\.sql/);
-    const careers = readFileSync(new URL("20261201400000_foothold_careers_pages.sql", dir), "utf8");
-    expect(careers).toMatch(/Rollback order: roll back 20261201400100_foothold_board_search\.sql FIRST/);
+    expect(sql).toMatch(/Rollback order: roll back this file BEFORE 20261201410000_foothold_careers_pages\.sql/);
+    const careers = readFileSync(new URL("20261201410000_foothold_careers_pages.sql", dir), "utf8");
+    expect(careers).toMatch(/Rollback order: roll back 20261201410100_foothold_board_search\.sql FIRST/);
   });
   it("adds the search stamp and lets the worker record a search run, keeping every earlier source", () => {
     expect(code).toMatch(/alter table public\.fh_companies add column if not exists search_checked_at timestamptz;/);

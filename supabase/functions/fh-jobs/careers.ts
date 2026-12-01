@@ -2,7 +2,7 @@
 // logic). A real run claims through fh_claim_careers, which stamps careers_checked_at so a company's site is read once
 // and again only after 30 days, and returns the stamp it replaced so an unfinished company can be put back as it was.
 // A board is set only through fh_set_board_if_free, which takes it under a lock and refuses one another company has
-// (migration 20261201400000_foothold_careers_pages.sql). A dry run reads the same kind of company with a plain select
+// (migration 20261201410000_foothold_careers_pages.sql). A dry run reads the same kind of company with a plain select
 // that does not use the new column, so it works before the migration is applied, and writes nothing.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";

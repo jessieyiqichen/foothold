@@ -1,7 +1,7 @@
 // The search task's database side (lib/search-run.ts holds the logic). A real run claims through fh_claim_search,
 // which stamps search_checked_at (again after 60 days) and returns the stamp it replaced. Every search, dry runs too,
-// is first counted by fh_take_search against the day's budget (migration 20261201400100_foothold_board_search.sql,
-// which needs 20261201400000 first). A dry run reads its sample with a plain select and stamps nothing; its sample is
+// is first counted by fh_take_search against the day's budget (migration 20261201410100_foothold_board_search.sql,
+// which needs 20261201410000 first). A dry run reads its sample with a plain select and stamps nothing; its sample is
 // the companies the careers task read with no board found (the claim also takes companies with no https website).
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";

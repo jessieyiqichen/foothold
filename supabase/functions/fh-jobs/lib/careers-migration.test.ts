@@ -4,7 +4,7 @@ import { TASKS } from "./request";
 
 // The careers task's migration, read as text: the lead applies it, never a test.
 const dir = new URL("../../../migrations/", import.meta.url);
-const name = "20261201400000_foothold_careers_pages.sql";
+const name = "20261201410000_foothold_careers_pages.sql";
 const sql = readFileSync(new URL(name, dir), "utf8");
 const code = sql.split("\n").filter((l) => !l.trimStart().startsWith("--")).join("\n");
 
