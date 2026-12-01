@@ -3,12 +3,11 @@
 export const ROLES_RPC = "fh_roles";
 export const FACETS_RPC = "fh_roles_facets";
 export const ROLES_PAGE_SIZE = 50;
-/** The age choices, in days; null is Any time. Any time is the default (user, 2026-12-01: "Yes, widen both"): a role
- *  still on the company's board is open whatever its date, since the daily refresh closes the ones taken down, so a
- *  60-day cut hid 16,849 open roles. */
+/** The age choices, in days; null is Any time. 60 is the default: Any time was tried on 2026-12-01 and a signed-out
+ *  list over every open role ran past the anon role's 3 s statement timeout, so it went back the same night. */
 export const DAY_CHOICES = [7, 30, 60, null] as const;
 export type DayChoice = (typeof DAY_CHOICES)[number];
-export const DEFAULT_DAYS: DayChoice = null;
+export const DEFAULT_DAYS: DayChoice = 60;
 export const SORTS = ["fit", "newest"] as const;
 export type Sort = (typeof SORTS)[number];
 /** The one place the database matches specially, not as text. */

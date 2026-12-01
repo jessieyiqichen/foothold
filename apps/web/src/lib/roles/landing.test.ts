@@ -157,14 +157,14 @@ describe("lockedChips and lockedClearAll: the preset is not a filter a person ca
 describe("lockedNarrowing: the phone's Filters count leaves the preset out", () => {
   it("does not count the locked experience or the profile's picks it replaces", () => {
     expect(lockedNarrowing(lockedFilters({ ...DEFAULT_FILTERS, days: null }, INTERN), none, INTERN)).toBe(0);
-    // The profile's one kind of work (any time is no filter); its levels' buckets do not apply here
-    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, INTERN), profile, INTERN)).toBe(1);
+    // The profile's one kind of work and the default 60 days; its levels' buckets do not apply here
+    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, INTERN), profile, INTERN)).toBe(2);
   });
 
   it("does not count the locked place, but counts the profile's experience on the remote page", () => {
     expect(lockedNarrowing(lockedFilters({ ...DEFAULT_FILTERS, days: null }, REMOTE), none, REMOTE)).toBe(0);
-    // One kind of work, entry and senior as New grad, 3–5 and 6+, and the default 60 days
-    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, REMOTE), profile, REMOTE)).toBe(5);
+    // One kind of work, entry and senior as New grad, 3–5 and 6+, Not stated, and the default 60 days
+    expect(lockedNarrowing(lockedFilters(DEFAULT_FILTERS, REMOTE), profile, REMOTE)).toBe(6);
   });
 
   it("is Jobs' own count without a preset", () => {

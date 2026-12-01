@@ -9,10 +9,10 @@ const profile = { families: [...PROFILE.families], levels: [...PROFILE.levels] }
 const parse = (query: string) => parseFilters(new URLSearchParams(query));
 
 describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
-  it("reads an empty query as the defaults: the profile's kinds of work and experience, any time, best fit", () => {
+  it("reads an empty query as the defaults: the profile's kinds of work and experience, the last 60 days, best fit", () => {
     expect(parse("")).toEqual(DEFAULT_FILTERS);
     expect(DEFAULT_FILTERS).toEqual({
-      query: "", families: null, experience: null, days: null, place: "", sort: "fit",
+      query: "", families: null, experience: null, days: 60, place: "", sort: "fit",
       visa: null, minSalary: null, equity: false, k401: false,
       noSponsor: false, optCpt: false, noCitizenship: false, relocation: false,
     });
@@ -49,11 +49,9 @@ describe("parseFilters and filtersToQuery: the filters live in the URL", () => {
     expect(filtersToQuery(parse("kind=data&level=intern,entry&maxyears=1"))).toBe("kind=data&exp=intern,new_grad");
   });
 
-  it("reads Any time as no age limit, the default (user, 2026-12-01: \"Yes, widen both\")", () => {
+  it("reads Any time as no age limit", () => {
     expect(parse("posted=any").days).toBeNull();
-    expect(filtersToQuery({ ...DEFAULT_FILTERS, days: null })).toBe("");
-    expect(filtersToQuery({ ...DEFAULT_FILTERS, days: 60 })).toBe("posted=60");
-    expect(parse("posted=60").days).toBe(60);
+    expect(filtersToQuery({ ...DEFAULT_FILTERS, days: null })).toBe("posted=any");
   });
 
   it("drops what it does not know, keeping the rest", () => {
@@ -84,8 +82,7 @@ describe("effective picks: the profile's until the person changes them here", ()
 describe("isFiltering: when a dropdown's trigger is pressed", () => {
   it("is pressed when the filter narrows anything", () => {
     const off = { visa: false, salary: false, equity: false, k401: false, workRights: false };
-    expect(isFiltering(DEFAULT_FILTERS, profile)).toEqual({ families: true, experience: true, days: false, place: false, ...off });
-    expect(isFiltering({ ...DEFAULT_FILTERS, days: 60 }, profile).days).toBe(true);
+    expect(isFiltering(DEFAULT_FILTERS, profile)).toEqual({ families: true, experience: true, days: true, place: false, ...off });
     expect(isFiltering({ ...DEFAULT_FILTERS, families: [], experience: [], days: null }, { families: [], levels: [] }))
       .toEqual({ families: false, experience: false, days: false, place: false, ...off });
     expect(isFiltering({ ...DEFAULT_FILTERS, relocation: true, experience: ["years_3_5"] }, profile)).toMatchObject({ workRights: true, experience: true });
@@ -99,7 +96,7 @@ describe("isFiltering: when a dropdown's trigger is pressed", () => {
 describe("activeChips: only what the person changed here, each with a way to take it off", () => {
   const filters: RoleFilters = { ...DEFAULT_FILTERS, query: "analyst", families: null, experience: ["new_grad"], days: 30, place: "remote", sort: "newest" };
 
-  it("lists the search, experience picked here, a changed age and the place; the profile's own picks and the default (any time) are not chips", () => {
+  it("lists the search, experience picked here, a changed age and the place; the profile's own picks and the default 60 days are not chips", () => {
     expect(activeChips(filters, profile).map((chip) => chip.label)).toEqual(["“analyst”", "New grad, 0–2 years", "Last 30 days", "Remote"]);
     expect(activeChips(DEFAULT_FILTERS, profile)).toEqual([]);
   });
@@ -111,9 +108,9 @@ describe("activeChips: only what the person changed here, each with a way to tak
     expect(activeChips(two, profile).find((chip) => chip.label === "Not stated")?.without).toEqual({ ...two, experience: ["new_grad"] });
   });
 
-  it("takes the age off as the default, any time, and the search and place off as empty", () => {
+  it("takes the age off as the default 60 days, and the search and place off as empty", () => {
     const chips = activeChips(filters, profile);
-    expect(chips.find((chip) => chip.label === "Last 30 days")?.without.days).toBeNull();
+    expect(chips.find((chip) => chip.label === "Last 30 days")?.without.days).toBe(60);
     expect(chips.find((chip) => chip.label === "Remote")?.without.place).toBe("");
     expect(chips[0].without.query).toBe("");
   });
@@ -147,11 +144,11 @@ describe("activeChips: only what the person changed here, each with a way to tak
 
 describe("what the triggers and the phone button say", () => {
   it("counts every narrowing filter for the phone's Filters button, the profile's included", () => {
-    // Two kinds of work, and Internship, New grad and Not stated; any time is no filter
-    expect(narrowingCount(DEFAULT_FILTERS, profile)).toBe(5);
+    // Two kinds of work, Internship, New grad and Not stated, and the default 60 days
+    expect(narrowingCount(DEFAULT_FILTERS, profile)).toBe(6);
     expect(narrowingCount(clearAll(DEFAULT_FILTERS), profile)).toBe(0);
-    expect(narrowingCount({ ...DEFAULT_FILTERS, equity: true }, { families: [], levels: [] })).toBe(1);
-    expect(narrowingCount({ ...DEFAULT_FILTERS, optCpt: true, experience: ["years_6_plus"] }, { families: [], levels: [] })).toBe(2);
+    expect(narrowingCount({ ...DEFAULT_FILTERS, equity: true }, { families: [], levels: [] })).toBe(2);
+    expect(narrowingCount({ ...DEFAULT_FILTERS, optCpt: true, experience: ["years_6_plus"] }, { families: [], levels: [] })).toBe(3);
   });
 });
 
@@ -166,7 +163,7 @@ describe("applyChange", () => {
 
 describe("rolesArgs and facetsArgs: what fh_roles and fh_roles_facets are asked", () => {
   it("sends null for the profile's kinds of work, so the database reads them itself, and never filters by title level", () => {
-    expect(rolesArgs(DEFAULT_FILTERS, 0)).toEqual({ p_families: null, p_levels: [], p_days: null, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 });
+    expect(rolesArgs(DEFAULT_FILTERS, 0)).toEqual({ p_families: null, p_levels: [], p_days: 60, p_query: null, p_place: null, p_sort: "fit", p_limit: 50, p_offset: 0 });
   });
 
   it("sends the profile's levels as experience buckets, since the database does not read them for Experience", () => {

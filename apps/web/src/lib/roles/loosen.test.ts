@@ -4,8 +4,7 @@ import { LOOSEN_BELOW, LOOSEN_COPY, loosenReport, readLoosen, shouldExplain } fr
 
 const profile = { families: ["product", "research"] as const, levels: ["intern", "entry"] as const };
 const picks = { families: [...profile.families], levels: [...profile.levels] };
-// A person who chose the last 60 days (any time is the default since 2026-12-01)
-const filters: RoleFilters = { ...DEFAULT_FILTERS, visa: "not_citizens_only", days: 60 };
+const filters: RoleFilters = { ...DEFAULT_FILTERS, visa: "not_citizens_only" };
 
 describe("readLoosen: fh_roles_loosen, one row per filter in force", () => {
   it("reads each filter and how many roles there are without it", () => {
