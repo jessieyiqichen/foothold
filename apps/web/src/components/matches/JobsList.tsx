@@ -34,7 +34,7 @@ export function JobsList({ matches, footer }: { matches: readonly Match[]; foote
   );
   if (!desktop) return <>{list}{footer}</>;
   return (
-    <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-6">
+    <div className="grid grid-cols-[24rem_minmax(0,1fr)] items-start gap-6">
       <div className="flex min-w-0 flex-col gap-2">{list}{footer}</div>
       <div className="sticky top-4 max-h-[calc(100vh-2rem)] min-w-0 overflow-y-auto border-2 border-ink bg-surface p-5">
         {chosen && <CompanyScreen key={chosen.id} by={{ role: Number(chosen.id) }} askedRole={chosen.id} pane />}
