@@ -42,10 +42,16 @@ async function ask(companyId: number, family: string | null, fetcher: typeof fet
   }
 }
 
+/** Searches go one after another in a tab (review, 2026-12-01): Connections can start several at once, and each sends
+ *  a request a school to Brave at the same moment, which its rate limit may refuse after the day's search is taken. */
+let turn: Promise<unknown> = Promise.resolve();
+
 export function requestAlumni(companyId: number, family: string | null, fetcher: typeof fetch = fetch): Promise<Result<AlumniFound>> {
   const running = kept.get(companyId);
   if (running) return running;
-  const request = ask(companyId, family, fetcher).then((result) => {
+  const mine = turn.then(() => ask(companyId, family, fetcher));
+  turn = mine.catch(() => undefined);
+  const request = mine.then((result) => {
     if (!result.ok) kept.delete(companyId);
     return result;
   });

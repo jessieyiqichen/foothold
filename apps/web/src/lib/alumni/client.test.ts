@@ -18,6 +18,23 @@ describe("requestAlumni: one search a company while the tab is open", () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("sends searches for several companies one after another, never two at once, even after one fails", async () => {
+    let running = 0;
+    let most = 0;
+    const fetcher = vi.fn(async (_: unknown, init?: RequestInit) => {
+      running += 1;
+      most = Math.max(most, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+      if (String(init?.body).includes('"companyId":2')) throw new TypeError("offline");
+      return new Response(JSON.stringify({ schools: [], alumni: [], team: [] }));
+    }) as unknown as typeof fetch;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const answers = await Promise.all([1, 2, 3].map((id) => requestAlumni(id, null, fetcher)));
+    expect(most).toBe(1);
+    expect(answers.map((a) => a.ok)).toEqual([true, false, true]);
+  });
+
   it("passes the route's error on, and does not keep a failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await requestAlumni(7, null, reply({ error: "That's today's searches used up. Try again tomorrow" }, 429)))
