@@ -25,7 +25,8 @@ a competitor has, and does it better where it can.
 
 - Live on the database, merged into local main (27d54ad): stages, Closed reasons, Sent it?, the 7-day Needs you with
   its four actions, follow-up drafts.
-- Deferred until after the 2026-12-01 fair (user's decision): adding a role found elsewhere. Four pieces when it is
+- Adding a role found elsewhere: first deferred until after the 2026-12-01 fair (user's decision, 2026-11-29), then
+  started on 2026-11-30 (user: "都可以做，这些事情"), on branch `outside-roles`. Four pieces when it is
   picked up: a per-person table (reviewer); the allowlisted single-posting fetch, reusing `fh-jobs/lib/parse.ts` and
   `LINK_HOSTS` in `apps/web/src/lib/jobs/boards.ts` (reviewer and security-reviewer); drafts for an outside role (the
   route reads fh_companies and fh_postings by company id today); where outside roles sit in the list (a design question
