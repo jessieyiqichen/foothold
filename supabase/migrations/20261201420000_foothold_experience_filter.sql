@@ -45,9 +45,15 @@
 -- security invoker, search_path, plan_cache_mode, grants (authenticated only).
 --
 -- Rollback (before the web deploy, or after reverting it): drop the five new signatures (19, 16, 18, 16, 16 arguments),
--- run the `create function` and grant statements of fh_roles, fh_roles_facets and fh_public_roles from
+-- run the `create function`, `revoke all` and `grant` statements of fh_roles, fh_roles_facets and fh_public_roles from
 -- 20261129300100_foothold_requirements_filters.sql, fh_requirement_facets from 20261129300200 and fh_roles_loosen from
--- 20261129300300, then drop fh_experience_bucket(text, integer) and fh_experience_filter(text[]). No data changes.
+-- 20261129300300 (the revokes matter: a new function is executable by everyone until revoked; skip those files'
+-- `drop function` lines and their fh_signals_filter block), then drop fh_experience_bucket(text, integer) and
+-- fh_experience_filter(text[]). No data changes.
+--
+-- Applied after this file, the walk-fixes branch's 20261130300000_foothold_level_ranking.sql must first be rewritten
+-- onto the 19-argument fh_roles with its own revoke and grant: as written it would `create or replace` the old
+-- 18-argument signature, leaving two fh_roles that an old-style call cannot choose between (review, 2026-12-01).
 
 -- 0. The bucket, and the filter as a page sends it ---------------------------------------------------------------------
 
