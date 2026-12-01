@@ -69,7 +69,7 @@ export function ProfileScreen() {
   return (
     <div className="w-full lg:grid lg:grid-cols-[minmax(0,48rem)_minmax(0,1fr)] lg:gap-16">
       <div className="flex w-full min-w-0 flex-col gap-6">
-        <PageHeader title={PROFILE_COPY.title} intro={PROFILE_COPY.intro} back={null} />
+        <PageHeader title={PROFILE_COPY.title} intro={PROFILE_COPY.intro} back={null} shape="square" tile="navy" />
         <p role="status" className={notice ? "font-bold text-ink" : "sr-only"}>{notice ?? ""}</p>
 
         {state.kind === "loading" && <p className="font-mono text-note text-muted">{PROFILE_COPY.loading}</p>}

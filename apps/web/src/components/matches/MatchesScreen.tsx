@@ -130,7 +130,7 @@ export function MatchesScreen({ landing: id, publicStart = null }: { landing?: L
 function Header({ landing, signedIn }: { landing?: LandingPage; signedIn: boolean }) {
   // The quick links sit right under Jobs' title, ahead of the numbers and the banner (review, 2026-11-22)
   // From lg the quick links sit beside the title, so the list below gets the height (user, 2026-11-30)
-  if (!landing) return <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} /><LandingLinks /></div>;
+  if (!landing) return <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><PageHeader title={MATCHES_COPY.title} intro={jobsIntro(signedIn)} back={null} shape="circle" tile="red" /><LandingLinks /></div>;
   return <PageHeader title={landing.title} intro={landing.line} back={MATCHES_PATH} backLabel={LANDING_COPY.back} />;
 }
 
