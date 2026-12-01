@@ -76,7 +76,7 @@ export function RolesPart({ card, id }: { card: CompanyCard; id: string }) {
   );
 }
 
-function PersonLines({ person }: { person: CardPerson }) {
+export function PersonLines({ person }: { person: CardPerson }) {
   const source = sourceLine(person.source, person.seenAt);
   return (
     <div className="flex flex-col gap-1">

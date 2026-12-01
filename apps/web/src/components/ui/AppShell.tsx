@@ -15,7 +15,7 @@ import { Tape } from "./art/Tape";
 const FRAME = "max-w-xl md:max-w-[100rem] md:px-8 lg:px-12";
 const WIDTHS = { narrow: FRAME, medium: FRAME, wide: FRAME };
 
-/** The shell, signed in or out (a signed-out visitor sees Jobs, Companies and Sign in): the wordmark on the left, taped on at a slight tilt with its shape (the one front-facing piece
+/** The shell, signed in or out (a signed-out visitor sees Jobs, People and Sign in): the wordmark on the left, taped on at a slight tilt with its shape (the one front-facing piece
  *  of the header), the navigation keys beside it, the account button on the right, an ink rule under them, then the
  *  page. Tape & Tile (user, 2026-11-13). */
 export function AppShell({ children, width = "narrow" }: { children: ReactNode; width?: keyof typeof WIDTHS }) {
