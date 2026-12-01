@@ -44,7 +44,7 @@ export function CompaniesPageSkeleton({ signedIn = null }: { signedIn?: boolean 
           <h1 className="text-title font-black tracking-[-0.03em] text-ink">{COMPANIES_COPY.title}</h1>
           <span aria-hidden className="h-4 w-64 max-w-full animate-pulse bg-wash motion-reduce:animate-none" />
         </div>
-      ) : <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(signedIn)} back={null} />}
+      ) : <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(signedIn)} back={null} shape="square" tile="mustard" />}
       <span aria-hidden className="h-10 w-full animate-pulse bg-wash motion-reduce:animate-none" />
       <span aria-hidden className="h-10 w-full max-w-md animate-pulse bg-wash motion-reduce:animate-none" />
       <span aria-hidden className="h-8 w-full border-b-2 border-ink" />

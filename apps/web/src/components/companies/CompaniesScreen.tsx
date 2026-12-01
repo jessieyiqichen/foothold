@@ -57,7 +57,7 @@ export function CompaniesScreen({ publicStart = null, signedInStart = null, fres
   const sorts = COMPANY_SORTS.filter((s) => s !== "fit" || userId);
   return (
     <div className="flex w-full flex-col gap-4">
-      <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(!!userId)} back={null} />
+      <PageHeader title={COMPANIES_COPY.title} intro={companiesIntro(!!userId)} back={null} shape="square" tile="mustard" />
       <input type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={COMPANIES_COPY.search} aria-label={COMPANIES_COPY.search} maxLength={100} className={`${FIELD} w-full px-3`} />
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label={COMPANIES_COPY.stage} value={filters.stage} onChange={(e) => setFilters({ ...filters, stage: e.target.value as StageGroup | "" })} className={FIELD}>

@@ -6,7 +6,7 @@ import { CONNECTIONS_COPY } from "@/lib/connections/copy";
 export function ConnectionsSignedOut() {
   return (
     <div className="flex w-full max-w-2xl flex-col gap-5">
-      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} />
+      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} shape="half" tile="green" />
       <p className="text-body text-ink">{CONNECTIONS_COPY.signedOutWhy}</p>
       <div><SignInKey label={CONNECTIONS_COPY.signIn} /></div>
     </div>

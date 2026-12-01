@@ -123,7 +123,7 @@ export function ConnectionsScreen() {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} />
+      <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} shape="half" tile="green" />
       {desktop ? (
         <div ref={frame} style={height ? { height } : undefined} className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6">
           <div className="flex min-h-0 min-w-0 flex-col border-2 border-ink bg-page">

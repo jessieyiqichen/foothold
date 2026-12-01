@@ -40,7 +40,7 @@ export function TrackerScreen() {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      <PageHeader title={CARDS_COPY.trackerTitle} intro={TRACKER_PAGE_COPY.intro} back={null} />
+      <PageHeader title={CARDS_COPY.trackerTitle} intro={TRACKER_PAGE_COPY.intro} back={null} shape="triangle" tile="cobalt" />
       {failed ? (
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="font-bold text-danger">{failed.message}</p>
