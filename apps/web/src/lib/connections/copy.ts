@@ -13,7 +13,7 @@ export const CONNECTIONS_COPY = {
   showMore: "Show more",
   searched: "Alumni searched",
   openedTitle: "Who you could write to",
-  resultsEmpty: "Pick companies on the left, then Find alumni: who you could write to at each shows here",
+  resultsEmpty: "Pick companies on the left, then press Find alumni.",
   pickedTitle: "Picked",
   resultsKey: (n: number) => `Alumni found · ${n}`,
   done: "Done",
