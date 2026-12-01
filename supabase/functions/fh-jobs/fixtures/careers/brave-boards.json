@@ -1,0 +1,15 @@
+{
+  "_note": "Constructed in the shape of Brave's web search reply (web.results[].title/url/description, <strong> marks in descriptions, as apps/web/src/lib/alumni tests use). Not a saved reply: this agent has no Brave key.",
+  "type": "search",
+  "query": { "original": "\"Linear\" (site:jobs.ashbyhq.com OR site:boards.greenhouse.io)" },
+  "web": {
+    "type": "search",
+    "results": [
+      { "title": "Linear Jobs", "url": "https://jobs.ashbyhq.com/linear", "description": "Open roles at <strong>Linear</strong>. Linear is a purpose-built tool for planning and building products.", "age": "2 days ago" },
+      { "title": "Senior Software Engineer @ Linear", "url": "https://jobs.ashbyhq.com/linear/6dd5500a-4bd4-4f57-ba09-7b07acefecf4", "description": "Join <strong>Linear</strong> as a Senior Software Engineer." },
+      { "title": "Jobs at Linear Health", "url": "https://boards.greenhouse.io/linearhealth", "description": "Linear Health is hiring." },
+      { "title": "Careers", "url": "https://jobs.lever.co/linearb", "description": "LinearB open positions." },
+      { "title": "Not a board", "url": "https://linear.app/careers", "description": "Linear careers." }
+    ]
+  }
+}

@@ -16,6 +16,11 @@
 //                                  writes its roles as "ats" does. With "dry":true (and an optional "offset") it reads
 //                                  a plain sample and writes nothing at all, not even a run row; "dry" must be true or
 //                                  false (careers.ts, lib/careers-run.ts)
+//   {"task":"search","limit":10}   takes companies (at most 10) still without a board after guessing and the careers
+//                                  task and finds each one's board by one Brave search (secret BRAVE_API_KEY; without
+//                                  it the call answers 503), at most 150 searches a UTC day and one a second, both
+//                                  counted in the database; a board is taken as "careers" takes it. "dry":true writes
+//                                  nothing but still spends and counts its searches (search.ts, lib/search-run.ts)
 // Only company lists come from the VC boards; the roles always come from the company's own board.
 // It writes with the project's secret key, which Supabase gives the function on its own servers. It has no key of its
 // own, so every call must carry the worker key (header x-fh-worker-key, checked against the Vault; ../_shared/workerKey.ts)
@@ -29,10 +34,13 @@ import {
 } from "./lib/parse.ts";
 import { runHnCompanies, runPeople } from "./hn.ts";
 import { settleLimited } from "./lib/pool.ts";
-import { pickLimit, pickOffset, readDry, readTask, type Task } from "./lib/request.ts";
+import { pickLimit, pickOffset, readDry, readTask, type Task, TASKS } from "./lib/request.ts";
 import { careersStore } from "./careers.ts";
 import { type CareersIo, runCareers } from "./lib/careers-run.ts";
 import { lookupWith } from "./lib/dns.ts";
+import { searchStore } from "./search.ts";
+import { runSearch, type SearchIo } from "./lib/search-run.ts";
+import { braveSearch } from "./lib/brave.ts";
 import { reply } from "../_shared/reply.ts";
 import { callerAllowed, DENIED, viaDatabase } from "../_shared/workerKey.ts";
 import { labelled, listedCount, listedIds, planRefresh, type StoredRole } from "./lib/refresh.ts";
@@ -41,6 +49,8 @@ import { tagsOf } from "../../../packages/core/src/tags.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SECRET_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+/** The search task's Brave key, a Functions secret; without it that task answers 503 and does nothing. */
+const BRAVE_KEY = Deno.env.get("BRAVE_API_KEY");
 const USER_AGENT = "Foothold/1.0 (class project; https://github.com/jessieyiqichen/foothold)";
 const TIMEOUT_MS = 12_000;
 /** Workable refuses a caller after about six requests a minute (429, measured 2026-11-11): its requests go one at a time, spaced. */
@@ -199,6 +209,13 @@ const careersIo = (db: SupabaseClient): CareersIo => ({
   writeRoles: (c, ats, slug, jobs) => writeRoles(db, c, ats, slug, jobs),
 });
 
+/** What the search task reads and writes with: one Brave search a company, and the careers task's board path. */
+const searchIo = (db: SupabaseClient): SearchIo => ({
+  ...careersIo(db),
+  search: braveSearch(BRAVE_KEY ?? "", (url, init) => fetch(url, init)),
+  sleep: (ms) => new Promise<void>((done) => setTimeout(done, ms)),
+});
+
 /** SHA-256 of a text's UTF-8 bytes, in hex: the same value fh_stored_roles computes in the database. */
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -309,6 +326,12 @@ async function runTask(db: SupabaseClient, task: Task, args: Args, dry: boolean)
     // A dry run reports each company's errors in its answer and never fails: nothing is recorded either way.
     return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: dry ? null : failureOf(r.errors) };
   }
+  if (task === "search") {
+    const r = await runSearch(searchStore(db, setBoard), searchIo(db), {
+      limit: pickLimit("search", args.limit), dry, offset: dry ? pickOffset(args.offset) : 0,
+    });
+    return { written: r.written, did: !dry && r.claimed > 0, out: r, failure: dry ? null : failureOf(r.errors) };
+  }
   const r = await runAts(db, pickLimit("ats", args.limit));
   return { written: r.written, did: r.claimed > 0, out: r, failure: failureOf(r.errors) };
 }
@@ -320,11 +343,12 @@ Deno.serve(async (req) => {
   let body: unknown;
   try { body = await req.json(); } catch { return json({ ok: false, error: "body must be JSON" }, 400); }
   const task = readTask(body);
-  if (!task) return json({ ok: false, error: 'task must be "vc", "ats", "tag", "refresh", "people", "hn-companies" or "careers"' }, 400);
+  if (!task) return json({ ok: false, error: `task must be one of ${TASKS.join(", ")}` }, 400);
   const args = body as Args;
-  const dry = readDry(body); // a dry run writes nothing, not even its run row
+  const dry = readDry(body); // a dry run writes nothing, not even its run row (a dry search still counts its searches)
   if (dry === null) return json({ ok: false, error: "dry must be true or false" }, 400);
-  if (dry && task !== "careers") return json({ ok: false, error: 'only "careers" has a dry run' }, 400);
+  if (dry && task !== "careers" && task !== "search") return json({ ok: false, error: 'only "careers" and "search" have a dry run' }, 400);
+  if (task === "search" && !BRAVE_KEY) return json({ ok: false, error: "search not configured" }, 503);
 
   const started = new Date();
   let done: Done = { written: 0, did: false, out: {}, failure: null };

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { pickLimit, pickOffset, readDry, readTask, TASKS } from "./request";
 
 describe("readTask", () => {
-  it("accepts the seven tasks and nothing else", () => {
+  it("accepts the eight tasks and nothing else", () => {
+    expect(TASKS).toContain("search");
     expect(TASKS).toContain("careers");
     for (const t of TASKS) expect(readTask({ task: t })).toBe(t);
     for (const body of [{ task: "drop" }, { task: ["ats"] }, { task: 1 }, {}, null, "ats", []]) expect(readTask(body)).toBeNull();
@@ -14,6 +15,8 @@ describe("pickLimit", () => {
     expect(pickLimit("ats", 1000)).toBe(25);
     expect(pickLimit("careers", 1000)).toBe(10);
     expect(pickLimit("careers", 25)).toBe(10);
+    expect(pickLimit("search", 1000)).toBe(10);
+    expect(pickLimit("search", undefined)).toBe(10);
     expect(pickLimit("careers", undefined)).toBe(10);
     expect(pickLimit("tag", 1000)).toBe(300);
     expect(pickLimit("refresh", 1000)).toBe(25);
