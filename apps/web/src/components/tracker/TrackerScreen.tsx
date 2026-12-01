@@ -14,6 +14,9 @@ import { TRACKER_PAGE_COPY } from "@/lib/tracker/copy";
 import { filterByStage, stageCounts, trackerGroups } from "@/lib/tracker/stages";
 import { UndoBar } from "@/components/cards/UndoBar";
 import { useSaved } from "@/components/cards/useSaved";
+import { useDesktop } from "@/lib/useDesktop";
+import { TrackerBoard } from "./TrackerBoard";
+import { ViewSwitch, type TrackerView } from "./ViewSwitch";
 
 /** The tracker (`/tracker`, docs/tracker.md, user 2026-11-29; named Saved until 2026-11-30): the filter by stage, "Needs you" on top (notes
  *  sent 7 days ago or more with nothing since, each with its four ways on), then every other tracked company with its
@@ -24,6 +27,10 @@ export function TrackerScreen() {
   const { state, busy, error, removed, retry, changeStage, remind, remove, undoRemove, dismissUndo } = useSaved(profile.withDb, ready);
   const failed = profile.state.kind === "failed" ? profile.state : state.kind === "failed" ? state : null;
   const [filter, setFilter] = useState<Stage | null>(null);
+  // Board on a wide screen by default, List on a phone, where five columns do not fit (user, 2026-11-30)
+  const desktop = useDesktop();
+  const [view, setView] = useState<TrackerView>("board");
+  const board = desktop && view === "board";
   const [notice, setNotice] = useState("");
   // Read once when the page opens: a role does not jump into Needs you while the person is looking at it
   const [now] = useState(() => new Date());
@@ -48,6 +55,14 @@ export function TrackerScreen() {
           </EmptySheet>
         ) : (
           <>
+            {desktop && <ViewSwitch value={view} onChange={setView} />}
+            {board ? (
+              <TrackerBoard cards={cards} now={now} handlers={{
+                busy, rowError, userId: profile.userId,
+                onStage: (card, stage, reason) => changeStage(card, stage, reason), onRemind: (card) => remind(card),
+                onFollowedUp: (card) => { setNotice(TRACKER_PAGE_COPY.followedUp); void remind(card); },
+              }} />
+            ) : (<>
             <StageFilter counts={stageCounts(cards)} value={filter} onChange={setFilter} />
             {groups.needsYou.length > 0 && (
               <section aria-labelledby="needs-you" className="flex flex-col gap-3">
@@ -71,6 +86,7 @@ export function TrackerScreen() {
                 ))}
               </ul>
             </section>
+            </>)}
           </>
         )}
       <p role="status" className="font-mono text-note text-ink">{notice}</p>

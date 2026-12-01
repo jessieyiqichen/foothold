@@ -23,6 +23,11 @@ export const TRACKER_PAGE_COPY = {
   notYet: "Not yet",
   followedUp: "Marked as followed up, it comes back here in 7 days if nothing changes",
   noneInStage: "Nothing at this stage",
+  board: "Board",
+  list: "List",
+  view: "View",
+  emptyColumn: "Nothing here yet",
+  closedFolded: "Closed",
 } as const;
 
 /** The filter's keys in order, each with its count: "All 9", "Saved 4", … */

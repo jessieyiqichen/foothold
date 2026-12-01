@@ -35,9 +35,9 @@ function StagePicker({ card, onPick }: { card: SavedCard; onPick: (stage: Stage,
 
 /** "Stage Reached out ▾" on each row (user, 2026-11-29, option A): one menu with every stage, so a role can move to
  *  any stage in one step, the same key on a phone. */
-export function StageMenu({ card, onPick }: { card: SavedCard; onPick: (stage: Stage, reason: ClosedReason | null) => void }) {
+export function StageMenu({ card, onPick, align = "right" }: { card: SavedCard; onPick: (stage: Stage, reason: ClosedReason | null) => void; align?: "left" | "right" }) {
   return (
-    <FilterMenu trigger={{ name: TRACKER_PAGE_COPY.stage, value: stageLabel(card) }} pressed={false} align="right">
+    <FilterMenu trigger={{ name: TRACKER_PAGE_COPY.stage, value: stageLabel(card) }} pressed={false} align={align}>
       {(close) => <StagePicker card={card} onPick={(stage, reason) => { close(); onPick(stage, reason); }} />}
     </FilterMenu>
   );
