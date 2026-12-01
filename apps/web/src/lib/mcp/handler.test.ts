@@ -124,6 +124,15 @@ describe("POST /api/mcp: real JSON-RPC to the route's handler", () => {
     expect(clientKey(new Request(URL_))).toBe("unknown");
   });
 
+  it("counts every message of a batch against the limit", async () => {
+    let left = 3;
+    const allow = vi.fn(() => left-- > 0);
+    const response = await handleMcpPost(post([initialize, rpc(2, "tools/list"), rpc(3, "tools/list"), rpc(4, "tools/list")]), deps(allow).deps);
+    expect(response.status).toBe(429);
+    expect(allow).toHaveBeenCalledTimes(4);
+    expect(clientKey(new Request(URL_, { headers: { "x-vercel-forwarded-for": "192.0.2.9", "x-forwarded-for": "198.51.100.1" } }))).toBe("192.0.2.9");
+  });
+
   it("answers a database that is not set up with an error, not a crash", async () => {
     const response = await handleMcpPost(post(initialize), { db: () => { throw new Error("not set"); }, allow: () => true });
     expect(response.status).toBe(500);

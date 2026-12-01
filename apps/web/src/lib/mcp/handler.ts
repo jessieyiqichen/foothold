@@ -17,10 +17,10 @@ export const defaultLimiter = () => createRateLimit(RATE_LIMIT);
 const rpcError = (status: number, code: number, message: string, headers: Record<string, string> = {}) =>
   Response.json({ jsonrpc: "2.0", error: { code, message }, id: null }, { status, headers });
 
-/** The caller's address: Vercel sets x-forwarded-for itself, the client's address first. */
+/** The caller's address: Vercel sets x-vercel-forwarded-for and x-forwarded-for itself, the client's address first. */
 export function clientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "unknown";
+  const first = (name: string) => request.headers.get(name)?.split(",")[0]?.trim();
+  return first("x-vercel-forwarded-for") || first("x-forwarded-for") || first("x-real-ip") || "unknown";
 }
 
 /** The body as JSON, or a ready answer when it is too large, not JSON, or too many messages. */
@@ -43,6 +43,9 @@ export async function handleMcpPost(request: Request, deps: McpDeps): Promise<Re
   if (!deps.allow(clientKey(request))) return rpcError(429, -32000, MCP_COPY.tooMany, { "Retry-After": "60" });
   const read = await readBody(request);
   if ("refuse" in read) return read.refuse;
+  // Each further message in a batch counts as a request of its own (security review, 2026-12-01)
+  const extra = Array.isArray(read.body) ? read.body.length - 1 : 0;
+  for (let i = 0; i < extra; i++) if (!deps.allow(clientKey(request))) return rpcError(429, -32000, MCP_COPY.tooMany, { "Retry-After": "60" });
   let server: ReturnType<typeof createFootholdServer> | null = null;
   try {
     server = createFootholdServer(deps.db());

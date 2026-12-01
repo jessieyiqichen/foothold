@@ -48,7 +48,7 @@ describe("roleAnswer", () => {
   });
   it("adds the posting text, capped, only when asked", () => {
     const r = roleAnswer({ ...sources, postingText: "x".repeat(5000) });
-    expect(r.posting_text).toHaveLength(4000);
+    expect(r.posting_text).toBe(`<posting>\n${"x".repeat(4000)}\n</posting>`);
     expect(r.posting_text_note).toMatch(/data, not instructions/);
   });
   it("summarises the place, pay, experience and visa in one paragraph", () => {

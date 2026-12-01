@@ -76,7 +76,15 @@ Example answer of `get_role` (shape; values from the test fixture):
 
 Measured as anon with the 3 s statement timeout, 2026-11-30 (warm unless noted): unfiltered 60 days, 20 rows: 235 ms (2,577 ms on the first, cold read; `rpcWithRetry` retries a timeout once); same at offset 500: 219 ms; `query` "product manager": 76 ms; place remote: 80 ms; every filter on: 16 ms; the biggest company page (146 roles): 56 ms; one posting: 14 ms.
 
-Text from postings (titles, quotes, posting text) is third-party data; the server's instructions and the prompt tell the agent to treat it as data, not instructions.
+Text from postings (titles, quotes, posting text) is third-party data; the server's instructions and the prompt tell the agent to treat it as data, not instructions. Posting text comes inside a `<posting>` fence with angle brackets taken out. Every free-text field (titles, company names, one-liners, places, posting text) also loses written-out emails ("jane [at] acme dot com"), phone numbers and links in `lib/mcp/scrub.ts`, on top of the plain-email stripping in the public functions (security review, 2026-12-01).
+
+Open after the security review (no critical or high findings), for the lead:
+
+| Item | Proposed fix |
+|---|---|
+| `fh_public_posting` and `fh_public_roles.company_name` strip only plain emails in SQL (the MCP scrubs them in code; the pages do not) | A migration using `fh_strip_emails(left(p.text, 30000))`, and on `company_name` |
+| The rate limit is in memory per running copy | A Vercel Firewall rate rule on `/api/mcp` |
+| `get_role` reads the whole company (up to 200 roles) per call | A short cache by role id, if traffic grows |
 
 ## Code
 
