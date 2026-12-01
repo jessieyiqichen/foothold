@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { boardFromUrl, boardsInHtml, chooseBoard, READ_SYSTEMS } from "./board-links";
+import { ATS_ORDER } from "./parse";
+
+// Pages saved 2026-11-30 with the worker's User-Agent, after reading each site's robots.txt, cut to a few rows:
+// Linear's careers page (Ashby links inside the page's JSON), Vercel's (Greenhouse, with app4.greenhouse.io opt-out
+// links that are not a board), Retool's (Gem).
+const page = (name: string) => readFileSync(new URL(`../fixtures/careers/${name}`, import.meta.url), "utf8");
+
+describe("boardFromUrl: the six systems the worker reads", () => {
+  const cases: [string, string, string][] = [
+    ["https://jobs.ashbyhq.com/linear/6dd5500a-4bd4-4f57-ba09-7b07acefecf4", "ashby", "linear"],
+    ["https://jobs.ashbyhq.com/linear/6dd5500a-4bd4-4f57-ba09-7b07acefecf4/application", "ashby", "linear"],
+    ["https://jobs.ashbyhq.com/Lilac", "ashby", "Lilac"],
+    ["https://jobs.ashbyhq.com/posthog/embed?version=2", "ashby", "posthog"],
+    ["https://api.ashbyhq.com/posting-api/job-board/ramp?includeCompensation=true", "ashby", "ramp"],
+    ["https://boards.greenhouse.io/givedirectly", "greenhouse", "givedirectly"],
+    ["https://boards.greenhouse.io/givedirectly/jobs/4567890", "greenhouse", "givedirectly"],
+    ["https://job-boards.greenhouse.io/vercel/jobs/6231864004", "greenhouse", "vercel"],
+    ["https://job-boards.eu.greenhouse.io/wayve/jobs/123", "greenhouse", "wayve"],
+    ["https://boards.greenhouse.io/embed/job_board?for=brex&b=https%3A%2F%2Fwww.brex.com%2Fcareers", "greenhouse", "brex"],
+    ["https://boards.greenhouse.io/embed/job_board/js?for=figma", "greenhouse", "figma"],
+    ["https://job-boards.greenhouse.io/embed/job_app?for=anthropic&token=4020350008", "greenhouse", "anthropic"],
+    ["https://boards-api.greenhouse.io/v1/boards/stripe/jobs?content=true", "greenhouse", "stripe"],
+    ["https://jobs.lever.co/palantir", "lever", "palantir"],
+    ["https://jobs.lever.co/palantir/3c4f5a1b-8f7e-4e0a-9d1e-1b2c3d4e5f60/apply", "lever", "palantir"],
+    ["https://jobs.eu.lever.co/spotify", "lever", "spotify"],
+    ["https://api.lever.co/v0/postings/plaid?mode=json", "lever", "plaid"],
+    ["https://jobs.gem.com/retool/4003629005", "gem", "retool"],
+    ["https://api.gem.com/job_board/v0/retool/job_posts/", "gem", "retool"],
+    ["https://ats.rippling.com/rippling/jobs", "rippling", "rippling"],
+    ["https://ats.rippling.com/en-GB/acme-corp/jobs/7f1e", "rippling", "acme-corp"],
+    ["https://api.rippling.com/platform/api/ats/v1/board/acme/jobs", "rippling", "acme"],
+    ["https://expedock.bamboohr.com/careers", "bamboohr", "expedock"],
+    ["https://Expedock.BambooHR.com/careers/42", "bamboohr", "expedock"],
+    ["https://apply.workable.com/huggingface/", "workable", "huggingface"],
+    ["https://apply.workable.com/huggingface/j/1A2B3C4D5E/", "workable", "huggingface"],
+    ["https://apply.workable.com/api/v1/widget/accounts/huggingface?details=true", "workable", "huggingface"],
+  ];
+  it.each(cases)("%s is %s / %s", (url, system, slug) => {
+    expect(boardFromUrl(url)).toEqual({ system, slug });
+  });
+});
+
+describe("boardFromUrl: systems detected but not read yet", () => {
+  const cases: [string, string, string][] = [
+    ["https://jobs.smartrecruiters.com/Visa", "smartrecruiters", "Visa"],
+    ["https://careers.smartrecruiters.com/BoschGroup/students", "smartrecruiters", "BoschGroup"],
+    ["https://acme.teamtailor.com/jobs", "teamtailor", "acme"],
+    ["https://career.teamtailor.com/jobs/123-x", "teamtailor", "career"],
+    ["https://acme.recruitee.com/o/engineer", "recruitee", "acme"],
+    ["https://acme.jobs.personio.de/job/123", "personio", "acme"],
+    ["https://acme-gmbh.jobs.personio.com/", "personio", "acme-gmbh"],
+    ["https://acme.breezy.hr/p/abc-engineer", "breezy", "acme"],
+    ["https://nvidia.wd5.myworkdayjobs.com/en-US/NVIDIAExternalCareerSite", "workday", "nvidia"],
+  ];
+  it.each(cases)("%s is %s / %s", (url, system, slug) => {
+    expect(boardFromUrl(url)).toEqual({ system, slug });
+  });
+});
+
+describe("boardFromUrl: not a board", () => {
+  const urls = [
+    "http://app4.greenhouse.io/ai_opt_out_request/job_post/6231864004/ai_opt_out", // a Greenhouse app page, and http
+    "http://jobs.lever.co/palantir", // http is never kept
+    "https://www.greenhouse.io/careers", // the vendor's own site
+    "https://boards.greenhouse.io/", "https://boards.greenhouse.io/embed/job_board", // no board name
+    "https://jobs.ashbyhq.com/", "https://jobs.lever.co",
+    "https://www.bamboohr.com/careers", "https://api.bamboohr.com/x", "https://help.bamboohr.com/",
+    "https://www.workable.com/", "https://jobs.workable.com/search", "https://apply.workable.com/j/1A2B3C4D5E",
+    "https://www.teamtailor.com/en/", "https://app.recruitee.com/", "https://www.breezy.hr/", "https://www.myworkdayjobs.com/",
+    "https://jobs.ashbyhq.com/a%2Fb", "https://jobs.ashbyhq.com/..", "https://jobs.ashbyhq.com/bad%20name",
+    "https://jobs.lever.co/" + "x".repeat(120),
+    "https://jobs.ashbyhq.com.evil.example/linear", "https://evil.example/jobs.ashbyhq.com/linear",
+    "https://user:pw@jobs.lever.co/palantir", "https://jobs.lever.co:8443/palantir",
+    "not a url", "", "//jobs.lever.co/palantir",
+  ];
+  it.each(urls)("%s", (url) => {
+    expect(boardFromUrl(url)).toBeNull();
+  });
+  it("never throws on a value that is not a string", () => {
+    for (const v of [null, undefined, 42, {}, []]) expect(boardFromUrl(v as unknown as string)).toBeNull();
+  });
+});
+
+describe("READ_SYSTEMS", () => {
+  it("is exactly the six systems board discovery reads", () => {
+    expect([...READ_SYSTEMS].sort()).toEqual([...ATS_ORDER].sort());
+  });
+});
+
+describe("boardsInHtml", () => {
+  it("finds Linear's Ashby board in the JSON of its careers page, counted once per link", () => {
+    expect(boardsInHtml(page("linear-careers.html"))).toEqual([{ system: "ashby", slug: "linear", count: 3 }]);
+  });
+  it("finds Vercel's Greenhouse board and not the app4 opt-out links", () => {
+    expect(boardsInHtml(page("vercel-careers.html"))).toEqual([{ system: "greenhouse", slug: "vercel", count: 2 }]);
+  });
+  it("finds Retool's Gem board", () => {
+    expect(boardsInHtml(page("retool-careers.html"))).toEqual([{ system: "gem", slug: "retool", count: 2 }]);
+  });
+  it("reads href and src attributes, protocol-relative links, entity-escaped and JSON-escaped ones", () => {
+    const html = [
+      '<iframe src="https://boards.greenhouse.io/embed/job_board?for=acme&amp;b=x"></iframe>',
+      '<script src="//boards.greenhouse.io/embed/job_board/js?for=acme"></script>',
+      '{"url":"https:\\/\\/jobs.lever.co\\/acme\\/123"}',
+      "<a href='https://jobs.lever.co/acme'>Jobs</a>",
+    ].join("\n");
+    expect(boardsInHtml(html)).toEqual([{ system: "greenhouse", slug: "acme", count: 2 }, { system: "lever", slug: "acme", count: 2 }]);
+  });
+  it("groups the same board written in different cases, keeping the first spelling", () => {
+    const html = "https://jobs.ashbyhq.com/Acme https://jobs.ashbyhq.com/acme/1 https://jobs.ashbyhq.com/acme/2";
+    expect(boardsInHtml(html)).toEqual([{ system: "ashby", slug: "Acme", count: 3 }]);
+  });
+  it("finds nothing on a page with no board link, and nothing in a value that is not a string", () => {
+    expect(boardsInHtml(page("linear-home.html"))).toEqual([]);
+    expect(boardsInHtml(null as unknown as string)).toEqual([]);
+  });
+  it("takes linear time on hostile input", () => {
+    const hostile = "//".repeat(200_000) + "https://" + "a.".repeat(200_000);
+    const t = Date.now();
+    boardsInHtml(hostile);
+    expect(Date.now() - t).toBeLessThan(1500);
+  });
+});
+
+describe("chooseBoard", () => {
+  const company = { name: "Acme Robotics", domain: "acme.ai", slug: "acme-robotics" };
+  it("takes the one board the worker reads", () => {
+    expect(chooseBoard([{ system: "lever", slug: "acmeco", count: 1 }], company)).toEqual({ kind: "read", system: "lever", slug: "acmeco" });
+  });
+  it("prefers a readable board to a detection-only one", () => {
+    const refs = [{ system: "workday" as const, slug: "acme", count: 9 }, { system: "ashby" as const, slug: "acmehq", count: 1 }];
+    expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acmehq" });
+  });
+  it("among several readable boards takes the one named like the company, else refuses to guess", () => {
+    const refs = [{ system: "greenhouse" as const, slug: "partnerco", count: 5 }, { system: "ashby" as const, slug: "acme", count: 1 }];
+    expect(chooseBoard(refs, company)).toEqual({ kind: "read", system: "ashby", slug: "acme" });
+    const strangers = [{ system: "greenhouse" as const, slug: "foo", count: 5 }, { system: "lever" as const, slug: "bar", count: 1 }];
+    expect(chooseBoard(strangers, company)).toEqual({ kind: "several", count: 2 });
+  });
+  it("names a Workable board or a detection-only system without reading it", () => {
+    expect(chooseBoard([{ system: "workable", slug: "acme", count: 1 }], company)).toEqual({ kind: "unread", system: "workable", slug: "acme" });
+    expect(chooseBoard([{ system: "teamtailor", slug: "acme", count: 2 }], company)).toEqual({ kind: "unread", system: "teamtailor", slug: "acme" });
+  });
+  it("finds nothing in an empty list", () => {
+    expect(chooseBoard([], company)).toEqual({ kind: "none" });
+  });
+});

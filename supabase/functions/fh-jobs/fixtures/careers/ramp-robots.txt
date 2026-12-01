@@ -1,0 +1,11 @@
+User-Agent: *
+Disallow: /partners/
+Disallow: /lp2/
+Disallow: /cro/
+Disallow: /ramp-at-60-billion
+Disallow: /thank-you/
+Disallow: /*.csv
+Disallow: /api/faq-data
+
+Host: https://ramp.com
+Sitemap: https://ramp.com/sitemap/root.xml

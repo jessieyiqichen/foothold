@@ -1,0 +1,18 @@
+User-Agent: Fasterfox
+Disallow: /
+
+User-Agent: GPTBot
+Allow: /pricing/$
+Allow: /pricing-faq/$
+Disallow: /
+
+User-Agent: cohere-ai
+Disallow: /
+
+User-Agent: ClaudeBot
+Allow: /pricing/$
+Allow: /pricing-faq/$
+Disallow: /
+
+User-Agent: CCBot
+Disallow: /
