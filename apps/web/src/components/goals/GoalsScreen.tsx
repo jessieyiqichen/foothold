@@ -22,6 +22,8 @@ const HEADER = (
     title="Your goals"
     intro="Tap one to see progress, edit or remove"
     back={null}
+    shape="triangle"
+    tile="green"
   />
 );
 
