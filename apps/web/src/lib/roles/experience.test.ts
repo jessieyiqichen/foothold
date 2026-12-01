@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  EXPERIENCE, EXPERIENCE_COPY, experienceArgs, experienceOf, levelsToExperience, parseExperience, writeExperience, type Experience,
+  EXPERIENCE, EXPERIENCE_COPY, experienceArgs, experienceMask, experienceOf, levelsToExperience, parseExperience, writeExperience, type Experience,
 } from "./experience";
 
 const parse = (query: string) => parseExperience(new URLSearchParams(query));
@@ -98,6 +98,43 @@ describe("parseExperience and writeExperience: the filter in the URL", () => {
     expect(parse("level=entry,senior&years=hide")).toEqual(["new_grad"]);
     expect(parse("years=hide")).toBeNull();
     expect(parse("level=senior&years=show")).toEqual(["years_3_5", "years_6_plus"]);
+    expect(parse("level=&years=hide")).toEqual(["intern", "new_grad", "not_stated"]);
+  });
+
+  it("never turns old filters that leave nothing into no filter: it keeps the level's nearest bucket", () => {
+    expect(parse("level=senior&maxyears=3")).toEqual(["years_3_5"]);
+    expect(parse("level=senior&maxyears=1")).toEqual(["years_3_5"]);
+    expect(parse("level=senior&years=hide")).toEqual(["years_3_5"]);
+    expect(parse("level=management&maxyears=5")).toEqual(["years_6_plus"]);
+    expect(parse("level=management&years=hide")).toEqual(["years_6_plus"]);
+    expect(parse("level=senior,management&maxyears=1&years=hide")).toEqual(["years_3_5"]);
+  });
+
+  it("leaves Experience to the profile for an old link naming only levels it does not know", () => {
+    expect(parse("level=boss")).toBeNull();
+    expect(parse("level=boss&maxyears=3")).toBeNull();
+  });
+
+  it("keeps an old empty Level as no filter, narrowed by the years it gives", () => {
+    expect(parse("level=")).toEqual([]);
+    expect(parse("level=&maxyears=5")).toEqual(["intern", "new_grad", "years_3_5", "not_stated"]);
+  });
+
+  it("gives no old combination an empty list unless the link said any level and nothing else", () => {
+    const levels = [null, "", "intern", "entry", "unspecified", "senior", "management", "senior,management", "boss"];
+    for (const level of levels) {
+      for (const years of [null, "1", "3", "5", "9"]) {
+        for (const hide of [false, true]) {
+          const params = new URLSearchParams();
+          if (level !== null) params.set("level", level);
+          if (years !== null) params.set("maxyears", years);
+          if (hide) params.set("years", "hide");
+          const picked = parseExperience(params);
+          const anyLevel = level === "" && years === null && !hide;
+          if (!anyLevel) expect(picked, params.toString()).not.toEqual([]);
+        }
+      }
+    }
   });
 
   it("lets the new key win over the old ones", () => {
@@ -109,5 +146,13 @@ describe("experienceArgs: what the database is asked", () => {
   it("sends the buckets only when some are picked", () => {
     expect(experienceArgs(["intern", "not_stated"])).toEqual({ p_experience: ["intern", "not_stated"] });
     expect(experienceArgs([])).toEqual({});
+  });
+});
+
+describe("experienceMask: a set of buckets as fh_roles_facets' bits", () => {
+  it("gives each bucket its bit in the filter's order, and every bit for none picked", () => {
+    expect(EXPERIENCE.map((o) => experienceMask([o.id]))).toEqual([1, 2, 4, 8, 16]);
+    expect(experienceMask(["not_stated", "new_grad"])).toBe(18);
+    expect(experienceMask([])).toBe(31);
   });
 });

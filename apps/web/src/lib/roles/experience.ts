@@ -1,7 +1,8 @@
 // One Experience filter on Jobs (user, 2026-11-30): it replaces Level (read from the title) and Up to N years (read
 // from the posting). Five buckets; the rule is the database's fh_experience_bucket
-// (supabase/migrations/20261201400000_foothold_experience_filter.sql) and experienceOf mirrors it for the tests. The
-// profile's levels give the default picks; an old link with level, maxyears or years still loads. Pure.
+// (supabase/migrations/20261201400000_foothold_experience_filter.sql), written here once as data (EXPERIENCE_RULE) so
+// experience-migration.test.ts can check the SQL says the same. The profile's levels give the default picks; an old
+// link with level, maxyears or years still loads. Pure.
 
 export const EXPERIENCE = [
   { id: "intern", label: "Internship", short: "Internship" },
@@ -18,22 +19,42 @@ export const EXPERIENCE_COPY = {
   caption: "Years the posting asks for, or else the job title",
 } as const;
 
+/** The bucket rule, in the order it is applied. To change it, change this and fh_experience_bucket together (the
+ *  migration test fails until both agree):
+ *  1. titleFirst: a title level that wins whatever the years;
+ *  2. yearsCuts: the years the posting states (fh_posting_signals.years_min), each cut "up to N", then yearsAbove;
+ *  3. titleFallback: with no years stated, the title's level (senior went to 3–5 on the user's word, 2026-11-30);
+ *  4. none: neither. */
+export const EXPERIENCE_RULE = {
+  titleFirst: { intern: "intern" },
+  yearsCuts: [{ upTo: 2, bucket: "new_grad" }, { upTo: 5, bucket: "years_3_5" }],
+  yearsAbove: "years_6_plus",
+  titleFallback: { entry: "new_grad", senior: "years_3_5", management: "years_6_plus" },
+  none: "not_stated",
+} as const satisfies {
+  titleFirst: Record<string, Experience>;
+  yearsCuts: readonly { upTo: number; bucket: Experience }[];
+  yearsAbove: Experience;
+  titleFallback: Record<string, Experience>;
+  none: Experience;
+};
+
 const KEY = "exp";
 const ORDER: readonly Experience[] = EXPERIENCE.map((o) => o.id);
 const inOrder = (picked: ReadonlySet<string>): Experience[] => ORDER.filter((id) => picked.has(id));
+const lookup = (table: Readonly<Record<string, Experience>>, level: string | null): Experience | undefined =>
+  (level !== null && Object.hasOwn(table, level) ? table[level] : undefined);
 
-/** The bucket a posting falls in: an intern title first, then the years the posting states, then the title. */
+/** The bucket a posting falls in, by EXPERIENCE_RULE. */
 export function experienceOf(level: string | null, yearsMin: number | null): Experience {
-  if (level === "intern") return "intern";
-  if (yearsMin !== null) return yearsMin <= 2 ? "new_grad" : yearsMin <= 5 ? "years_3_5" : "years_6_plus";
-  if (level === "entry") return "new_grad";
-  // A senior title asks for 3–5 years about as often as 6+; the user put it in 3–5 (2026-11-30)
-  if (level === "senior") return "years_3_5";
-  if (level === "management") return "years_6_plus";
-  return "not_stated";
+  const rule = EXPERIENCE_RULE;
+  const first = lookup(rule.titleFirst, level);
+  if (first) return first;
+  if (yearsMin !== null) return rule.yearsCuts.find((cut) => yearsMin <= cut.upTo)?.bucket ?? rule.yearsAbove;
+  return lookup(rule.titleFallback, level) ?? rule.none;
 }
 
-/** A title level as buckets: senior titles state 3–5 years about as often as 6+ (live data, 2026-11-30). */
+/** A title level as buckets: a senior title states 3–5 years about as often as 6+ (live data, 2026-11-30). */
 const FROM_LEVEL: Record<string, readonly Experience[]> = {
   intern: ["intern"],
   entry: ["new_grad"],
@@ -57,14 +78,22 @@ const NEEDS_YEARS: ReadonlySet<Experience> = new Set(["years_3_5", "years_6_plus
 
 const pickList = (raw: string): Experience[] => inOrder(new Set(raw.split(",").map((part) => part.trim())));
 
-/** An old link (level, maxyears, years=hide) read as buckets; null when it says nothing about experience. */
+/** An old link (level, maxyears, years=hide) read as buckets. null (the profile's) when it says nothing about
+ *  experience or names only levels it does not know; an empty list (no filter) only for an old "any level" with
+ *  nothing else. When the old filters together leave no bucket (a senior level with up to 3 years), the level's
+ *  nearest bucket stays rather than no filter (review, 2026-11-30). */
 function parseLegacy(params: URLSearchParams): Experience[] | null {
   const level = params.get("level");
-  const within = WITHIN_YEARS[params.get("maxyears") ?? ""];
-  const fromLevel = level === null ? null : levelsToExperience(level.split(",").map((part) => part.trim()));
-  let picked = fromLevel && within ? fromLevel.filter((id) => within.includes(id)) : fromLevel ?? (within ? [...within] : null);
-  if (picked && params.get("years") === "hide") picked = picked.filter((id) => !NEEDS_YEARS.has(id));
-  return picked;
+  const within = WITHIN_YEARS[params.get("maxyears") ?? ""] ?? null;
+  const hide = params.get("years") === "hide";
+  if (level === null && within === null) return null;
+  const named = level === null ? [] : level.split(",").map((part) => part.trim()).filter(Boolean);
+  const fromLevel = named.length > 0 ? levelsToExperience(named) : null;
+  if (fromLevel !== null && fromLevel.length === 0) return null;
+  if (fromLevel === null && within === null && !hide) return [];
+  const wide = fromLevel ?? ORDER;
+  const left = wide.filter((id) => (within ?? ORDER).includes(id) && !(hide && NEEDS_YEARS.has(id)));
+  return left.length > 0 ? left : [wide[0]];
 }
 
 /** null: as on the profile; an empty list: no filter. */
@@ -84,3 +113,10 @@ export const experienceArgs = (picked: readonly Experience[]): { p_experience?: 
 
 export const experienceLabel = (id: Experience): string => EXPERIENCE.find((o) => o.id === id)?.label ?? id;
 export const experienceShort = (id: Experience): string => EXPERIENCE.find((o) => o.id === id)?.short ?? id;
+
+/** A set of buckets as the bits fh_roles_facets counts by ('experience_any'): Internship 1, New grad 2, 3–5 4, 6+ 8,
+ *  Not stated 16, in EXPERIENCE's order. None picked is every bucket, since none picked is no filter. */
+export function experienceMask(picked: readonly Experience[]): number {
+  const ids = picked.length > 0 ? picked : ORDER;
+  return ids.reduce((mask, id) => mask | (1 << ORDER.indexOf(id)), 0);
+}
