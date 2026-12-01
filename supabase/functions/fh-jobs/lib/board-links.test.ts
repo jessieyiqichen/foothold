@@ -156,6 +156,23 @@ describe("namedLike (second review, 2026-11-30)", () => {
     expect(like("Acme Ltd", "acmehq")).toBe(false);
     expect(like("Scale AI", "scaleai")).toBe(true);
   });
+  it("counts a legal suffix kept joined as the same name (third review)", () => {
+    expect(like("Open Co", "openco")).toBe(true);
+    expect(like("Acme Inc", "acmeinc")).toBe(true);
+    expect(like("Acme Inc", "acme-inc")).toBe(true);
+    expect(like("Open Co", "openai")).toBe(false);
+  });
+  it("folds accents before comparing (third review)", () => {
+    expect(like("Café", "cafe")).toBe(true);
+    expect(like("Pléo", "pleo")).toBe(true);
+    expect(like("Zoë Health", "zoehealth")).toBe(true);
+  });
+  it("takes a two-letter name only exactly or with a prefix, never with a suffix (third review)", () => {
+    expect(like("Ro", "ro")).toBe(true);
+    expect(like("Ro", "getro")).toBe(true);
+    expect(like("Ro", "joinro")).toBe(true);
+    for (const s of ["roai", "rohq", "rohealth", "getroai", "rob"]) expect(like("Ro", s), s).toBe(false);
+  });
   it("never takes a name shorter than two characters, or a board name that is only part of it", () => {
     expect(like("A", "a")).toBe(false);
     expect(like("", "acme")).toBe(false);

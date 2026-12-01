@@ -6,7 +6,7 @@
 // reported, never written.
 // No Deno or Node imports.
 
-import { boardFromUrl, chooseBoard, type CountedRef } from "./board-links.ts";
+import { boardFromUrl, chooseBoard, type CountedRef, nameWords } from "./board-links.ts";
 import type { Discovery } from "./discover.ts";
 
 /** The board hosts searched: the systems the worker reads, Workable, and SmartRecruiters (named only: its API's
@@ -53,9 +53,11 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Whether the text names the company as whole words, in any case; the name's words may be joined by space, dash or dot. */
 export function mentions(textIn: string, name: string): boolean {
-  const words = (typeof name === "string" ? name : "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  // The name without its legal suffix and punctuation, accents folded ("Acme, Inc." is "acme"); the text folded too
+  const { words } = nameWords(name);
   if (words.length === 0 || typeof textIn !== "string") return false;
-  return new RegExp(`(^|[^a-z0-9])${words.map(escape).join("[\\s.\\-]*")}([^a-z0-9]|$)`).test(textIn.toLowerCase());
+  const text = textIn.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return new RegExp(`(^|[^a-z0-9])${words.map(escape).join("[\\s.,&\\-]*")}([^a-z0-9]|$)`).test(text);
 }
 
 /** The board a search reply points at for this company: read, named only (detection-only system), unnamed (a board

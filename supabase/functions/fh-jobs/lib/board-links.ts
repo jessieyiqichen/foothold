@@ -146,28 +146,41 @@ const LEGAL = new Set(["inc", "llc", "ltd", "corp", "co"]);
 const PREFIXES = ["get", "join", "try", "use", "with", "hey"];
 const SUFFIXES = ["hq", "ai", "app", "labs", "jobs", "careers", "team", "inc", "io", "co", "tech", "health", "bio"];
 
-/** Lower case, alphanumerics only, without a trailing legal suffix word; and whether one was dropped. */
-function normal(s: string | null | undefined): { core: string; legal: boolean } {
-  const words = (s ?? "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  const legal = words.length > 1 && LEGAL.has(words[words.length - 1]);
-  return { core: (legal ? words.slice(0, -1) : words).join(""), legal };
+/** The words of a name or board name: accents folded ("Pleo" with an accent is "pleo"), lower case, split at
+ *  anything that is not a letter or digit, and a trailing legal suffix word dropped ("Acme, Inc." is "acme").
+ *  Shared with search.ts. */
+export function nameWords(s: string | null | undefined): { words: string[]; legal: string | null } {
+  const all = (typeof s === "string" ? s : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .split(/[^a-z0-9]+/).filter(Boolean);
+  const last = all[all.length - 1];
+  const legal = all.length > 1 && LEGAL.has(last) ? last : null;
+  return { words: legal ? all.slice(0, -1) : all, legal };
 }
 
-/** Whether a board name is the company's name: equal once normalized, or the name with one prefix and/or one suffix
- *  from the fixed lists. Never a part of the name, never the name inside a longer word ("linearb", "scale" for
- *  "Scale AI", "lab" for "Labelbox"). A name that carried a legal suffix may not swap it for another ("Open Co" is not
- *  "openai"). The company's name only: its domain or listing slug is not evidence that a board is its own. */
+/** A name as one string without its legal suffix (core), and with it (full: "openco" for "Open Co"). */
+function normal(s: string | null | undefined): { core: string; full: string; legal: boolean } {
+  const { words, legal } = nameWords(s);
+  return { core: words.join(""), full: words.join("") + (legal ?? ""), legal: legal !== null };
+}
+
+/** Whether a board name is the company's name: equal once normalized (with or without its legal suffix kept joined:
+ *  "openco" for "Open Co"), or the name with one prefix and/or one suffix from the fixed lists. Never a part of the
+ *  name, never the name inside a longer word ("linearb", "scale" for "Scale AI", "lab" for "Labelbox"). A name that
+ *  carried a legal suffix may not swap it for another ("Open Co" is not "openai"). A two-letter name takes a prefix
+ *  only, never a suffix ("Ro" is "getro", not "roai"). The company's name only: its domain or listing slug is not
+ *  evidence that a board is its own. */
 export function namedLike(slug: string, c: { name: string; domain: string | null; slug: string | null }): boolean {
   const name = normal(c.name);
   const s = normal(slug).core;
   if (name.core.length < 2 || s.length < 2) return false;
-  if (s === name.core) return true;
+  if (s === name.core || (name.legal && s === name.full)) return true;
+  const suffixes = name.legal || name.core.length < 3 ? [] : SUFFIXES;
   const fronts = ["", ...PREFIXES.filter((p) => s.startsWith(p))];
   return fronts.some((p) => {
     const rest = s.slice(p.length);
     if (!rest.startsWith(name.core)) return false;
     const tail = rest.slice(name.core.length);
-    return tail === "" ? p !== "" : !name.legal && SUFFIXES.includes(tail);
+    return tail === "" ? p !== "" : suffixes.includes(tail);
   });
 }
 

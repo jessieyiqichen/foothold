@@ -45,6 +45,13 @@ describe("mentions", () => {
     expect(mentions("jobs at ACME ROBOTICS", "Acme Robotics")).toBe(true);
     expect(mentions("Ramp Health is hiring", "Ramp")).toBe(true);
   });
+  it("drops legal suffixes and punctuation from the name, and folds accents on both sides (third review)", () => {
+    expect(mentions("Jobs at Acme", "Acme Inc")).toBe(true);
+    expect(mentions("Acme - Careers", "Acme, Inc.")).toBe(true);
+    expect(mentions("Jobs at Pléo", "Pleo")).toBe(true);
+    expect(mentions("Pleo careers", "Pléo")).toBe(true);
+    expect(mentions("Acmeinc jobs", "Acme Inc")).toBe(false); // still whole words
+  });
   it("does not find it inside another word", () => {
     expect(mentions("LinearB open positions", "Linear")).toBe(false);
     expect(mentions("trampoline parks", "Ramp")).toBe(false);
@@ -65,6 +72,12 @@ describe("boardFromSearch", () => {
     expect(boardFromSearch(r, linear)).toEqual({ kind: "unnamed", system: "ashby", slug: "linear", where: "search" });
     const scale = { web: { results: [{ url: "https://jobs.ashbyhq.com/scaleai", title: "Scale jobs", description: "Scale AI" }] } };
     expect(boardFromSearch(scale, { name: "Scale AI", domain: null, slug: null })).toMatchObject({ kind: "unnamed" });
+  });
+  it("takes a board whose title names the company without its legal suffix, and keeps two-letter names strict", () => {
+    const r = { web: { results: [{ url: "https://jobs.lever.co/acme", title: "Jobs at Acme", description: "" }] } };
+    expect(boardFromSearch(r, { name: "Acme, Inc.", domain: null, slug: null })).toEqual({ kind: "read", system: "lever", slug: "acme", where: "search" });
+    const ro = { web: { results: [{ url: "https://jobs.ashbyhq.com/roai", title: "Ro AI jobs", description: "" }] } };
+    expect(boardFromSearch(ro, { name: "Ro", domain: null, slug: null })).toMatchObject({ kind: "unnamed" });
   });
   it("never takes a board whose result does not name the company", () => {
     const r = { web: { results: [{ url: "https://jobs.lever.co/acme", title: "Careers", description: "Open positions." }] } };
