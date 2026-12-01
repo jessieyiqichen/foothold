@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { loadSaved } from "@/lib/cards/remote";
 import { CARDS_COPY } from "@/lib/cards/copy";
@@ -12,10 +12,10 @@ export interface SaveControl {
   save: (roleId: string) => void;
 }
 
-/** The Save keys on the Jobs cards (signed in): the Tracker is read once, so a role whose company is already there says
- *  Saved; pressing Save looks up the role's company and saves it unless it is tracked already (lib/matches/save.ts). */
+/** The Save keys on the Jobs cards (signed in): the Tracker is read once, so a role whose card is already there says
+ *  Saved; pressing Save looks up the role's company and saves it, which never changes a company already tracked (the
+ *  database ignores the insert; lib/matches/save.ts), so nothing here has to be loaded first. */
 export function useSaveRoles(withDb: WithDb, enabled: boolean): SaveControl {
-  const companies = useRef<Set<number>>(new Set());
   const [states, setStates] = useState<Record<string, SaveState>>({});
   const [savedRoles, setSavedRoles] = useState<Set<string>>(new Set());
 
@@ -23,10 +23,8 @@ export function useSaveRoles(withDb: WithDb, enabled: boolean): SaveControl {
     if (!enabled) return;
     let live = true;
     withDb(CARDS_COPY.savedFailed, (db) => loadSaved(db)).then((result) => {
-      if (!live || !result.ok) return;
-      const tracked = trackedFrom(result.value);
-      companies.current = tracked.companies;
-      setSavedRoles(tracked.roles);
+      // Only the starting labels depend on this; a failed read leaves every key at Save, which is still safe
+      if (live && result.ok) setSavedRoles(trackedFrom(result.value).roles);
     });
     return () => {
       live = false;
@@ -36,10 +34,9 @@ export function useSaveRoles(withDb: WithDb, enabled: boolean): SaveControl {
   const stateOf = useCallback((roleId: string): SaveState => states[roleId] ?? (savedRoles.has(roleId) ? "saved" : "save"), [states, savedRoles]);
 
   const save = useCallback((roleId: string) => {
-    setStates((now) => ({ ...now, [roleId]: "saving" }));
-    withDb(MATCHES_COPY.saveFailed, (db) => saveRole(db, roleId, companies.current)).then((result) => {
-      if (result.ok && result.value !== null) companies.current = new Set([...companies.current, result.value]);
-      setStates((now) => ({ ...now, [roleId]: result.ok && result.value !== null ? "saved" : "failed" }));
+    setStates((now) => (now[roleId] === "saving" || now[roleId] === "saved" ? now : { ...now, [roleId]: "saving" }));
+    withDb(MATCHES_COPY.saveFailed, (db) => saveRole(db, roleId)).then((result) => {
+      setStates((now) => ({ ...now, [roleId]: !result.ok ? "failed" : result.value === null ? "none" : "saved" }));
     });
   }, [withDb]);
 

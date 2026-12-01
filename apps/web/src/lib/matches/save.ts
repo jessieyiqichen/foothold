@@ -1,13 +1,16 @@
 // Save from a Jobs card (user, 2026-12-01: "job的卡片没有可以save的"). Saving is per company, as everywhere in
-// Foothold (the Tracker lists companies); a Jobs row knows its role, so the role's company is looked up first. A
-// company already in the Tracker is never written again: saving it would put a later stage (Reached out, Replied) back
-// to Saved. Pure, except the two calls, which take the database.
-import { decide, type CardsDb } from "../cards/remote";
+// Foothold (the Tracker lists companies); a Jobs row knows its role, so the role's company is looked up first. The save
+// is an insert that does nothing when the person already has a row for the company (ON CONFLICT DO NOTHING), so a
+// later stage (Reached out, Offer) or a Closed company is never put back to Saved, whatever the page has loaded
+// (review, 2026-12-01). Pure, except the two calls, which take the database.
+import { DECISION_CONFLICT, DECISIONS_TABLE } from "../cards/constants";
+import type { CardsDb } from "../cards/remote";
 import type { SavedCard } from "../cards/types";
 import type { Result } from "../profile/types";
 import { MATCHES_COPY } from "./copy";
 
-export type SaveState = "save" | "saving" | "saved" | "failed";
+/** none: the role has no company to save (a Hacker News post not linked to one); the key goes away. */
+export type SaveState = "save" | "saving" | "saved" | "failed" | "none";
 
 /** What the person has in the Tracker: its companies, and the roles their cards list, so a row can say Saved before
  *  any lookup. A closed company counts as not saved: saving it again puts it back in the Tracker. */
@@ -36,13 +39,25 @@ export async function companyOfRole(db: CardsDb, roleId: string): Promise<Result
   }
 }
 
-/** Saves the role's company unless it is already tracked. Returns the company id it saved or found, or null when the
- *  role has no company. */
-export async function saveRole(db: CardsDb, roleId: string, trackedCompanies: ReadonlySet<number>): Promise<Result<number | null>> {
+/** Saves the role's company, or leaves it as it is when the person already tracks it in any stage. Returns the company
+ *  id, or null when the role has no company. */
+export async function saveRole(db: CardsDb, roleId: string): Promise<Result<number | null>> {
   const company = await companyOfRole(db, roleId);
-  if (!company.ok || company.value === null || trackedCompanies.has(company.value)) return company;
-  const saved = await decide(db, company.value, "saved");
-  return saved.ok ? { ok: true, value: company.value } : { ok: false, message: MATCHES_COPY.saveFailed };
+  if (!company.ok || company.value === null) return company;
+  try {
+    const { error } = await db.from(DECISIONS_TABLE).upsert(
+      { company_id: company.value, decision: "saved", decided_at: new Date().toISOString() },
+      { onConflict: DECISION_CONFLICT, ignoreDuplicates: true },
+    );
+    if (error) {
+      console.error("Foothold: save a company from Jobs failed", error.message);
+      return { ok: false, message: MATCHES_COPY.saveFailed };
+    }
+    return company;
+  } catch (cause) {
+    console.error("Foothold: save a company from Jobs failed", cause);
+    return { ok: false, message: MATCHES_COPY.saveFailed };
+  }
 }
 
 /** The key's words for a state. */

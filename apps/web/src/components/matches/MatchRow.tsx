@@ -37,15 +37,16 @@ export function MatchRow({ match, selected = false, onSelect, save }: {
           <Link href={roleHref(match.id)} onClick={choose} aria-current={selected ? "true" : undefined} data-whole className={TITLE}>{match.title}</Link>
         )}
       </h3>
-      {save && match.companyId !== null && (
+      {save && match.companyId !== null && save.state !== "none" && (
         <Button
           variant={save.state === "saved" ? "chosen" : "secondary"}
           className={`${PRESSABLE_KEYS} min-h-8 shrink-0 px-2 text-note`}
-          onClick={save.onSave}
-          disabled={save.state === "saving" || save.state === "saved"}
+          // Not disabled while saving or saved, so keyboard focus stays on the key; a second press does nothing
+          onClick={() => { if (save.state === "save" || save.state === "failed") save.onSave(); }}
+          aria-disabled={save.state === "saving" || save.state === "saved"}
           aria-pressed={save.state === "saved"}
         >
-          {saveLabel(save.state)}<span className="sr-only"> {match.title}</span>
+          <span aria-live="polite">{saveLabel(save.state)}</span><span className="sr-only"> {match.title}</span>
         </Button>
       )}
       </div>

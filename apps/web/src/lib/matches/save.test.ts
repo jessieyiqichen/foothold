@@ -19,8 +19,8 @@ function fakeDb(companyId: number | null, opts: { lookupFails?: boolean; writeFa
         };
       }
       return {
-        upsert: async (row: unknown) => {
-          writes.push(row);
+        upsert: async (row: unknown, options: unknown) => {
+          writes.push({ row, options });
           return opts.writeFails ? { data: null, error: { message: "down" } } : { data: null, error: null };
         },
       };
@@ -42,32 +42,29 @@ describe("trackedFrom", () => {
 });
 
 describe("saveRole", () => {
-  it("looks up the role's company and saves it", async () => {
+  it("looks up the role's company and saves it with an insert that never overwrites a tracked company", async () => {
     const { db, writes } = fakeDb(7);
-    expect(await saveRole(db, "123", new Set())).toEqual({ ok: true, value: 7 });
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ company_id: 7, decision: "saved" });
-  });
-  it("never writes a company already in the Tracker, so a later stage is not put back to Saved", async () => {
-    const { db, writes } = fakeDb(7);
-    expect(await saveRole(db, "123", new Set([7]))).toEqual({ ok: true, value: 7 });
-    expect(writes).toHaveLength(0);
+    expect(await saveRole(db, "123")).toEqual({ ok: true, value: 7 });
+    expect(writes).toEqual([{
+      row: expect.objectContaining({ company_id: 7, decision: "saved" }),
+      options: { onConflict: "user_id,company_id", ignoreDuplicates: true },
+    }]);
   });
   it("writes nothing for a role with no company, or an id that is not a number", async () => {
     const none = fakeDb(null);
-    expect(await saveRole(none.db, "123", new Set())).toEqual({ ok: true, value: null });
+    expect(await saveRole(none.db, "123")).toEqual({ ok: true, value: null });
     expect(none.writes).toHaveLength(0);
     expect(await companyOfRole(none.db, "abc")).toEqual({ ok: true, value: null });
   });
   it("says it did not save when the lookup or the write fails", async () => {
-    expect(await saveRole(fakeDb(7, { lookupFails: true }).db, "123", new Set())).toEqual({ ok: false, message: MATCHES_COPY.saveFailed });
-    expect(await saveRole(fakeDb(7, { writeFails: true }).db, "123", new Set())).toEqual({ ok: false, message: MATCHES_COPY.saveFailed });
+    expect(await saveRole(fakeDb(7, { lookupFails: true }).db, "123")).toEqual({ ok: false, message: MATCHES_COPY.saveFailed });
+    expect(await saveRole(fakeDb(7, { writeFails: true }).db, "123")).toEqual({ ok: false, message: MATCHES_COPY.saveFailed });
   });
 });
 
 describe("saveLabel", () => {
   it("names each state", () => {
-    expect(["save", "saving", "saved", "failed"].map((s) => saveLabel(s as Parameters<typeof saveLabel>[0])))
-      .toEqual(["Save", "Saving…", "Saved", "Save again"]);
+    expect(["save", "saving", "saved", "failed", "none"].map((s) => saveLabel(s as Parameters<typeof saveLabel>[0])))
+      .toEqual(["Save", "Saving…", "Saved", "Save again", "Save"]);
   });
 });
