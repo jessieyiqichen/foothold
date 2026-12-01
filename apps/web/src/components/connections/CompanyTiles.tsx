@@ -5,7 +5,7 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import { FOCUS, TAG_FACT, TAG_STATUS } from "@/components/ui/styles";
 import { CONNECTIONS_COPY } from "@/lib/connections/copy";
 import type { Tile } from "@/lib/connections/tiles";
-import { Monogram } from "./Monogram";
+import { Monogram } from "@/components/ui/Monogram";
 
 /** A poster card that is a key: quiet at rest, lifted with the hard shadow under the pointer, and held lifted with a
  *  mustard tick while picked (docs/design-system.md: mustard is a chosen key). A company already searching above is

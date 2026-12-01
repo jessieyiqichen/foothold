@@ -8,7 +8,7 @@ import { FOCUS, TAG_STATUS } from "@/components/ui/styles";
 import { contactWays } from "@/lib/cards/contact";
 import type { ConnectionCompany } from "@/lib/connections/lists";
 import { CONNECTIONS_COPY } from "@/lib/connections/copy";
-import { Monogram } from "./Monogram";
+import { Monogram } from "@/components/ui/Monogram";
 
 /** One company's result in Connections' right-hand column (user, 2026-12-01: "右边的卡片怎么这么大", compact, and one
  *  search key only): its initial, name and stage on one line with Close; one line of contact (the person who posted
