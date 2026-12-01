@@ -23,7 +23,7 @@ Foothold reads every posting for you, and always shows the sentence it read."
 
 [Jobs tab]
 
-"About 32,000 open roles, from about 1,600 startups' own job boards, refreshed every morning. When a
+"About 16,000 roles from the last 60 days, from about 1,600 startups' own job boards, refreshed every morning. When a
 company takes a role down, it disappears here the next day."
 
 [Experience: pick New grad, 0-2 years, then Show roles]
