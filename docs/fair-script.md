@@ -8,6 +8,36 @@ Backup role: Prime Intellect, Applied Researcher, Scientific AI (`/roles/10634`)
 refresh closes roles a company takes down, so check both again before the fair (17:30).
 Jobs lives at `/matches`; the old `/jobs` address redirects there and keeps its filters (fixed 2026-12-01).
 
+## Booth version (the fair is a walk-around: most people stay a minute or two)
+
+Say the opening to everyone, show one thing, then follow what they ask. The full walk-through below is for someone
+who stays.
+
+**Opening (30 s).** "Foothold helps international students find startup roles they can actually get, and write to
+someone there. The things that decide it for us, visa sponsorship, years of experience, pay, are buried in the
+posting. So Foothold reads every posting, and always shows you the sentence it read."
+
+[Thinking Machines tab. Under "How it fits you", click "Why" so the posting's sentence shows]
+
+"You don't have to trust the AI. You can check it in a second."
+
+**Then one of these, by who is in front of you:**
+
+| They are, or they ask | Show | Say |
+|---|---|---|
+| A classmate who is job hunting | Jobs, tick "Hide roles that won't sponsor" | "A posting that doesn't say stays in: we never guess." |
+| Curious about the AI; the instructor or a TA | Write my first message (a draft is saved for Thinking Machines; Write again for a live one) | "It plans first, and code checks the plan against my resume, so it can't invent things about me. I measure it with an eval on 12 real roles." |
+| "And then what?" | Tracker | "It can't see my email, so after I copy a message it asks 'Sent it?' instead of guessing. Seven days with no reply, it brings the role back with a follow-up." |
+| "How do I find a person?" | Connections, pick two companies (no Find alumni before 18:00) | "I pick the companies, and it searches public pages for people from my schools who work there." |
+| They want to try it | Turn the laptop to them, on Jobs | Let them filter and open a role |
+
+**The two questions most people ask:** "Why not just use ChatGPT?" and "Where do the roles come from?" Both are in
+"If they ask" at the end.
+
+**At the table:** laptop plugged in and awake, screen bright, the tabs above open and signed in before people arrive.
+
+---
+
 Lines in quotes are what to say. Lines in [brackets] are what to click. One sentence a screen is enough; let people
 click.
 
