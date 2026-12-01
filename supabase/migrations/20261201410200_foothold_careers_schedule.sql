@@ -7,8 +7,8 @@
 --                                                              again after 30 days. It ends before board discovery
 --                                                              (07:10) and the morning's signals and labels (11:00),
 --                                                              which read the roles it wrote.
--- A call takes at most about 90 seconds (no company starts after 60 s; each has 30 s), so two calls rarely overlap, and
--- when they do fh_claim_careers (for update skip locked) gives them different companies. Once nothing is due, each call
+-- A call usually ends within about 90 seconds (no company starts after 60 s; its site has 30 s, then its board read); when two
+-- calls overlap, fh_claim_careers (for update skip locked) gives them different companies. Once nothing is due, each call
 -- claims nothing and writes nothing, not even a run row. Every call carries the worker key read from the Vault at run
 -- time, like 20261201300000_foothold_worker_schedules.sql.
 -- The search task is not scheduled: it needs the Functions secret BRAVE_API_KEY, which the user sets.

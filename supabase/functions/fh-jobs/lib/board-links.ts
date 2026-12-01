@@ -175,26 +175,29 @@ export function namedLike(slug: string, c: { name: string; domain: string | null
   return nameForms(c.name).some((form) => namedLikeOne(s, form)) || shortForm(c.name) === s;
 }
 
-/** A batch or round in brackets after a name ("Clad (YC W23)"): never another name for the company. */
-const BATCH = /^(?:yc|[swf]\d{2}|batch|seed|series)\b/i;
-
-/** The names a company goes by: its whole name, and when it carries a bracket ("Shape (ShapeScale)", user,
- *  2026-11-30 dry run) the name outside the bracket and the name inside it, each on its own. */
+/** The names a company goes by: its whole name, and when it carries a bracket the name outside it, and the name inside
+ *  it only when that one starts with the outside name ("Shape (ShapeScale)", 2026-11-30 dry run). Any other bracket
+ *  is a parent company, a place, a batch or a word ("Instagram (Meta)", "Acme (Remote)", "Clad (YC W23)"), never the
+ *  company's own name (review, 2026-11-30). */
 function nameForms(raw: string): string[] {
   const name = typeof raw === "string" ? raw : "";
   const m = /^(.*?)\s*\(([^()]{1,60})\)\s*$/.exec(name);
   if (!m) return [name];
-  const inside = m[2].trim();
-  return [name, m[1].trim(), ...(BATCH.test(inside) ? [] : [inside])];
+  const outside = normal(m[1]).core;
+  const inside = normal(m[2]).core;
+  const ownName = outside.length >= 3 && inside.length > outside.length && inside.startsWith(outside);
+  return [name, m[1].trim(), ...(ownName ? [m[2].trim()] : [])];
 }
 
 /** One name form against a normalized board name: the rules in namedLike's comment, and the name followed by a
- *  board number of one to three digits ("podium81" for Podium, 2026-11-30 dry run), never a number after a suffix. */
+ *  board number of one to three digits ("podium81" for Podium, 2026-11-30 dry run). Never a number after a suffix,
+ *  after a legal suffix ("Open Co" is not "open2"), or after a name that ends in a digit ("Acme 2" is not "acme21"). */
 function namedLikeOne(s: string, form: string): boolean {
   const name = normal(form);
   if (name.core.length < 2) return false;
   if (s === name.core || (name.legal && s === name.full)) return true;
-  if (name.core.length >= 3 && new RegExp(`^${name.core}\\d{1,3}$`).test(s)) return true;
+  const numbered = !name.legal && name.core.length >= 3 && !/\d$/.test(name.core);
+  if (numbered && new RegExp(`^${name.core}\\d{1,3}$`).test(s)) return true;
   const suffixes = name.legal || name.core.length < 3 ? [] : SUFFIXES;
   const fronts = ["", ...PREFIXES.filter((p) => s.startsWith(p))];
   return fronts.some((p) => {
@@ -207,13 +210,20 @@ function namedLikeOne(s: string, form: string): boolean {
 
 /** Last words a name is shortened by ("Bloom Institute of Technology" is "BloomTech", 2026-11-30 dry run). */
 const SHORT_LAST: Record<string, string> = { technology: "tech", technologies: "tech", laboratory: "labs", laboratories: "labs" };
+/** First words too common to stand for one company (review, 2026-11-30: "Global Technologies" is not "globaltech"). */
+const COMMON_FIRST = new Set([
+  "the", "new", "global", "united", "general", "national", "international", "american", "advanced", "applied", "first",
+  "digital", "smart", "open", "next", "future", "modern", "prime", "true", "best", "great", "royal", "pacific", "atlantic",
+  "north", "south", "east", "west", "central", "allied", "integrated", "innovative", "creative", "data", "tech", "info",
+]);
 
-/** The name's first word and the short form of its last word, for a name of two or more words that ends in one of
- *  SHORT_LAST and starts with a word of at least three letters; else null. */
+/** The name's first word and the short form of its last word, for a name of three or more words that ends in one of
+ *  SHORT_LAST and starts with an uncommon word of at least three letters; else null. */
 function shortForm(raw: string): string | null {
   const { words } = nameWords(raw);
   const last = SHORT_LAST[words[words.length - 1] ?? ""];
-  return words.length >= 2 && last && words[0].length >= 3 ? `${words[0]}${last}` : null;
+  const first = words[0] ?? "";
+  return words.length >= 3 && last && first.length >= 3 && !COMMON_FIRST.has(first) ? `${first}${last}` : null;
 }
 
 /** The board name equal to the company's name, once normalized: the tie-break among several named boards. */

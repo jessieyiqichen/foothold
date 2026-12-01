@@ -175,24 +175,28 @@ describe("namedLike (second review, 2026-11-30)", () => {
   });
   it("takes the name with a board number of one to three digits (podium81, 2026-11-30 dry run)", () => {
     expect(like("Podium", "podium81")).toBe(true);
-    expect(like("Acme Inc", "acme2")).toBe(true);
     for (const s of ["podium1234", "podiumai2", "getpodium81x", "pod81"]) expect(like("Podium", s), s).toBe(false);
     expect(like("Ro", "ro2")).toBe(false);
+    expect(like("Open Co", "open2")).toBe(false);
+    expect(like("Acme Inc", "acme2")).toBe(false);
+    expect(like("Acme 2", "acme21")).toBe(false);
   });
-  it("takes either name of a company called \"Name (Other name)\", but never a batch in brackets", () => {
+  it("takes the name inside a bracket only when it starts with the name outside (review: parents, places, batches)", () => {
     expect(like("Shape (ShapeScale)", "shapescale")).toBe(true);
     expect(like("Shape (ShapeScale)", "shape")).toBe(true);
     expect(like("Shape (ShapeScale)", "scale")).toBe(false);
     expect(like("Clad (YC W23)", "clad")).toBe(true);
-    expect(like("Clad (YC W23)", "ycw23")).toBe(false);
-    expect(like("Clad (S21)", "s21")).toBe(false);
+    for (const [n, s] of [["Clad (YC W23)", "ycw23"], ["Clad (S21)", "s21"], ["Instagram (Meta)", "meta"], ["Copilot (GitHub)", "github"],
+      ["Acme (AI)", "ai"], ["Acme (AI)", "getai"], ["Acme (US)", "us"], ["Acme (Remote)", "remote"], ["Acme (Health)", "healthhq"],
+      ["Acme (Y Combinator)", "ycombinator"], ["Acme (X25)", "x25"], ["Acme (Summer 2024)", "summer2024"]]) expect(like(n, s), `${n} ${s}`).toBe(false);
   });
-  it("takes the first word with the short form of a last word Technology or Laboratories (BloomTech)", () => {
+  it("takes an uncommon first word with the short form of a last word Technology or Laboratories, in three words or more", () => {
     expect(like("Bloom Institute of Technology", "BloomTech")).toBe(true);
     expect(like("Acme Research Laboratories", "acmelabs")).toBe(true);
-    expect(like("Bloom Technology", "bloomtech")).toBe(true);
     for (const [n, s] of [["Bloom Institute of Technology", "bloom"], ["Bloom Institute of Technology", "institutetech"],
-      ["Go Institute of Technology", "gotech"], ["Bloom Institute of Design", "bloomtech"]]) expect(like(n, s), `${n} ${s}`).toBe(false);
+      ["Go Institute of Technology", "gotech"], ["Bloom Institute of Design", "bloomtech"], ["Global Technologies", "globaltech"],
+      ["New Age Technologies", "newtech"], ["United Laboratories", "unitedlabs"], ["The Boring Technology", "thetech"],
+      ["Bloom Technology", "bloomtech"]]) expect(like(n, s), `${n} ${s}`).toBe(false);
   });
   it("never takes a name shorter than two characters, or a board name that is only part of it", () => {
     expect(like("A", "a")).toBe(false);
