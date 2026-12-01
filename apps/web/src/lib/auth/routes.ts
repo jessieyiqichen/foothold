@@ -1,5 +1,6 @@
 import { COMPANIES_PATH, ROLES_PATH } from "../company/constants";
 import { MATCHES_PATH } from "../matches/constants";
+import { MCP_PATH } from "../mcp/constants";
 import { PEOPLE_PATH } from "../people/constants";
 import { LANDING_PATHS } from "../roles/constants";
 
@@ -22,6 +23,8 @@ export function isPublicPath(pathname: string): boolean {
   // (user, 2026-11-30: the old Nudge page is gone)
   // People exactly (user, 2026-12-01): signed out it says what the page is and offers sign-in, with no data
   if (pathname === "/" || pathname === "/jobs" || pathname === PEOPLE_PATH || LANDING_PATHS.includes(pathname)) return true;
+  // The read-only MCP server for people's own AI agents, exactly (user, 2026-12-01; docs/mcp.md): public data only
+  if (pathname === MCP_PATH) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
