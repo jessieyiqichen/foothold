@@ -5,6 +5,7 @@ export const ROLE_PAGE_COPY = {
   writeFirst: "Write my first message",
   openDraft: "Open your draft",
   back: "Back",
+  closeDraft: "Close",
   whoToContact: "Who to contact:",
   noneFound: "none found yet",
   foundersYc: "Founders on YC",

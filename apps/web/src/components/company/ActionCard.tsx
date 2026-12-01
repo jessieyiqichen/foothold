@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WithDb } from "@/components/auth/useSessionDb";
 import { OutLink } from "@/components/cards/CardParts";
 import { DraftPanel } from "@/components/cards/DraftPanel";
@@ -19,7 +19,6 @@ import type { CompanyPage } from "@/lib/company/types";
 import { CompanyActions } from "./CompanyActions";
 import { FitSummary } from "./FitSummary";
 import { WhoToWrite } from "./WhoToWrite";
-import { LINK_SMALL } from "@/components/ui/styles";
 
 /** The action card: a sheet with an ink frame, no shadow (docs/design-system.md: at rest only keys carry one), sticky
  *  beside the content from `lg`, scrolling inside itself when taller than the window. */
@@ -42,8 +41,8 @@ interface ActionCardProps {
 }
 
 /** "Reach out to {company}", as the mockup (user, 2026-11-23): why it fits in a line, one primary key, how it works
- *  (user, 2026-11-30: no small print, so no How it works and no similar-roles line). The key swaps the card to the first message, who to contact and the decision
- *  keys (and Back); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
+ *  (user, 2026-11-30: no small print, so no How it works and no similar-roles line). The key opens the first message,
+ *  who to contact and the decision keys in a box over the page (user, 2026-11-30); the letter never shows until asked for. The draft panel is mounted from the start, hidden, so the
  *  key can say "Open your draft" when one is saved (drafts are kept one per company). */
 export function ActionCard({ page, role, warnings, fitsNote = null, checks = [], busy, error, onDecide, userId, withDb }: ActionCardProps) {
   const { card } = page;
@@ -51,33 +50,48 @@ export function ActionCard({ page, role, warnings, fitsNote = null, checks = [],
   const [drafting, setDrafting] = useState(false);
   const [saved, setSaved] = useState(false);
   const openKey = useRef<HTMLButtonElement>(null);
-  const backKey = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   // The alumni search starts the first time the person opens their first message (option C), not on page load
   const [alumniAsk, setAlumniAsk] = useState(0);
   const [peopleFound, setPeopleFound] = useState(false);
-  const swap = (to: boolean) => {
-    setDrafting(to);
-    if (to) setAlumniAsk((n) => (n === 0 ? 1 : n));
-    requestAnimationFrame(() => (to ? backKey : openKey).current?.focus());
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box) return;
+    if (drafting && !box.open) box.showModal();
+    if (!drafting && box.open) box.close();
+  }, [drafting]);
+  const open = () => {
+    setDrafting(true);
+    setAlumniAsk((n) => (n === 0 ? 1 : n));
   };
+  // The browser's dialog sends focus back to the key that opened it when it closes
+  const close = () => setDrafting(false);
   return (
     <aside aria-labelledby={`${id}-title`} className={CARD}>
       <SectionHeading id={`${id}-title`}>{reachOutLine(card.name)}</SectionHeading>
-      <div hidden={drafting} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <FitSummary role={role} companyShared={card.shared} warnings={warnings} fitsNote={fitsNote} checks={checks} />
-        <Button ref={openKey} size="lg" className="w-full" onClick={() => swap(true)}>{saved ? ROLE_PAGE_COPY.openDraft : ROLE_PAGE_COPY.writeFirst}</Button>
+        <Button ref={openKey} size="lg" className="w-full" aria-haspopup="dialog" onClick={open}>{saved ? ROLE_PAGE_COPY.openDraft : ROLE_PAGE_COPY.writeFirst}</Button>
       </div>
-      <div hidden={!drafting} className="flex flex-col gap-3">
-        <button ref={backKey} type="button" onClick={() => swap(false)} className={LINK_SMALL}>{ROLE_PAGE_COPY.back}</button>
-        <DraftPanel
-          companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved}
-          onSent={asksSent(page.decision) ? () => onDecide("reached_out") : undefined}
-          note={role ? aboutLine(roleTitle(role)) : COMPANY_COPY.noRoleChosen}
-        />
-        <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} />
-        <ContactRow card={card} peopleFound={peopleFound} />
-        <CompanyActions decision={page.decision} busy={busy} error={error} onDecide={onDecide} quiet />
-      </div>
+      {/* The first message in its own box over the page (user, 2026-11-30), so it has room beside the Jobs list too.
+          Its contents stay mounted while it is closed, so a saved draft is kept and the key can say Open your draft. */}
+      <dialog ref={dialog} onClose={close} aria-labelledby={`${id}-draft-title`}
+        className="m-auto max-h-[90dvh] w-[min(94vw,46rem)] overflow-y-auto border-2 border-ink bg-surface p-0 text-ink shadow-[-14px_22px_30px_-12px_rgb(10_10_40/0.6)] backdrop:bg-ink/60">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b-2 border-ink bg-surface px-6 py-4">
+          <h2 id={`${id}-draft-title`} className="text-section font-extrabold tracking-[-0.02em]">{reachOutLine(card.name)}</h2>
+          <Button variant="secondary" onClick={close}>{ROLE_PAGE_COPY.closeDraft}</Button>
+        </div>
+        <div className="flex flex-col gap-3 px-6 py-5">
+          <DraftPanel
+            companyId={card.companyId} userId={userId} withDb={withDb} roleId={role ? Number(role.id) : null} onDraft={setSaved}
+            onSent={asksSent(page.decision) ? () => onDecide("reached_out") : undefined}
+            note={role ? aboutLine(roleTitle(role)) : COMPANY_COPY.noRoleChosen}
+          />
+          <WhoToWrite companyId={card.companyId} companyName={card.name} family={role?.family ?? null} ask={alumniAsk} onFound={setPeopleFound} />
+          <ContactRow card={card} peopleFound={peopleFound} />
+          <CompanyActions decision={page.decision} busy={busy} error={error} onDecide={onDecide} quiet />
+        </div>
+      </dialog>
     </aside>
   );
 }
