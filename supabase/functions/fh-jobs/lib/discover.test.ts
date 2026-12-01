@@ -149,13 +149,16 @@ describe("discover limits (review 2026-11-30)", () => {
     expect(calls).toEqual(["https://acme.ai/robots.txt", "https://acme.ai/", "https://careers.acme.ai/robots.txt", "https://careers.acme.ai/"]);
   });
   it(`never makes more than ${REQUESTS_MAX} requests, redirects and robots.txt included`, async () => {
-    const table: Record<string, () => Response> = {};
+    // The home page, then a careers link that moves from host to host: each host costs its robots.txt and the page
+    const table: Record<string, () => Response> = {
+      "https://acme.ai/robots.txt": OPEN, "https://acme.ai/": html("<a href='https://c0.acme.ai/careers'>Careers</a>"),
+    };
     for (let i = 0; i < 20; i++) {
-      table[`https://h${i}.acme.ai/`] = moved(`https://h${i + 1}.acme.ai/`);
-      table[`https://h${i}.acme.ai/robots.txt`] = OPEN;
+      table[`https://c${i}.acme.ai/careers`] = moved(`https://c${i + 1}.acme.ai/careers`);
+      table[`https://c${i}.acme.ai/robots.txt`] = OPEN;
     }
     const { f, calls } = site(table);
-    const r = await run(company("https://h0.acme.ai"), f);
+    const r = await run(company("https://acme.ai"), f);
     expect(r.fetches).toBe(REQUESTS_MAX);
     expect(calls).toHaveLength(REQUESTS_MAX);
     expect(r.result).toMatchObject({ kind: "none" });

@@ -12,7 +12,7 @@
 //                                  A repeat with nothing to link writes nothing, not even a run row
 //   {"task":"careers","limit":10}  takes companies (at most 10) with a website and no board found by guessing, finds
 //                                  the board their own site links to (robots.txt, home page, one careers page; at most
-//                                  5 requests a company), and only for a board named like the company reads it and
+//                                  7 requests a company), and only for a board named like the company reads it and
 //                                  writes its roles as "ats" does. With "dry":true (and an optional "offset") it reads
 //                                  a plain sample and writes nothing at all, not even a run row; "dry" must be true or
 //                                  false (careers.ts, lib/careers-run.ts)

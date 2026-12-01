@@ -170,10 +170,31 @@ function normal(s: string | null | undefined): { core: string; full: string; leg
  *  only, never a suffix ("Ro" is "getro", not "roai"). The company's name only: its domain or listing slug is not
  *  evidence that a board is its own. */
 export function namedLike(slug: string, c: { name: string; domain: string | null; slug: string | null }): boolean {
-  const name = normal(c.name);
   const s = normal(slug).core;
-  if (name.core.length < 2 || s.length < 2) return false;
+  if (s.length < 2) return false;
+  return nameForms(c.name).some((form) => namedLikeOne(s, form)) || shortForm(c.name) === s;
+}
+
+/** A batch or round in brackets after a name ("Clad (YC W23)"): never another name for the company. */
+const BATCH = /^(?:yc|[swf]\d{2}|batch|seed|series)\b/i;
+
+/** The names a company goes by: its whole name, and when it carries a bracket ("Shape (ShapeScale)", user,
+ *  2026-11-30 dry run) the name outside the bracket and the name inside it, each on its own. */
+function nameForms(raw: string): string[] {
+  const name = typeof raw === "string" ? raw : "";
+  const m = /^(.*?)\s*\(([^()]{1,60})\)\s*$/.exec(name);
+  if (!m) return [name];
+  const inside = m[2].trim();
+  return [name, m[1].trim(), ...(BATCH.test(inside) ? [] : [inside])];
+}
+
+/** One name form against a normalized board name: the rules in namedLike's comment, and the name followed by a
+ *  board number of one to three digits ("podium81" for Podium, 2026-11-30 dry run), never a number after a suffix. */
+function namedLikeOne(s: string, form: string): boolean {
+  const name = normal(form);
+  if (name.core.length < 2) return false;
   if (s === name.core || (name.legal && s === name.full)) return true;
+  if (name.core.length >= 3 && new RegExp(`^${name.core}\\d{1,3}$`).test(s)) return true;
   const suffixes = name.legal || name.core.length < 3 ? [] : SUFFIXES;
   const fronts = ["", ...PREFIXES.filter((p) => s.startsWith(p))];
   return fronts.some((p) => {
@@ -182,6 +203,17 @@ export function namedLike(slug: string, c: { name: string; domain: string | null
     const tail = rest.slice(name.core.length);
     return tail === "" ? p !== "" : suffixes.includes(tail);
   });
+}
+
+/** Last words a name is shortened by ("Bloom Institute of Technology" is "BloomTech", 2026-11-30 dry run). */
+const SHORT_LAST: Record<string, string> = { technology: "tech", technologies: "tech", laboratory: "labs", laboratories: "labs" };
+
+/** The name's first word and the short form of its last word, for a name of two or more words that ends in one of
+ *  SHORT_LAST and starts with a word of at least three letters; else null. */
+function shortForm(raw: string): string | null {
+  const { words } = nameWords(raw);
+  const last = SHORT_LAST[words[words.length - 1] ?? ""];
+  return words.length >= 2 && last && words[0].length >= 3 ? `${words[0]}${last}` : null;
 }
 
 /** The board name equal to the company's name, once normalized: the tie-break among several named boards. */

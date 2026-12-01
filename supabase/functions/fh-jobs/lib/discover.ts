@@ -14,7 +14,8 @@ import { type Fetcher, type FetchOptions, fetchSite, type PageResult } from "./f
 import { parseRobots, type Robots, verdictOf } from "./robots.ts";
 import { careersCandidates, startUrl } from "./site.ts";
 
-export const REQUESTS_MAX = 5;
+/** Seven, not five: a site that moves to www costs a second robots.txt read (2026-11-30 dry run: 5 of 30 ran out at five). */
+export const REQUESTS_MAX = 7;
 export const PAGE_TIMEOUT_MS = 10_000;
 export const PAGE_BYTES_MAX = 1_500_000;
 const ROBOTS_BYTES_MAX = 256_000;

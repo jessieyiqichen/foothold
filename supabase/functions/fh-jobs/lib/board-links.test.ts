@@ -173,6 +173,27 @@ describe("namedLike (second review, 2026-11-30)", () => {
     expect(like("Ro", "joinro")).toBe(true);
     for (const s of ["roai", "rohq", "rohealth", "getroai", "rob"]) expect(like("Ro", s), s).toBe(false);
   });
+  it("takes the name with a board number of one to three digits (podium81, 2026-11-30 dry run)", () => {
+    expect(like("Podium", "podium81")).toBe(true);
+    expect(like("Acme Inc", "acme2")).toBe(true);
+    for (const s of ["podium1234", "podiumai2", "getpodium81x", "pod81"]) expect(like("Podium", s), s).toBe(false);
+    expect(like("Ro", "ro2")).toBe(false);
+  });
+  it("takes either name of a company called \"Name (Other name)\", but never a batch in brackets", () => {
+    expect(like("Shape (ShapeScale)", "shapescale")).toBe(true);
+    expect(like("Shape (ShapeScale)", "shape")).toBe(true);
+    expect(like("Shape (ShapeScale)", "scale")).toBe(false);
+    expect(like("Clad (YC W23)", "clad")).toBe(true);
+    expect(like("Clad (YC W23)", "ycw23")).toBe(false);
+    expect(like("Clad (S21)", "s21")).toBe(false);
+  });
+  it("takes the first word with the short form of a last word Technology or Laboratories (BloomTech)", () => {
+    expect(like("Bloom Institute of Technology", "BloomTech")).toBe(true);
+    expect(like("Acme Research Laboratories", "acmelabs")).toBe(true);
+    expect(like("Bloom Technology", "bloomtech")).toBe(true);
+    for (const [n, s] of [["Bloom Institute of Technology", "bloom"], ["Bloom Institute of Technology", "institutetech"],
+      ["Go Institute of Technology", "gotech"], ["Bloom Institute of Design", "bloomtech"]]) expect(like(n, s), `${n} ${s}`).toBe(false);
+  });
   it("never takes a name shorter than two characters, or a board name that is only part of it", () => {
     expect(like("A", "a")).toBe(false);
     expect(like("", "acme")).toBe(false);
