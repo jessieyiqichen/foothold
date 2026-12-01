@@ -9,11 +9,12 @@ import { TODAY_PATH } from "@/lib/cards/constants";
 import { isEmpty, type ConnectionCompany } from "@/lib/connections/lists";
 import { countedHeading, CONNECTIONS_COPY } from "@/lib/connections/copy";
 import { ConnectionCard } from "./ConnectionCard";
+import { CompanySearch } from "./CompanySearch";
 import { ConnectionsSignedOut } from "./ConnectionsSignedOut";
 import { useConnections } from "./useConnections";
 
-/** Connections (`/connections`, user 2026-12-01), signed in: a search for any company, then who the person could write to at the companies in their Tracker,
- *  then at today's five. Nothing is looked up when the page opens; the alumni search runs per company, on a key. */
+/** Connections (`/connections`, user 2026-12-01), signed in: a search for any company, then who the person could
+ *  write to at the companies in their Tracker, then at today's five. Nothing is looked up when the page opens; the alumni search runs per company, on a key. */
 export function ConnectionsScreen() {
   const { isLoaded, userId, withDb } = useSessionDb();
   const { state, retry, retryToday } = useConnections(withDb, isLoaded && userId !== null);
@@ -22,6 +23,7 @@ export function ConnectionsScreen() {
   return (
     <div className="flex w-full flex-col gap-5">
       <PageHeader title={CONNECTIONS_COPY.title} intro={CONNECTIONS_COPY.intro} back={null} />
+      <CompanySearch withDb={withDb} enabled={isLoaded && userId !== null} />
       {state.kind === "loading" && <p role="status" className="text-body text-muted">{CONNECTIONS_COPY.loading}</p>}
       {state.kind === "failed" && <Problem message={state.message} onRetry={retry} />}
       {state.kind === "ready" && (

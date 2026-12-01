@@ -17,6 +17,13 @@ export const CONNECTIONS_COPY = {
   emptyTitle: "No companies yet",
   emptyLine: "Save a company from today's five and who you could write to there gathers here",
   toToday: CARDS_COPY.toToday,
+  searchTitle: "Search any company",
+  searchLabel: "Company name",
+  searchPlaceholder: "Type a company's name",
+  searching: "Searching…",
+  noMatch: "No company by that name in Foothold yet",
+  opening: "Opening…",
+  pickFailed: "That company didn't open. Try again",
   signedOutWhy: "Sign in to search any company and see who you could write to there: the person who posted the role and the alumni Foothold can find. Your Tracker and today's five are gathered here too",
   signIn: "Sign in to find connections",
 } as const;
