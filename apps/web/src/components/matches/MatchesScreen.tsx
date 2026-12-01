@@ -18,6 +18,7 @@ import { hasMore } from "@/lib/matches/remote";
 import { loadRequirementFacets } from "@/lib/roles/remote";
 import type { ProfilePicks } from "@/lib/roles/filters";
 import { useSessionDb } from "@/components/auth/useSessionDb";
+import { useSaveRoles } from "./useSaveRoles";
 import { NumbersStrip } from "@/components/public/NumbersStrip";
 import { readPublicRoles, readStats } from "@/lib/public/remote";
 import { showPublic, type PublicStart } from "@/lib/public/start";
@@ -80,6 +81,8 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
     [withDb, filters, profile.levels],
   );
   const controls = { filters, profile, facets, onChange: setFilters, preset, requirementCounts: mode === "mine" ? requirementCounts : undefined };
+  // Save keys on the cards, signed in only (2026-12-01)
+  const save = useSaveRoles(withDb, mode === "mine");
   return (
     <>
       <RolesToolbar {...controls} total={ready ? ready.page.total : null} />
@@ -97,7 +100,7 @@ function Roles({ profile, withDb, mode = "mine", landing, initial = null }: { pr
           {ready.page.matches.length === 0 && mode === "public" && (
             <EmptySheet shape="half" color="off" tile="red"><p className="text-ink">{PUBLIC_COPY.empty}</p></EmptySheet>
           )}
-          <JobsList matches={ready.page.matches} head={desktop && <ResultLine total={ready.page.total} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />} footer={hasMore({ asked: ready.asked, total: ready.page.total }) && (
+          <JobsList matches={ready.page.matches} save={mode === "mine" ? save : undefined} head={desktop && <ResultLine total={ready.page.total} sort={mode === "mine" ? filters.sort : null} onSort={(sort) => setFilters({ ...filters, sort })} />} footer={hasMore({ asked: ready.asked, total: ready.page.total }) && (
             <div className="flex flex-col items-start gap-2 pt-2">
               {more === "failed" && <p role="alert" className="font-bold text-danger">{MATCHES_COPY.moreFailed}</p>}
               <Button variant="secondary" onClick={showMore} disabled={more === "loading"}>

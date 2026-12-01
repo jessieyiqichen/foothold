@@ -7,6 +7,7 @@ import { chosenRole } from "@/lib/matches/card";
 import type { Match } from "@/lib/matches/types";
 import { useDesktop } from "@/lib/useDesktop";
 import { MatchRow } from "./MatchRow";
+import type { SaveControl } from "./useSaveRoles";
 import { useFillHeight } from "./useFillHeight";
 
 /** The URL parameter that names the role shown beside the list, so back, refresh and a shared link keep it. */
@@ -17,8 +18,9 @@ const ROLE_PARAM = "role";
  *  and each scrolling on its own, while the page itself stays still (user, 2026-11-30: the page and the pane scrolling
  *  together were hard to use). Choosing a card puts it in the address (a new history entry, so back returns to the
  *  role before) and starts the pane at its top.
- *  `head`: the count and sort, at the top of the list on a wide screen. `footer`: Show more, under the cards. */
-export function JobsList({ matches, head, footer }: { matches: readonly Match[]; head?: ReactNode; footer?: ReactNode }) {
+ *  `head`: the count and sort, at the top of the list on a wide screen. `footer`: Show more, under the cards. `save`:
+ *  the Save keys, signed in only. */
+export function JobsList({ matches, head, footer, save }: { matches: readonly Match[]; head?: ReactNode; footer?: ReactNode; save?: SaveControl }) {
   const desktop = useDesktop();
   const params = useSearchParams();
   const router = useRouter();
@@ -36,7 +38,10 @@ export function JobsList({ matches, head, footer }: { matches: readonly Match[];
 
   const list = (
     <ul className="flex flex-col">
-      {matches.map((m) => <MatchRow key={m.id} match={m} selected={chosen?.id === m.id} onSelect={desktop ? select : undefined} />)}
+      {matches.map((m) => (
+        <MatchRow key={m.id} match={m} selected={chosen?.id === m.id} onSelect={desktop ? select : undefined}
+          save={save ? { state: save.stateOf(m.id), onSave: () => save.save(m.id) } : undefined} />
+      ))}
     </ul>
   );
   if (!desktop) return <>{list}{footer}</>;

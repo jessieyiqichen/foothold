@@ -20,10 +20,17 @@ export const MATCHES_COPY = {
   newTab: "(opens in a new tab)",
   showingMore: "Loading more…",
   moreFailed: "More matches didn't load, check your connection and try again",
+
+  /** The Save key on a Jobs card (2026-12-01): saving puts the role's company in the Tracker */
+  save: "Save",
+  saving: "Saving…",
+  saved: "Saved",
+  saveAgain: "Save again",
+  saveFailed: "That didn't save, check your connection and try again",
 };
 
 /** The lines that report a problem, for the style check. */
-export const MATCHES_ERRORS = [MATCHES_COPY.loadFailed, MATCHES_COPY.moreFailed];
+export const MATCHES_ERRORS = [MATCHES_COPY.loadFailed, MATCHES_COPY.moreFailed, MATCHES_COPY.saveFailed];
 
 /** "Showing 50 of 1,234 matches", or just the count when all of them are on the page. */
 export function countLine(shown: number, total: number): string {
